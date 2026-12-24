@@ -38,3 +38,4 @@ scripts/supermassive/scratch/
 # CI uploads them as workflow artifacts instead)
 resource-contract-report.json
 /crash-*
+*.bak

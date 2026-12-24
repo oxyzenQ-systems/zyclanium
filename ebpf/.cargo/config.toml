@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+# Build defaults for the pure-Rust eBPF prototype crate
+# (NIGHT-improve-1, stage 2). With this file in place the dedicated
+# build is simply:
+#
+#   cd ebpf && cargo +nightly build --release
+#
+# How the pieces fit (verified empirically, see
+# docs/PURE_RUST_EVALUATION.md):
+#   - [build].target selects the repo-local bpfel-unknown-none.json
+#     spec clone (NIGHT-boost-38): identical to the tier-3 builtin
+#     except `atomic-cas: true`, which unblocks core's 64-bit atomic
+#     RMW (fetch_add / compare_exchange) for the SMP-safe token
+#     bucket in ebpf/src/math.rs. The builtin spec still carries the
+#     pre-5.12 `atomic-cas: false` even though the ISA (BPF_ATOMIC,
+#     Linux 5.12+) and the verified floor (5.13) both support it.
+#     The file stem keeps the artifact directory at
+#     target/bpfel-unknown-none/, so every consumer of that path
+#     (build.rs artifact joins, ci.yml checks, cache keys) is
+#     untouched.
+#   - [unstable].build-std compiles core from source; nightly only.
+#   - The target spec pins linker-flavor "bpf", so rustc
+#     invokes bpf-linker from PATH as the default linker. Hiding
+#     bpf-linker from PATH fails the build with
+#     "error: linker 'bpf-linker' not found" -- no silent fallback.
+#
+# BTF / debug info (the aya-build parity flags) are ON since
+# night-T-4's schema v32: the sk-storage hint maps are BTF maps (the
+# #[btf_map] .maps section), and aya-obj refuses a .maps section out
+# of an object with no BTF ("no BTF parsed for object") — the lean
+# no-debuginfo default the phase-2 evaluation measured emitted none.
+# The pair rides BOTH rustflags routes: this config supplies it on a
+# clean build, and build.rs's force_bpf_v3_rustflags appends it when
+# an env RUSTFLAGS shadow is live (CI's -D warnings), so both routes
+# agree — the same two-delivery-routes law the v3 flag above owns.
+
+[build]
+target = "bpfel-unknown-none.json"
+# NIGHT-boost-38: the LLVM BPF backend selects the atomic RMW
+# instructions (BPF_ATOMIC fetch-add / cmpxchg, what the SMP-safe
+# token bucket in ebpf/src/math.rs needs) only at cpu v3 — and v3
+# bytecode (alu32, kernel 5.1+) sits well inside the 5.13 verified
+# floor. This applies to direct builds with a clean environment
+# (cd ebpf && cargo build --release — the manifest's documented
+# route; the dev-profile direct build is NOT a supported shape: at
+# -O0 the enforce functions' locals exceed the BPF stack limit, the
+# LLVM diagnostic fires before any lint matters, and the shipped
+# lane is the release cross-compile). When the parent build.rs
+# drives this build with an inherited RUSTFLAGS env (CI's and the
+# root config's "-D warnings"), env shadows config — that path
+# force-merges the same flag in build.rs (force_bpf_v3_rustflags),
+# so both routes agree. night-cafe-3 (the owner's build law): the
+# deny rides BOTH routes — the -D warnings below makes the direct
+# local release build fail on a warning exactly like the CI and
+# parent-env routes already do.
+rustflags = ["-C", "target-cpu=v3", "-C", "debuginfo=2", "-C", "link-arg=--btf", "-D", "warnings"]
+
+[unstable]
+build-std = ["core"]
+json-target-spec = true

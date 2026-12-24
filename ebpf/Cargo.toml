@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+# The pure-Rust eBPF crate (night-zyclanium-2, the zylaxion/zejtron
+# lineage discipline): ONE binary, the M0a tap.
+#
+# zyclanium-ebpf — a passive kernel-side probe on the
+# sched:sched_process_exec tracepoint. M0a proves the chain and
+# nothing else: the program loads, the verifier accepts it, the
+# tracepoint fires, exec events (tgid, pid, cgroup id, comm) flow
+# to the pinned ringbuf, the loss counter array counts every
+# reservation failure, detach unpins every pin. The full probe
+# family (sched_stat_runtime, sched_stat_wait, fork, exit,
+# mm_page_alloc, block_rq_complete) belongs to later milestones —
+# named in docs/ARCHITECTURE.md, never claimed here.
+#
+# The crate is a DETACHED WORKSPACE on purpose: the empty
+# [workspace] table keeps it outside the root package's build graph,
+# so the default stable-toolchain build (build.sh check-all, the
+# gatekeepers) never enters the nightly path. The toolchain comes
+# from THIS directory's rust-toolchain.toml (the dated nightly pin);
+# any cargo with cwd inside ebpf/ resolves it automatically. Direct
+# build:
+#
+#   cd ebpf && cargo build --release
+#
+# The version mirrors the ROOT crate's version on purpose (the
+# lineage provenance law): the object ships inside the binary, so a
+# drifting version label would be a provenance hole. The bump is
+# owner-owned like every other version field.
+
+[package]
+name = "zyclanium-ebpf"
+version = "1.0.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only OR LicenseRef-Commercial"
+repository = "https://github.com/oxyzenQ-systems/zyclanium"
+description = "Pure-Rust eBPF tap (sched_process_exec tracepoint) for zyclanium, cross-compiled with aya-ebpf and embedded by the userspace loader."
+
+[dependencies]
+# The exact-pin law (the lineage discipline): pinned to the version
+# ebpf/Cargo.lock carries, so a hijacked new release of an existing
+# crate cannot enter the kernel-side graph on a re-resolve. 0.3 is
+# the upstream pairing of the userspace aya 0.16 pin.
+aya-ebpf = "=0.3.0"
+
+[[bin]]
+name = "zyclanium-ebpf"
+path = "src/main.rs"
+
+# The SAFETY-comment law (the lineage twin): every unsafe block
+# names its own safety argument. Local-audit instrument; the
+# annotations themselves are the value.
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[workspace]

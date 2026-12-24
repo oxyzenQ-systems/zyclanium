@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+# The eBPF crate's own toolchain pin (night-zyclanium-2, the lineage
+# discipline). The BPF side builds for the tier-3 bpfel-unknown-none
+# target with -Z build-std=core, which exists only on nightly — so
+# this crate carries its OWN dated nightly pin instead of a floating
+# channel: a new nightly can bump LLVM past what the pinned
+# bpf-linker accepts, and a dated pin makes that drift impossible.
+# Any cargo invocation with cwd inside ebpf/ resolves this file
+# automatically, including the nested build the root build.rs
+# drives — the root manifest's rust-toolchain.toml (1.98.1 stable)
+# keeps governing every build outside this directory.
+#
+# rust-src is required by build-std; rustfmt gives the crate a
+# formatting gate without leaving this directory.
+#
+# Install once per machine — one command:
+#   ./scripts/dev/bootstrap-ebpf.sh
+
+[toolchain]
+channel = "nightly-2026-09-18"
+profile = "minimal"
+components = ["rust-src", "rustfmt"]

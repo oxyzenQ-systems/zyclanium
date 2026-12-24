@@ -34,6 +34,12 @@ nix = { version = "0.31", features = ["user", "term", "feature"] }
 default = ["ebpf"]
 ebpf = ["aya"]
 
+# The one integration test target: an explicit contract instead of
+# directory autodiscovery (the lineage law).
+[[test]]
+name = "integration"
+path = "test/integration/main.rs"
+
 [dev-dependencies]
 # Parse-only BPF ELF reader, the same parser crate aya 0.16 compiles
 # in (aya-obj 0.6 rides the same release train). Dev-only: the

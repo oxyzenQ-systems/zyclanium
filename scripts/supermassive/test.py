@@ -133,7 +133,9 @@ def main() -> int:
         for name, verdict, _ in failed:
             print(f"  FAILED: {name}: {verdict}")
         return 1
-    print("multi-kernel KVM matrix: pending (named, not faked - see docs/CROSS_DISTRO_RESULTS.md)")
+    print()
+    print("multi-kernel KVM matrix: the kernel-witnesses lane owns it "
+          "(supermassive-kernel-witnesses.yml - jammy/noble/mainline-7.4, per push)")
     return 0
 
 

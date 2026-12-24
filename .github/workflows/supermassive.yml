@@ -12,8 +12,9 @@
 #      environment does not allow it (the runner kernel is 6.x but
 #      the lane is unprivileged; the skip is never hidden)
 #
-# The multi-kernel KVM matrix stays named-pending (see
-# docs/CROSS_DISTRO_RESULTS.md); this lane never claims it.
+# The multi-kernel KVM matrix now lives in its own lane
+# (supermassive-kernel-witnesses.yml - the jammy/noble/mainline-7.4
+# witness span, report mode); this lane claims only what it runs.
 name: zyclanium - supermassive (M0a)
 
 "on":

@@ -1,0 +1,244 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+---
+# zyclanium - SUPERMASSIVE KERNEL WITNESSES (night-masterzen-2, the
+# owner's ask: the kernel-7.4 proof lane).
+#
+# The contract: the rootless supermassive lane proves the code on the
+# runner's own kernel; THIS lane proves the TAP on real kernels, in
+# KVM micro-VMs, as root - the span the owner asked CI to carry:
+#
+#   * jammy GA 5.15.0 - AT the floor, report mode: the exact 5.15 LTS
+#     kernel zyclanium documents as its minimum (the attach
+#     lifecycle in the success direction on the oldest kernel the
+#     tool promises);
+#   * noble GA 6.8.0 - ABOVE the floor: a second kernel generation
+#     (BTF readable, the direction the ordinary CI legs can only
+#     compute, never exercise);
+#   * mainline-7.4 GA - the NEWEST-KERNEL witness (the owner's
+#     explicit ask: a supermassive test lane on kernel 7.4, as
+#     proof): the frozen 7.4 mainline build (kernel.ubuntu.com keeps
+#     published builds verbatim), the same suite boots it and the
+#     battery's verdict rides the run page.
+#
+# One implementation, two seats: the lane runs the OPERATOR'S OWN
+# INSTRUMENT - scripts/sandbox/zyclanium-sandbox.sh --kernel SUITE
+# --battery, the same entrypoint, packer, and init the local twin
+# uses. CI cannot drift from the operator's tool because they are
+# the same code path; the packer resolves the suite's kernel from
+# the LIVE archive, packs the rootless initramfs, boots the KVM
+# micro-VM, and relays the verdict through the SANDBOX-* sentinel
+# lines and the battery's WITNESS rows.
+#
+# The userland is held constant on ubuntu:22.04 whatever the kernel
+# (the lane's only variable is the KERNEL).
+#
+# Trigger discipline: every push (no path filter, no branch filter -
+# the owner's unfiltered-CI posture), plus workflow_dispatch as the
+# manual recovery lane. No pull_request trigger on purpose: the fast
+# lane (ci.yml) owns PRs; this lane's budget is for the span.
+name: zyclanium - Supermassive Kernel Witnesses
+
+"on":
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  witness:
+    name: kernel witness - ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    # The fail-fast law: a healthy witness finishes in 3-5 minutes
+    # (boot ~30s + the M0a battery + the build); ten minutes catches
+    # a wedged boot or a flaky mirror without eating the queue.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: jammy
+            title: kernel witness - jammy GA 5.15.0 (at the floor, report mode)
+            envelope: low
+          - suite: noble
+            title: kernel witness - noble GA 6.8.0 (above the floor, report mode)
+            envelope: low
+          - suite: mainline-7.4
+            title: kernel witness - mainline 7.4 GA (the newest kernel, the owner's ask)
+            envelope: low
+    env:
+      RUSTUP_TOOLCHAIN: "1.98.1"
+    steps:
+      - name: "Checkout (manual: this repository is sha256 object format)"
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch -q --depth=1 origin "${GITHUB_SHA}"
+          git checkout -q "${GITHUB_SHA}"
+          git log --oneline -1
+
+      # The poisoned-resolver defense (the estate law): public
+      # resolvers go first in /etc/resolv.conf so the ubuntu.com
+      # zones resolve, and the assertion fails loudly HERE if they
+      # cannot - not three steps later in an apt timeout.
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+      - name: Harden DNS (bypass the runner resolver's dead ubuntu.com answers)
+        run: |
+          if grep -q 'nameserver 1.1.1.1' /etc/resolv.conf; then
+            echo "public resolvers already first - nothing to do"
+            exit 0
+          fi
+          { printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n'; cat /etc/resolv.conf; } \
+            | sudo tee /etc/resolv.conf > /dev/null
+          getent hosts archive.ubuntu.com > /dev/null || {
+            echo "FAIL: archive.ubuntu.com unreachable even via the public resolvers"
+            echo "(the outage is not resolver-side - the mirror fallback below is the only path)"
+            exit 1
+          }
+          echo "OK: archive.ubuntu.com resolves via the public resolvers"
+
+      - name: Install Rust (MSRV + musl target)
+        uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04  # @stable, SHA pin
+        with:
+          toolchain: "1.98.1"
+          targets: x86_64-unknown-linux-musl
+
+      # The kernel can change; /dev/kvm is a GitHub runner guarantee
+      # (nested virt is enabled on every current Linux hosted image).
+      - name: Verify KVM
+        run: |
+          test -e /dev/kvm || {
+            echo "FAIL: /dev/kvm is absent - this runner image cannot boot the witness micro-VMs"
+            exit 1
+          }
+          test -w /dev/kvm || sudo chmod 666 /dev/kvm
+          test -w /dev/kvm || {
+            echo "FAIL: /dev/kvm is not usable by the runner user even after chmod"
+            ls -l /dev/kvm
+            exit 1
+          }
+          echo "OK: /dev/kvm present and usable"
+
+      # The twin needs qemu only (the packer is pure python3, the newc
+      # writer needs no cpio); apt's retry knob rides the transaction.
+      # Layer 1 is the Harden DNS step above; Layer 2 is the fallback
+      # here: a degraded default mirror (hung or erroring) re-points at
+      # the first LIVE address of the AXP1-ZnQ catalog
+      # (scripts/dev/axp1znq_resolve.py walking repos-for-ci/
+      # apt-mirrors.txt top to bottom). No live address is exit 1 - a
+      # lane must never silently fall back to a dead default.
+      - name: Install qemu
+        run: |
+          set -e
+          if timeout 45 sudo apt-get -o Acquire::Retries=1 update -qq 2>/dev/null \
+            && timeout 70 sudo apt-get -o Acquire::Retries=1 install -y --no-install-recommends qemu-system-x86; then
+            exit 0
+          fi
+          echo "default mirror degraded (hung or erroring) - re-pointing at the first live AXP1-ZnQ catalog address"
+          sudo dpkg --configure -a > /dev/null 2>&1 || true
+          SRC=/etc/apt/sources.list.d/ubuntu.sources
+          [ -f "$SRC" ] || SRC=/etc/apt/sources.list
+          MIRROR="$(python3 scripts/dev/axp1znq_resolve.py \
+            --file repos-for-ci/apt-mirrors.txt \
+            --probe-path dists/noble/InRelease \
+            --first)"
+          sudo sed -i \
+            -e "s|http://azure.archive.ubuntu.com/ubuntu|${MIRROR}|g" \
+            -e "s|https://azure.archive.ubuntu.com/ubuntu|${MIRROR}|g" \
+            -e "s|http://security.ubuntu.com/ubuntu|${MIRROR}|g" \
+            -e "s|https://security.ubuntu.com/ubuntu|${MIRROR}|g" \
+            "$SRC"
+          # The fallback's bounds are the GENEROUS ones: a slow mirror
+          # is not a wedged boot; the fallback waits.
+          timeout 90 sudo apt-get -o Acquire::Retries=1 update -qq
+          timeout 300 sudo apt-get -o Acquire::Retries=1 install -y --no-install-recommends qemu-system-x86
+
+      # The warm witness cache: the suite's kernel deb + vmlinuz, the
+      # ubuntu-base tarball, the iproute2/jq closure. Keyed by the
+      # packer's hash - a table change re-resolves.
+      - name: Restore the witness cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6, SHA pin
+        with:
+          path: ~/.cache/zyclanium-sandbox
+          key: sandbox-witness-${{ matrix.suite }}-${{ hashFiles('scripts/sandbox/rootfs-pack.py') }}
+          restore-keys: |
+            sandbox-witness-${{ matrix.suite }}-
+
+      # The ebpf feature is the default: the build source-builds the
+      # kernel object host-side.
+      - name: Restore the eBPF build prerequisites cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6, SHA pin
+        with:
+          path: |
+            ebpf/target
+          key: ebpf-build-${{ runner.os }}-${{ hashFiles('ebpf/rust-toolchain.toml', 'scripts/dev/bootstrap-ebpf.sh') }}
+          restore-keys: |
+            ebpf-build-${{ runner.os }}-
+
+      - name: Install the eBPF build prerequisites
+        run: |
+          ./scripts/dev/bootstrap-ebpf.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2, SHA pin
+        with:
+          prefix-key: supermassive-kernel-witnesses
+
+      # The payload: the static amd64-v3 musl shape, built through
+      # the pro alias - the release page's v3 static binary, the
+      # userland-free shape the micro-VM boots (the payload-shape
+      # law: the VM userland is ubuntu:22.04, the runner's gnu build
+      # links a newer glibc and would refuse to execute there).
+      - name: Build the static pro-v3 musl binary
+        run: cargo pro-linux-amd64-v3-musl --locked
+
+      # The lane itself: the operator's own instrument, under KVM, in
+      # report mode, riding the static payload. The twin resolves the
+      # suite's kernel, packs the initramfs, boots, runs the FULL
+      # witness battery (doctor, attach, the live event stream,
+      # status, the depth matrix, detach, the refusal family), and
+      # its exit code IS the verdict (it greps the SANDBOX-VERDICT
+      # sentinel itself).
+      - name: Run the witness (the local twin, report mode)
+        run: |
+          set -euo pipefail
+          bash scripts/sandbox/zyclanium-sandbox.sh \
+            --kernel "${{ matrix.suite }}" \
+            --envelope "${{ matrix.envelope }}" \
+            --binary "$PWD/target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium" \
+            --battery \
+            --timeout 300
+
+      # The sentinel rows for the run's page (the verdict itself is
+      # the previous step's exit code; the twin always leaves vm.log
+      # at the cache root).
+      - name: Witness verdict rows
+        if: always()
+        run: |
+          LOG="$HOME/.cache/zyclanium-sandbox/vm.log"
+          {
+            echo "## zyclanium - Supermassive Kernel Witnesses"
+            echo
+            echo "- witness: ${{ matrix.suite }} (${{ matrix.title }})"
+            echo "- trigger: ${{ github.event_name }}"
+            echo "- run: ${{ github.run_id }} (attempt ${{ github.run_attempt }})"
+            echo
+            echo "### the init's sentinel rows"
+            echo
+            echo '```'
+            grep -E '^SANDBOX-(RESULT|VERDICT)' "$LOG" || true
+            echo '```'
+            echo
+            echo "### the battery's witness rows"
+            echo
+            echo '```'
+            grep -E '^WITNESS:' "$LOG" | tr -d '\r' || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

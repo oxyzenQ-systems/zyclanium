@@ -41,6 +41,22 @@ version, one tag, when the owner cuts it)
   ZYCLANIUM_BUILD = "local-pro-<alias>" so -V names the exact alias
   that produced the binary (the estate-wide build-label contract).
 
+### added (the kernel witnesses)
+
+- the supermassive kernel-witnesses CI lane (the owner's explicit
+  ask: a supermassive test on kernel 7.4, as proof): KVM micro-VMs
+  per push on the witness span - jammy GA 5.15.0 (at the floor),
+  noble GA 6.8.0 (above the floor), mainline-7.4 GA (the frozen
+  7.4.0-070400 build) - each booting the rootless-built initramfs
+  and running the full M0a battery (doctor, attach, the live event
+  stream, status, the depth matrix, detach, the refusal family) as
+  root on the booted kernel. the sandbox machinery ports whole
+  from the zejtron lineage (the packer, the init, the entrypoint,
+  the AXP1-ZnQ mirror fallback with its missing probe module
+  repaired); all three witness kernels resolved live at port time.
+  CROSS_DISTRO_RESULTS.md records the span evidence and the named
+  root cause of every earlier attach refusal.
+
 
 ## [Released]
 

@@ -98,8 +98,8 @@ BINARY="target/${TARGET}/release/zyclanium"
 
 # ── 3. the binary's own verification ──────────────────────────────────
 V_OUT="$("${BINARY}" -V)"
-echo "${V_OUT}" | grep -q "zyclanium ${VERSION}" || die "-V does not carry the version: ${V_OUT}"
-echo "${V_OUT}" | grep -q "eBPF lane: source-built" || die "-V does not carry the source-built lane: ${V_OUT}"
+echo "${V_OUT}" | grep -q "zyclanium: v${VERSION}" || die "-V does not carry the estate header (name: vX.Y.Z): ${V_OUT}"
+echo "${V_OUT}" | grep -q "Signature: Pure eBPF builtin" || die "-V does not carry the full-lane Signature claim: ${V_OUT}"
 "${BINARY}" --reset-terminal >/dev/null || die "--reset-terminal did not answer exit 0"
 
 # ── 4. the object byte-identity proof (the two routes) ────────────────
@@ -218,7 +218,7 @@ step "self-verifying the tarball"
 sha512sum -c "${PKG}.tar.gz.sha512sum" >/dev/null || die "the tarball failed its own sha512 check"
 verify_tmp="$(mktemp -d)"
 tar -xzf "${PKG}.tar.gz" -C "${verify_tmp}"
-"${verify_tmp}/zyclanium" -V | grep -q "zyclanium ${VERSION}" || die "the packaged binary's -V failed"
+"${verify_tmp}/zyclanium" -V | grep -q "zyclanium: v${VERSION}" || die "the packaged binary's -V failed the estate header check"
 rm -rf "${verify_tmp}" stage
 
 step "done - ${PKG}.tar.gz (${SIGNED})"

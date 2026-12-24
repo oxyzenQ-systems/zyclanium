@@ -17,9 +17,10 @@
 #      and break the local/release parity the lanes prove).
 #   4. Install: /usr/bin/zyclanium (one path, no shadow), after
 #      removing any stale ~/.local/bin copy that could shadow it.
-#   5. Verify: the installed binary must answer -V with the version
-#      and the source-built eBPF lane line - an installed binary that
-#      cannot identify itself is not installed, it is stranded.
+#   5. Verify: the installed binary must answer -V with the estate
+#      header and the full-lane Signature claim (Pure eBPF builtin) -
+#      an installed binary that cannot identify itself is not
+#      installed, it is stranded.
 #
 # Run WITHOUT sudo (a root build corrupts target/ ownership); sudo is
 # escalated internally for the /usr/bin install step only.
@@ -37,7 +38,7 @@ Usage: $0
   Fast setup for this machine: detect the CPU's x86-64 level (v3/v4),
   build the release-tier binary through its parity alias, install to
   /usr/bin/${PROJECT_NAME}, and verify the install answers -V with the
-  version and the eBPF lane the build carried.
+  estate header and the full-lane Signature claim.
 
   Takes no options - the install path is /usr/bin by law, not a flag.
   Run as your normal user; sudo is escalated internally for the
@@ -167,18 +168,42 @@ if [[ -f "${HOME}/.local/bin/${PROJECT_NAME}" ]]; then
 fi
 sudo install -Dm755 "${BINARY}" "/usr/bin/${PROJECT_NAME}"
 
-# 5. Verify: the installed binary identifies itself.
+# 5. Verify: the installed binary identifies itself (the zyntralium
+#      installer template's own law, the estate shape): the -V first
+#      line must be the estate header (name, colon, v-prefixed
+#      version), and the Signature line must carry the full-lane
+#      claim (Pure eBPF builtin) - the surface the lane stamp rides
+#      since the -V estate layout landed. The sig verdict line
+#      prints either way: the machine's own depth-matrix verdict is
+#      always seen, never summarized away.
 echo ">> [4/4] Verify"
 V_OUT="$(/usr/bin/${PROJECT_NAME} -V)" || {
 	echo "error: /usr/bin/${PROJECT_NAME} does not answer -V - the install is stranded." >&2
 	exit 1
 }
+V_FIRST="$(printf '%s\n' "${V_OUT}" | head -n 1)"
+if [[ "${V_FIRST}" != "${PROJECT_NAME}: v"* ]]; then
+	echo "error: the installed binary does not answer -V with the ${PROJECT_NAME} estate header." >&2
+	printf '   first line: %s\n' "${V_FIRST}" >&2
+	echo "  a cross-built or truncated copy reads as a failure here - the install is refused." >&2
+	exit 1
+fi
 echo "${V_OUT}" | head -3
-echo "${V_OUT}" | grep -q "eBPF lane: source-built" || {
+echo "${V_OUT}" | grep -q "Signature: Pure eBPF builtin" || {
 	echo "error: the installed binary does not carry the source-built eBPF lane." >&2
 	echo "  an install that cannot name its own build is refused." >&2
 	exit 1
 }
+# Informational (the family's always-seen law): the depth matrix's
+# own verdict line for this binary - an unsigned dev tree honestly
+# reads UNSIGNED (5/6, the missing GPG provenance link), a signed
+# release build reads AUTHENTIC. Printed, never gated: the binary's
+# own report is the evidence, the exit code belongs to the checks
+# above.
+SIG_VERDICT="$(/usr/bin/${PROJECT_NAME} sig 2>/dev/null | grep '^verdict: ' | head -1 || true)"
+if [[ -n "${SIG_VERDICT}" ]]; then
+	echo "   sig: ${SIG_VERDICT#verdict: }"
+fi
 
 cat <<EOF
 

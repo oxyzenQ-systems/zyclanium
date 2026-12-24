@@ -1,16 +1,28 @@
 <!-- SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ) -->
 <!-- SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial -->
 
-# cross-distro results (empty until a witness run records a row)
+# cross-distro results (the witness record)
 
 the matrix. no row exists until a real run on a real host is
 recorded; the kernel-witness CI lane (supermassive-kernel-witnesses)
 and the owner's hosts own the entries. a fabricated green table
-would violate the honesty law, so this file ships empty on purpose.
+would violate the honesty law - the rows below are the recorded
+CI runs, each with its run id and commit.
+
+the netrunner canary note (recorded honestly): the root leg's
+arbitration passed 7/7 while its canary row missed - the sim's own
+2-second canary window did not catch the stream (the sim's reading
+pattern, under investigation as a sim-side issue), while the
+witness battery's stream check - a 6-second reader with eight
+generated execs - passed 3/3 kernels including the same 5.15 GA
+kernel. the stream proof rests on the witness rows.
 
 | distro | kernel | arch | attach | stream | detach | notes |
 |---|---|---|---|---|---|---|
-| (none yet) | | | | | | |
+| ubuntu:22.04 base (witness micro-VM) | 5.15.0-25-generic (jammy GA) | x86_64 | PASS | PASS (29 event lines) | PASS | the kernel-witnesses lane, 23/23 battery rows, run 51636879597 on 522217b |
+| ubuntu:22.04 base (witness micro-VM) | 6.8.0-31-generic (noble GA) | x86_64 | PASS | PASS (29 event lines) | PASS | the kernel-witnesses lane, 23/23 battery rows, run 51636879597 on 522217b |
+| ubuntu:22.04 base (witness micro-VM) | 7.4.0-070400-generic (mainline 7.4 GA) | x86_64 | PASS | PASS (29 event lines) | PASS | the kernel-witnesses lane, 23/23 battery rows, run 51636879597 on 522217b - the owner's asked-for kernel |
+| ubuntu-22.04 hosted runner | 5.15.0-x-generic (the live root host) | x86_64 | PASS | (canary row miss, see note) | PASS | the netrunner root leg, 7/7 arbitration, run 51634771183 on bb8e01b |
 
 the first real entry will carry: the distro and version, the
 exact kernel release, the build lane (which binary), the

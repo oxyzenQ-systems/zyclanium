@@ -54,8 +54,10 @@ version, one tag, when the owner cuts it)
   from the zejtron lineage (the packer, the init, the entrypoint,
   the AXP1-ZnQ mirror fallback with its missing probe module
   repaired); all three witness kernels resolved live at port time.
-  CROSS_DISTRO_RESULTS.md records the span evidence and the named
-  root cause of every earlier attach refusal.
+  FIRST GREEN RUN RECORDED on 522217b (run 51636879597): 23/23
+  battery rows on each of the three kernels, 29 event lines
+  streamed per boot, the pins planted and swept clean -
+  CROSS_DISTRO_RESULTS.md carries the table.
 
 
 ## [Released]

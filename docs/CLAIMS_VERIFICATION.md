@@ -50,11 +50,11 @@ the capability does not exist yet and the binary says so.
 
 | surface | status |
 |---|---|
-| live attach on a 5.15+ host | the loader-side cause of every recorded refusal is named and fixed (the PinningType::None map bug, night-masterzen-2); this sandbox still cannot boot the tap (kernel 5.10, no root) - the kernel-witness CI lane and the owner's host own the first post-fix live proof |
+| live attach on a 5.15+ host | PROVEN, recorded: the netrunner root leg attached live on the hosted 5.15 runner (7/7 arbitration) and the witness battery planted/streamed/detached on 5.15.0-25, 6.8.0-31, and 7.4.0-070400 - three kernel generations, 23/23 rows each |
 | the vision-tree TUI (themes render, arrows, t, q) | M0b |
 | show-process / show-cgroup / list-available-cgroups | M0b |
 | --check-update network fetch | later milestone |
-| multi-kernel KVM witness runs | the lane SHIPS (supermassive-kernel-witnesses.yml: jammy 5.15.0 / noble 6.8.0 / mainline 7.4.0-070400, resolved live at port time); CROSS_DISTRO_RESULTS.md stays empty until the first green runs record their rows - the lane shipping is not the lane passing |
+| multi-kernel KVM witness runs | GREEN, recorded: jammy GA 5.15.0-25, noble GA 6.8.0-31, mainline 7.4.0-070400 - each 23/23 battery rows with the live attach, stream (29 event lines), and detach (run 51636879597 on 522217b; CROSS_DISTRO_RESULTS.md carries the table) |
 | full-binary reproducible byte-identity | the eBPF object's two-route identity is verified above; the full tarball still embeds gzip timestamps - pending until the tarball is mtime-normalized |
 | crates.io publication | owner-owned, after ~10 commits, not yet |
 

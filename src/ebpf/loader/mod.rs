@@ -254,14 +254,18 @@ fn fail(pin_dir: &Path) {
     sweep_pins(pin_dir);
 }
 
-/// The embedded eBPF object, staged by build.rs into OUT_DIR. The
-/// env stamp carries the absolute staged path (OUT_DIR is not
-/// knowable at compile time).
+/// The embedded eBPF object: the exact bytes build.rs staged into
+/// OUT_DIR, included into the binary AT COMPILE TIME — the object
+/// travels inside the executable (the include_bytes! contract the
+/// build module documents). The loader never touches the build tree
+/// at runtime, so a binary installed onto any host carries its tap
+/// with it (night-masterzen-2: the previous fs::read shape read the
+/// builder's OUT_DIR path via an env stamp — it worked only on the
+/// machine that compiled it, and a binary that left the build tree
+/// died on a missing file; the "embedded" claim was a build-tree
+/// dependency wearing the word's clothes).
 fn embedded_object() -> &'static [u8] {
-    let path = std::env!("ZYCLANIUM_EBPF_OBJECT");
-    std::fs::read(path)
-        .expect("the staged eBPF object must be readable")
-        .leak()
+    include_bytes!(concat!(env!("OUT_DIR"), "/zyclanium-ebpf.o"))
 }
 
 /// chown the pins to the invoking user (the sudo contract: run

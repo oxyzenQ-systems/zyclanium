@@ -184,7 +184,12 @@ fn build_ebpf_objects() {
 
     // Stage the object into OUT_DIR under the loader's expected
     // name (the .o suffix is the staged-object convention the
-    // include_bytes! path names).
+    // loader's include_bytes! path names). The loader includes the
+    // staged bytes at compile time via
+    // include_bytes!(concat!(env!("OUT_DIR"), "/zyclanium-ebpf.o"))
+    // - the object rides inside the binary, so no runtime path
+    // stamp exists (night-masterzen-2: the old env-stamp + fs::read
+    // shape only worked on the build machine).
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let release_dir = ebpf_dir
         .join("target")
@@ -193,17 +198,13 @@ fn build_ebpf_objects() {
     let src = release_dir.join("zyclanium-ebpf");
     let data = std::fs::read(&src)
         .unwrap_or_else(|e| panic!("eBPF object {} unreadable: {e}", src.display()));
-    // Structural validation: a BPF ELF starts with the ELF magic
+    // Structural validation: a BPF ELF begins with the ELF magic
     // and is at least a minimal object (the aya-obj parse tests in
     // the test tree carry the deeper proof).
     validate_ebpf_object(&data, &src);
     let dst = out_dir.join("zyclanium-ebpf.o");
     std::fs::write(&dst, &data)
         .unwrap_or_else(|e| panic!("failed to stage {} into OUT_DIR: {e}", dst.display()));
-    // The absolute staged path, for the loader's include-by-env
-    // contract (OUT_DIR is not knowable at compile time; the env
-    // stamp carries it).
-    println!("cargo:rustc-env=ZYCLANIUM_EBPF_OBJECT={}", dst.display());
 
     println!("cargo:rustc-env=ZYCLANIUM_EBPF_LANE=source-built");
 }

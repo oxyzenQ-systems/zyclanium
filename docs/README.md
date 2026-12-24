@@ -1,0 +1,21 @@
+<!-- SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ) -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial -->
+
+# zyclanium docs - the master index
+
+the dragon's papers. read in this order for the full picture:
+
+| document | what it holds |
+|---|---|
+| [RULES.md](RULES.md) | the laws: read-only contract, lowercase, dependency diet, commit law, honesty law |
+| [PHILOSOPHY.md](PHILOSOPHY.md) | boring and serious; why every refusal is a feature |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | oxyzenQ-77ADC: the M0a chain end-to-end, the future probe family, adaptive sizing |
+| [USAGE.md](USAGE.md) | every command and flag, exit codes, examples |
+| [KERNEL_COMPATIBILITY.md](KERNEL_COMPATIBILITY.md) | the 5.15 floor and why; per-feature kernel needs |
+| [SAFETY_ANALYSIS.md](SAFETY_ANALYSIS.md) | the read-only proof: what the program never calls |
+| [CLAIMS_VERIFICATION.md](CLAIMS_VERIFICATION.md) | every claim and the command that proves it; the honest pending list |
+| [VERIFY_RELEASE.md](VERIFY_RELEASE.md) | how to verify a release (M0a: the seed of the lane) |
+| [CROSS_DISTRO_RESULTS.md](CROSS_DISTRO_RESULTS.md) | the distro test matrix (empty and honest until real runs happen) |
+
+the audits/ directory carries real audit records only - empty is
+honest, fabricated is not.

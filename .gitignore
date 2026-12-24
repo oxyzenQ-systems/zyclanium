@@ -28,3 +28,8 @@ rustc-ice-*.txt
 # Local experiment output (never committed; supermassive harnesses
 # write their reports under a gitignored scratch name).
 scripts/supermassive/scratch/
+
+# The package lane's output (scripts/release/package-release.sh is
+# the one writer; dist/ artifacts are release payloads, never tree
+# members)
+/dist/

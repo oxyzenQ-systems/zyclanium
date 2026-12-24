@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+---
+# The CLA/DCO acceptance gate (night-init-engine-2, the zyntralium
+# cla-dco.yml template port).
+#
+# The legal foundation the dual-license offer stands on is the CLA
+# (CLA.md): every contribution must carry ONE of the two acceptance
+# options - a Signed-off-by: line on every commit (DCO style), or
+# the author's own "I have read the CLA and I agree" comment on the
+# pull request. Before this lane the acceptance was verified by
+# nothing - a PR without either could merge, leaving a chain-of-title
+# hole in the commercial relicensing of that code. "Philosophy that
+# is not enforced by a gate is a wish" (docs/PHILOSOPHY.md); this
+# lane is the gate.
+#
+# Exemptions, by design (the gate script's header documents each):
+#   - the owner's own PRs (the licensor needs no CLA with itself),
+#   - bot-authored PRs (a bot cannot accept legal terms),
+#   - the cla-exempt label (the owner-granted lane).
+#
+# The verdict function is fixture-proven: scripts/ci/cla-dco-gate.sh
+# --self-test runs the same verdict over an 11-case matrix plus the
+# live-mode dress rehearsal, rootless.
+name: zyclanium - cla/dco gate
+
+"on":
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  # Read-only lane: the pull request's commits and comments are read
+  # through the REST surface; nothing is written, ever.
+  contents: read
+  pull-requests: read
+
+jobs:
+  cla-dco:
+    name: CLA/DCO acceptance gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: "Checkout (manual: this repository is sha256 object format)"
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch -q --depth=1 origin "${GITHUB_SHA}"
+          git checkout -q "${GITHUB_SHA}"
+          git log --oneline -1
+      - name: Gate the pull request's CLA/DCO acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash scripts/ci/cla-dco-gate.sh

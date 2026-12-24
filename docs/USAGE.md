@@ -101,3 +101,53 @@ $ zyclanium --print-json            # the run: one object per line
 the M0a stream exits on Ctrl-C (SIGINT), the universal
 convention. the M0b TUI adds q as the in-app quit; Ctrl-C keeps
 working there.
+
+## the package lane (build a release package, end to end)
+
+the zyntralium release template at M0a scale: one command builds,
+verifies, proves, packages, checksums, and self-verifies.
+
+```
+./scripts/build.sh package        # or: ./scripts/release/package-release.sh
+```
+
+what the lane does, in order, refusing loudly at every step that
+does not hold:
+
+1. preflight: the pinned toolchain, the musl target, bpf-linker
+2. SOURCE_DATE_EPOCH derived from the HEAD commit - one commit,
+   one set of build stamps, forever
+3. the musl static-pie release build (the embedded eBPF object
+   rides the canonical nested pipeline)
+4. the binary answers `-V` and `--reset-terminal`
+5. the eBPF object byte-identity proof: the nested-route object
+   is rebuilt through the direct route and cmp'd - identical
+   bytes or the package refuses to ship
+6. the flat tarball: the binary, LICENSE, README.md, proof/ (the
+   package manifest with provenance + digests, the claims
+   ledger, the byte-identity record) - the member list pinned by
+   a tripwire
+7. checksums: SHA-512 + SHAKE256 always, BLAKE3 (b3sum) when
+   installed
+8. the detached GPG signature when key material is configured
+   (the ZYCLANIUM_GPG_SEC secret or the pinned maintainer key
+   locally); otherwise checksums-only - a release is never
+   blocked on signing configuration, and the fallback is loud
+9. self-verification: the tarball is extracted to a temp dir, the
+   sha512 is re-checked, and the packaged binary's `-V` runs
+   from inside the extraction
+
+the release workflow calls the SAME script (the one-writer law:
+one recipe, two entry points), after wait-for-ci.sh serializes
+against the branch CI of the tagged SHA.
+
+related lanes:
+
+- `./scripts/package/uninstall.sh` - kernel enforcement first
+  (sweep the pins before the files), then the artifacts
+- `./scripts/dev/generate-evidence-manifests.sh` - the one writer
+  of IP-EVIDENCE/manifests/SHA256SUMS
+- `bash scripts/ci/cla-dco-gate.sh --self-test` - the CLA/DCO
+  verdict matrix (11 cases + the live-mode rehearsal)
+- `bash scripts/gates/check-commit-gate.sh` - the commit-message
+  law (prefix + sign-off + language), live as the pre-commit hook

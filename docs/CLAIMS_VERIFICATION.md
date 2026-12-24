@@ -27,6 +27,12 @@ the capability does not exist yet and the binary says so.
 | lowercase law in renders | -V/--help output greps (test: version_report_never_capitalizes_the_name) | sandbox + CI |
 | both lanes clippy -D warnings clean | `cargo clippy --all-targets --all-features/-no-default-features` | sandbox + CI |
 | CI workflows parse as valid YAML | `scripts/gate-keepers.sh` (yaml gate) | sandbox + CI |
+| the package lane ships end to end | `./scripts/build.sh package` -> dist tarball + sha512/shake256 + proof pack, extraction self-verified | sandbox, live |
+| the two-route eBPF byte-identity ships with every package | the package lane's cmp (and the reproducible CI lane) | sandbox, live + CI |
+| wait-for-ci serializes against the branch CI | the gate against a green push-run -> pass; a red/missing run -> fail/pass honestly | sandbox, live |
+| the CLA/DCO verdict is fixture-proven | `bash scripts/ci/cla-dco-gate.sh --self-test` -> 11/11 + the rehearsal | sandbox, live |
+| the commit law holds at commit time | `.githooks/pre-commit` (self-installed) + `bash scripts/gates/check-commit-gate.sh` | sandbox, live |
+| uninstall sweeps kernel enforcement first | `bash scripts/package/uninstall.sh` on a pinless host -> clean exit 0 | sandbox, live |
 
 ## pending (design exists, capability does not; the binary refuses honestly)
 
@@ -38,7 +44,7 @@ the capability does not exist yet and the binary says so.
 | --check-update network fetch | later milestone |
 | the depth-matrix signature ladder (sig) | later milestone |
 | multi-kernel KVM supermassive matrix | named pending; CROSS_DISTRO_RESULTS.md stays empty until real runs |
-| reproducible-build byte-identity proof pack | later milestone (VERIFY_RELEASE.md carries the seed) |
+| full-binary reproducible byte-identity | the eBPF object's two-route identity is verified above; the full tarball still embeds gzip timestamps - pending until the tarball is mtime-normalized |
 | crates.io publication | owner-owned, after ~10 commits, not yet |
 
 ## explicitly not claimed

@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+---
+# The supermassive proof lane in CI (night-init-engine-2, the
+# zyntralium supermassive lane template at M0a scale): the rootless
+# harness runs on every push to main and every pull request - the
+# same checks the owner runs locally, on the runner, unfiltered:
+#   1. the static gates (gate-keepers.sh)
+#   2. the full test suite, both lanes
+#   3. the CLI battery against the built binary
+#   4. the attach smoke test - SKIPPED AND REPORTED when the runner
+#      environment does not allow it (the runner kernel is 6.x but
+#      the lane is unprivileged; the skip is never hidden)
+#
+# The multi-kernel KVM matrix stays named-pending (see
+# docs/CROSS_DISTRO_RESULTS.md); this lane never claims it.
+name: zyclanium - supermassive (M0a)
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supermassive-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  supermassive:
+    name: the M0a harness, rootless
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: "Checkout (manual: this repository is sha256 object format)"
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch -q --depth=1 origin "${GITHUB_SHA}"
+          git checkout -q "${GITHUB_SHA}"
+          git log --oneline -1
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.1"
+          targets: x86_64-unknown-linux-musl
+      - name: Install the eBPF prerequisites
+        run: |
+          ./scripts/dev/bootstrap-ebpf.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Run the supermassive harness
+        run: python3 scripts/supermassive/test.py

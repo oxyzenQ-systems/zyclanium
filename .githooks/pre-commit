@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+# OS: Linux only - zyclanium is a Linux eBPF tool; no other OS is supported.
+#
+# The pre-commit hook (self-installed by scripts/gate-keepers.sh via
+# core.hooksPath=.githooks, the zyntralium template shape): one
+# gate at the moment a commit is created - the commit-message law.
+# The wholesale push gates and CI hold everything else; this hook
+# holds the one thing only the committing machine can see.
+
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts/gates" && pwd)/check-commit-gate.sh"

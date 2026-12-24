@@ -3,34 +3,73 @@
 ---
 name: zyclanium - release
 
-# SCAFFOLDED, DELIBERATELY DORMANT: releases are owner-owned (no
-# tags exist; this workflow's trigger never fires until the owner
-# tags one). It carries the release lane's shape - the musl
-# amd64-v3 build, the signature step, the checksum step - so the
-# first real release needs config, not invention. The signing step
-# FAILS LOUDLY if the maintainer key is not available to the
-# runner: an unsigned release is refused, never silently skipped.
+# The zyntralium release template at M0a scale (night-init-engine-2):
+# validate -> package -> release. The PACKAGE recipe lives in
+# scripts/release/package-release.sh (the one-writer law - this
+# workflow CALLS it, never re-implements it), so the local lane and
+# the CI lane produce the same artifacts from the same steps.
+#
+# Releases are owner-owned: no tags exist yet, so this trigger
+# never fires until the owner tags one (git tag vX.Y.Z && git push
+# origin vX.Y.Z).
+#
+# The signing contract (the zyntralium template): when the
+# ZYCLANIUM_GPG_SEC secret is configured, the tarball is detached-
+# signed with the maintainer key; when it is not, the release ships
+# checksums-only (sha512 + shake256) with a loud note - a release is
+# never blocked on signing configuration, and the checksums always
+# ride along.
 "on":
   push:
     tags:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: amd64-v3 musl release
+  validate:
+    name: Validate the release tag
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - name: "Checkout (manual: this repository is sha256 object format)"
-        # actions/checkout inits a sha1 repository and git refuses the
-        # cross-algorithm fetch ("mismatched algorithms: client sha1;
-        # server sha256"). A plain clone auto-negotiates the object
-        # format; the follow-up SHA fetch lands the exact event
-        # commit (pull-request merges included). Anonymous read is
-        # enough: every lane runs read-only.
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch -q --depth=1 origin "${GITHUB_SHA}"
+          git checkout -q "${GITHUB_SHA}"
+          git log --oneline -1
+      - name: "Validate: tag format + Cargo.toml version match"
+        id: ver
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          case "${TAG}" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "release refused: the tag '${TAG}' is not vMAJOR.MINOR.PATCH" >&2; exit 1 ;;
+          esac
+          VERSION="${TAG#v}"
+          CARGO_VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          if [ "${VERSION}" != "${CARGO_VERSION}" ]; then
+            echo "release refused: tag says ${VERSION} but Cargo.toml says ${CARGO_VERSION} - bump them together (the owner owns bumps)" >&2
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "validated: ${TAG} matches Cargo.toml ${CARGO_VERSION}"
+
+  package:
+    name: Build the package (the one recipe)
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: "Checkout (manual: this repository is sha256 object format)"
         run: |
           set -euo pipefail
           git clone -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
@@ -46,23 +85,42 @@ jobs:
         run: |
           ./scripts/dev/bootstrap-ebpf.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Build the amd64-v3 musl binary
-        run: cargo pro-linux-amd64-v3-musl
-      - name: Package
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          cp target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium dist/
-          (cd dist && sha256sum zyclanium > zyclanium.sha256sum)
-      - name: Sign (refuse unsigned)
-        run: |
-          if ! gpg --list-secret-keys 9877FF11433117A3 >/dev/null 2>&1; then
-            echo "release refused: the maintainer signing key is not available to this runner" >&2
-            echo "releases are signed or they do not ship (docs/VERIFY_RELEASE.md)" >&2
-            exit 1
-          fi
-          gpg --detach-sign --armor dist/zyclanium
+      - name: Serialize against the branch CI (the tagged SHA must be green first)
+        run: ./scripts/release/wait-for-ci.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Build + package + prove (the one recipe)
+        run: ./scripts/release/package-release.sh
+        env:
+          ZYCLANIUM_GPG_SEC: ${{ secrets.ZYCLANIUM_GPG_SEC }}
       - uses: actions/upload-artifact@v4
         with:
-          name: zyclanium-amd64-v3-musl
+          name: release-package
           path: dist/
+
+  release:
+    name: Create the GitHub release
+    needs: [validate, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-package
+          path: dist/
+      - name: "Assert the asset inventory (the release lane's tripwire)"
+        run: |
+          set -euo pipefail
+          cd dist
+          PKG="zyclanium-v${{ needs.validate.outputs.version }}-x86_64-musl.tar.gz"
+          for f in "${PKG}" "${PKG}.sha512sum" "${PKG}.shake256"; do
+            [ -f "$f" ] || { echo "release refused: the package lane did not produce $f" >&2; exit 1; }
+          done
+          sha512sum -c "${PKG}.sha512sum"
+      - name: Create the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

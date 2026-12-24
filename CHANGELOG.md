@@ -37,6 +37,43 @@ is owner-owned (no agent bumps versions or tags).
   codeql; release/crates-io workflows scaffolded but publish-blocked
 - IP-EVIDENCE scaffolding; GPG public key assets; GENESIS provenance
 
+### added (M0a - the release template lane, night-init-engine-2)
+
+- the package lane: `./scripts/build.sh package` /
+  `scripts/release/package-release.sh` - the zyntralium release
+  template at M0a scale, end to end: the deterministic build
+  (the HEAD commit's SOURCE_DATE_EPOCH), binary verification,
+  the two-route eBPF byte-identity proof, the flat tarball with
+  a member tripwire, the proof pack (the provenance manifest,
+  the claims ledger, the byte-identity record), SHA-512 +
+  SHAKE256 checksums (BLAKE3 when b3sum is installed), detached
+  GPG signing when key material is configured (checksums-only
+  fallback, never a blocker), and self-verification of the
+  extraction
+- `scripts/release/wait-for-ci.sh` - the tag-lane serialization
+  gate: poll the ci.yml push-run for the tagged SHA, require
+  success, classify infra-vs-tree on red (fail-closed)
+- the CLA/DCO gate: `scripts/ci/cla-dco-gate.sh` (the 11-case
+  self-test matrix + the live-mode rehearsal) and the
+  cla-dco.yml PR lane - every contribution carries a sign-off
+  or the agreeing comment, the CLA.md contract enforced
+- the commit law gate: `scripts/gates/check-commit-gate.sh` +
+  `.githooks/pre-commit` (self-installed by gate-keepers.sh via
+  core.hooksPath; the header's old claim of a self-installing
+  hook was true only after this) - the message prefix, the
+  maintainer sign-off trailer, the language law, at commit time
+- `scripts/package/uninstall.sh` - kernel enforcement first
+  (sweep the pins while a binary still exists to sweep them),
+  then every artifact, postconditions verified
+- `scripts/dev/generate-evidence-manifests.sh` - the one writer
+  of IP-EVIDENCE/manifests/SHA256SUMS
+- the supermassive CI lane: the rootless harness runs on every
+  push to main and every PR
+- `build.sh` grows `test`, `package`, and `clean`; the release
+  workflow is the template shape (validate the tag + version
+  match, package through the one recipe, create the release
+  with the asset inventory asserted)
+
 ### fixed (M0a - precision audit, night-init-engine-1)
 
 - `--reset-terminal` used to fall through silently to the default

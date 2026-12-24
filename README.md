@@ -63,6 +63,16 @@ end-to-end with one probe.
   recovery (ANSI restore, ANSI reset, cooked termios, stty sane,
   reset/tput): the rescue tool for a terminal a dead TUI left
   broken. Early return, no tap needed, nothing printed after.
+- `./scripts/build.sh package` - the release package lane (the
+  zyntralium template, M0a scale): build under the HEAD commit's
+  SOURCE_DATE_EPOCH, prove the eBPF object's two-route
+  byte-identity, stage the flat tarball (binary + LICENSE +
+  README + proof pack: the provenance manifest, the claims
+  ledger, the byte-identity record), write SHA-512 + SHAKE256
+  checksums, detach-sign with GPG when key material exists
+  (checksums-only otherwise, never a silent skip), and
+  self-verify the extraction. the release workflow calls the
+  same script - one recipe, two entry points.
 
 not yet implemented (M0b/M0c, honest refusals with non-zero exit):
 the vision-tree TUI and its keys, `show-process`, `show-cgroup`,

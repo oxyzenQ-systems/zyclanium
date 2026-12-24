@@ -4,8 +4,10 @@
 # OS: Linux only - zyclanium is a Linux eBPF tool; no other OS is supported.
 #
 # GATE-KEEPERS: the wholesale non-code gates. Run before every
-# commit (the pre-commit hook self-installs on first run). Pure
-# stdlib - no external linters required for the M0a set.
+# commit (the pre-commit hook - .githooks/pre-commit, the
+# commit-message law - self-installs on first run via
+# core.hooksPath). Pure stdlib - no external linters required for
+# the M0a set.
 #
 # Sections:
 #   1. SPDX license headers (scripts/gates/check-headers.sh)
@@ -17,6 +19,8 @@
 #   7. bash -n on every .sh (syntax check)
 #   8. TOML syntax (python3 tomllib)
 #   9. YAML parse (python3, best-effort; CI carries yamllint)
+#  10. Hook self-install (core.hooksPath=.githooks, the commit
+#      law gate goes live on the committing machine; skipped in CI)
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -64,6 +68,24 @@ if python3 -c "import yaml" 2>/dev/null; then
 	done < <(git ls-files -z -- '*.yml' '*.yaml' 2>/dev/null)
 fi
 if [ "$YAML_FAIL" -gt 0 ]; then FAILED_SECTIONS+=("yaml"); fi
+
+echo "--- gate: hook self-install"
+# The pre-commit hook (the commit-message law) self-installs on
+# first run: core.hooksPath=.githooks (the zyntralium template
+# shape). A CI checkout skips it - a read-only lane never commits.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+	echo "hook self-install: skipped (a CI lane never commits)"
+elif git rev-parse --git-dir >/dev/null 2>&1; then
+	current="$(git config core.hooksPath || true)"
+	if [ "$current" = ".githooks" ]; then
+		echo "hook self-install: already live (core.hooksPath=.githooks)"
+	else
+		git config core.hooksPath .githooks
+		echo "hook self-install: core.hooksPath=.githooks set (the commit-law hook is live)"
+	fi
+else
+	echo "hook self-install: no git repository here - skipped"
+fi
 
 echo "======================================================="
 if [ "${#FAILED_SECTIONS[@]}" -gt 0 ]; then

@@ -10,10 +10,18 @@
 #                                     build, the CLI battery
 #   ./scripts/build.sh check-all -q   essentials only (the CI shape)
 #   ./scripts/build.sh build          debug build (full lane)
+#   ./scripts/build.sh test           both test lanes
+#   ./scripts/build.sh package        the release package lane (the
+#                                     one-writer recipe: build +
+#                                     verify + proof + checksums -
+#                                     scripts/release/package-release.sh)
+#   ./scripts/build.sh clean          cargo clean + the ebpf tree
 #   ./scripts/build.sh fmt            rustfmt write
 #
 # Owner rule: check-all carries a STRICT 2-MINUTE local cap - the
-# timeout guard kills a runaway run; CI owns the heavy lifting.
+# timeout guard kills a runaway run; CI owns the heavy lifting. The
+# package lane carries its own budget (a release build + the
+# two-route byte-identity proof) and is not capped by that rule.
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -65,6 +73,25 @@ check-all | --check-all)
 build)
 	check_tool cargo
 	cargo build --locked || die "debug build failed"
+	;;
+test)
+	check_tool cargo
+	say "tests: full lane"
+	cargo test --all-targets --all-features --locked || die "full-lane tests failed"
+	say "tests: dormant lane"
+	cargo test --all-targets --no-default-features --locked || die "dormant-lane tests failed"
+	;;
+package)
+	# The one-writer recipe: build + verify + proof + checksums.
+	# Not capped by the 2-minute rule (a release build is the
+	# point of the lane).
+	bash scripts/release/package-release.sh || die "the package lane failed"
+	;;
+clean)
+	check_tool cargo
+	cargo clean || die "cargo clean failed"
+	rm -rf ebpf/target || die "the ebpf target tree would not go"
+	say "clean"
 	;;
 fmt)
 	check_tool cargo

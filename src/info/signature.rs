@@ -151,8 +151,17 @@ pub(crate) struct SigMatrix {
 
 /// Read the running executable's own bytes. Linux-only by the
 /// estate's shape; every other target names the unavailability
-/// instead of pretending.
+/// instead of pretending. Under Miri (the UB interpreter) the
+/// isolated sysroot cannot serve `/proc/self/exe`, and the miri
+/// lane's own law (scripts/lib/miri.sh: isolation is deliberately
+/// NOT disabled) makes that an honest unavailability - the D3 row
+/// reports it by name, never a test bug.
 fn read_self_image() -> Result<Vec<u8>, &'static str> {
+    if cfg!(miri) {
+        return Err(
+            "the self-image lane is unavailable under miri (the interpreter's isolated sysroot)",
+        );
+    }
     if !cfg!(target_os = "linux") {
         return Err("non-linux host - the self-image lane is linux-only");
     }

@@ -195,9 +195,12 @@ jobs:
       # the pro alias - the release page's v3 static binary, the
       # userland-free shape the micro-VM boots (the payload-shape
       # law: the VM userland is ubuntu:22.04, the runner's gnu build
-      # links a newer glibc and would refuse to execute there).
+      # links a newer glibc and would refuse to execute there). The
+      # alias carries --locked itself; a second --locked on the
+      # command line is a hard cargo error (the first run's own
+      # lesson, fixed the same push).
       - name: Build the static pro-v3 musl binary
-        run: cargo pro-linux-amd64-v3-musl --locked
+        run: cargo pro-linux-amd64-v3-musl
 
       # The lane itself: the operator's own instrument, under KVM, in
       # report mode, riding the static payload. The twin resolves the

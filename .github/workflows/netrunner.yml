@@ -98,6 +98,7 @@ jobs:
         uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04 # @stable, SHA pin
         with:
           toolchain: "1.98.1"
+          targets: x86_64-unknown-linux-musl
 
       - name: Install the eBPF prerequisites
         run: ./scripts/dev/bootstrap-ebpf.sh

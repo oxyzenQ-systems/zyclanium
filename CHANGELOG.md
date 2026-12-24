@@ -56,6 +56,11 @@ is owner-owned (no agent bumps versions or tags).
   be byte-identical to the direct route; the nested build is now
   hermetic (env removed), both routes produce the same sha256,
   and the reproducible lane's cmp proves it
+- deny.toml rode the obsolete per-section `version = 2` keys and
+  a compound `MIT OR Apache-2.0` allow entry, which cargo-deny
+  0.22.x (the CI action's pin) rejects at deserialization; the
+  config is now the 0.22 schema and the workspace crate's own
+  AGPL-3.0-only OR LicenseRef-Commercial is explicitly allowed
 
 ### not yet (honest)
 

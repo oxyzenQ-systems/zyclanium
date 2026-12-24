@@ -1,0 +1,88 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+---
+name: zyclanium - CI
+
+# The fast lane: fmt + clippy (both lanes) + tests (both lanes) +
+# the musl release build + the CLI battery, on every push and
+# pull request. The runner kernel (6.x) meets the 5.15 floor, but
+# unprivileged runners cannot mount bpffs, so the live
+# attach/stream/detach proof stays with the supermassive lane
+# (pending) and the owner's hosts - this lane proves everything
+# provable without root.
+"on":
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: build.sh check-all -q
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.1"
+          components: rustfmt, clippy
+          targets: x86_64-unknown-linux-musl
+
+      - name: Restore the eBPF build cache
+        uses: actions/cache@v4
+        with:
+          path: ebpf/target
+          key: ebpf-build-${{ runner.os }}-${{ hashFiles('ebpf/rust-toolchain.toml', 'ebpf/Cargo.lock') }}
+          restore-keys: |
+            ebpf-build-${{ runner.os }}-
+
+      - name: Install the eBPF prerequisites
+        run: |
+          ./scripts/dev/bootstrap-ebpf.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run checks
+        run: ./scripts/build.sh check-all -q
+
+      - name: The CLI battery
+        run: cargo test --test integration --all-features --locked -- --nocapture
+
+  gate-keepers:
+    name: gate-keepers.sh
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run the gate-keepers
+        run: bash scripts/gate-keepers.sh
+
+  cargo-deny:
+    name: cargo deny
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install cargo-deny
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check all

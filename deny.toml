@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+# cargo-deny policy (the dependency diet's CI arm). The banned
+# list mirrors scripts/gates/check-dep-bans.sh and docs/RULES.md
+# law 4: two enforcement points, one law.
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+# The tree is AGPL-3.0-only OR LicenseRef-Commercial; every direct
+# dependency must be permissive-compatible with both doors.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT OR Apache-2.0",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+[bans]
+version = 2
+# The diet law: these crates never enter the graph, direct or
+# transitive (the tree carries none today; the ban holds the line).
+deny = [
+    { name = "serde" },
+    { name = "serde_json" },
+    { name = "tokio" },
+    { name = "clap" },
+    { name = "crossterm" },
+    { name = "ratatui" },
+    { name = "anyhow" },
+    { name = "chrono" },
+]
+
+[sources]
+version = 2
+unknown-registry = "deny"
+unknown-git = "deny"

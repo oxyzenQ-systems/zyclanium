@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+---
+name: zyclanium - release
+
+# SCAFFOLDED, DELIBERATELY DORMANT: releases are owner-owned (no
+# tags exist; this workflow's trigger never fires until the owner
+# tags one). It carries the release lane's shape - the musl
+# amd64-v3 build, the signature step, the checksum step - so the
+# first real release needs config, not invention. The signing step
+# FAILS LOUDLY if the maintainer key is not available to the
+# runner: an unsigned release is refused, never silently skipped.
+"on":
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: amd64-v3 musl release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.1"
+          targets: x86_64-unknown-linux-musl
+      - name: Install the eBPF prerequisites
+        run: |
+          ./scripts/dev/bootstrap-ebpf.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build the amd64-v3 musl binary
+        run: cargo pro-linux-amd64-v3-musl
+      - name: Package
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium dist/
+          (cd dist && sha256sum zyclanium > zyclanium.sha256sum)
+      - name: Sign (refuse unsigned)
+        run: |
+          if ! gpg --list-secret-keys 9877FF11433117A3 >/dev/null 2>&1; then
+            echo "release refused: the maintainer signing key is not available to this runner" >&2
+            echo "releases are signed or they do not ship (docs/VERIFY_RELEASE.md)" >&2
+            exit 1
+          fi
+          gpg --detach-sign --armor dist/zyclanium
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zyclanium-amd64-v3-musl
+          path: dist/

@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+---
+name: zyclanium - maintenance
+
+# The weekly heartbeat: the same check-all on a fresh runner, so
+# a dependency or runner drift is caught within a week even when
+# no one pushed.
+"on":
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  weekly:
+    name: build.sh check-all -q (fresh runner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.1"
+          components: rustfmt, clippy
+          targets: x86_64-unknown-linux-musl
+      - name: Install the eBPF prerequisites
+        run: |
+          ./scripts/dev/bootstrap-ebpf.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+      - name: Run checks
+        run: ./scripts/build.sh check-all -q

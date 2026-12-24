@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+---
+name: zyclanium - gate-keepers
+
+# The non-code gate lane on its own runner (the ci.yml job and
+# this lane agree; the split keeps either runnable alone).
+"on":
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    name: gate-keepers.sh
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run
+        run: bash scripts/gate-keepers.sh

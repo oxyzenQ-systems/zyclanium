@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+---
+name: zyclanium - reproducible
+
+# SCAFFOLDED, HONESTLY INERT: the byte-identity proof needs the
+# release build + proof pack (a later milestone, per
+# docs/VERIFY_RELEASE.md). This workflow builds the binary twice
+# under the same SOURCE_DATE_EPOCH and compares the eBPF object
+# bytes (the one artifact whose identity the build already
+# controls end-to-end). Full-binary reproducibility stays pending
+# and is never claimed here.
+"on":
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  object-identity:
+    name: eBPF object byte-identity (two builds)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.1"
+          targets: x86_64-unknown-linux-musl
+      - name: Install the eBPF prerequisites
+        run: |
+          ./scripts/dev/bootstrap-ebpf.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build twice, compare the object bytes
+        run: |
+          set -euo pipefail
+          export SOURCE_DATE_EPOCH=1700000000
+          cargo build --locked --target x86_64-unknown-linux-musl >/dev/null 2>&1 || cargo build --locked
+          cp ebpf/target/bpfel-unknown-none/release/zyclanium-ebpf /tmp/object-one
+          rm -rf ebpf/target/bpfel-unknown-none/release
+          (cd ebpf && cargo build --release --locked)
+          cmp /tmp/object-one ebpf/target/bpfel-unknown-none/release/zyclanium-ebpf
+          echo "object byte-identity: PROVEN (two builds, identical bytes)"

@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+---
+name: zyclanium - crates-io
+
+# SCAFFOLDED, DELIBERATELY DORMANT: the crates.io init is
+# owner-owned ("after ~10 commits" per the owner's instruction).
+# The manifest carries publish = false; this workflow's trigger
+# (a publish-v* tag) never fires until the owner creates one. It
+# exists so the publish lane's shape is reviewed in-tree, not
+# invented under deadline.
+"on":
+  push:
+    tags:
+      - "publish-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: cargo publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.1"
+          targets: x86_64-unknown-linux-musl
+      - name: Install the eBPF prerequisites
+        run: |
+          ./scripts/dev/bootstrap-ebpf.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build the registry tarball shape
+        run: cargo package --locked --allow-dirty --list
+      - name: Publish
+        run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

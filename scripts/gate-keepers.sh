@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+# OS: Linux only - zyclanium is a Linux eBPF tool; no other OS is supported.
+#
+# GATE-KEEPERS: the wholesale non-code gates. Run before every
+# commit (the pre-commit hook self-installs on first run). Pure
+# stdlib - no external linters required for the M0a set.
+#
+# Sections:
+#   1. SPDX license headers (scripts/gates/check-headers.sh)
+#   2. File permissions 644/755 (check-permissions.sh)
+#   3. Emoji/symbol sweep (check-emoji.sh)
+#   4. Dependency bans (check-dep-bans.sh)
+#   5. Lowercase law (check-name-case.py)
+#   6. Source-root law (check-src-root.sh)
+#   7. bash -n on every .sh (syntax check)
+#   8. TOML syntax (python3 tomllib)
+#   9. YAML parse (python3, best-effort; CI carries yamllint)
+
+set -uo pipefail
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_ROOT"
+
+FAILED_SECTIONS=()
+
+run_gate() {
+	local name="$1"; shift
+	echo "--- gate: $name"
+	if "$@"; then
+		return 0
+	else
+		FAILED_SECTIONS+=("$name")
+		return 1
+	fi
+}
+
+run_gate "headers" bash scripts/gates/check-headers.sh
+run_gate "permissions" bash scripts/gates/check-permissions.sh
+run_gate "emoji" bash scripts/gates/check-emoji.sh
+run_gate "dep-bans" bash scripts/gates/check-dep-bans.sh
+run_gate "name-case" python3 scripts/gates/check-name-case.py
+run_gate "src-root" bash scripts/gates/check-src-root.sh
+
+echo "--- gate: sh-syntax"
+SH_FAIL=0
+while IFS= read -r -d '' f; do
+	bash -n "$f" || { echo "sh-syntax: $f"; SH_FAIL=$((SH_FAIL + 1)); }
+done < <(git ls-files -z -- '*.sh' 2>/dev/null)
+if [ "$SH_FAIL" -gt 0 ]; then FAILED_SECTIONS+=("sh-syntax"); fi
+
+echo "--- gate: toml"
+TOML_FAIL=0
+while IFS= read -r -d '' f; do
+	python3 -c "import tomllib,sys; tomllib.load(open(sys.argv[1],'rb'))" "$f" || { echo "toml: $f"; TOML_FAIL=$((TOML_FAIL + 1)); }
+done < <(git ls-files -z -- '*.toml' 2>/dev/null)
+if [ "$TOML_FAIL" -gt 0 ]; then FAILED_SECTIONS+=("toml"); fi
+
+echo "--- gate: yaml (best-effort parse)"
+YAML_FAIL=0
+if python3 -c "import yaml" 2>/dev/null; then
+	while IFS= read -r -d '' f; do
+		python3 -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" "$f" || { echo "yaml: $f"; YAML_FAIL=$((YAML_FAIL + 1)); }
+	done < <(git ls-files -z -- '*.yml' '*.yaml' 2>/dev/null)
+fi
+if [ "$YAML_FAIL" -gt 0 ]; then FAILED_SECTIONS+=("yaml"); fi
+
+echo "======================================================="
+if [ "${#FAILED_SECTIONS[@]}" -gt 0 ]; then
+	echo "gate-keepers: FAILED sections:"
+	for s in "${FAILED_SECTIONS[@]}"; do echo "  - $s"; done
+	exit 1
+fi
+echo "gate-keepers: all sections green"

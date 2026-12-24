@@ -100,6 +100,8 @@ mod tests {
         );
     }
 
+    // name-case-law: this file names the illegal forms (the test
+    // below must be able to spell them to assert their absence)
     #[test]
     fn version_report_never_capitalizes_the_name() {
         // the lowercase law: 'Zyclanium' must not appear in any render

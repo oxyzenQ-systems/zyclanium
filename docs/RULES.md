@@ -3,6 +3,7 @@
 
 # the laws
 
+<!-- name-case-law: this file names the illegal forms -->
 these are contracts, not preferences. a violation is a bug even
 when the code compiles and the tests pass.
 

@@ -3,6 +3,7 @@
 
 # ai agents: read this first
 
+<!-- name-case-law: this file names the illegal forms -->
 this repository has laws. they are not suggestions. before you
 write a single line, read docs/RULES.md; the short form:
 

@@ -48,6 +48,14 @@ is owner-owned (no agent bumps versions or tags).
   lanes plus one in each other file), invalidating the whole
   YAML file, so no lane ever ran on GitHub; all quoted, the yaml
   gate now proves the parse on every commit
+- the nested eBPF build inherited the parent cargo's
+  CARGO_ENCODED_RUSTFLAGS/RUSTFLAGS, letting the parent's flags
+  (the root musl crt-static) shadow the ebpf crate's own config
+  flags - so the embedded object missed target-cpu=v3 (the
+  64-bit atomic RMW path), debuginfo, and --btf, and could never
+  be byte-identical to the direct route; the nested build is now
+  hermetic (env removed), both routes produce the same sha256,
+  and the reproducible lane's cmp proves it
 
 ### not yet (honest)
 

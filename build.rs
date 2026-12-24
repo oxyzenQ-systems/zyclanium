@@ -136,6 +136,25 @@ fn build_ebpf_objects() {
     // ebpf/ keeps the crate's own .cargo/config.toml in effect;
     // target and build-std are ALSO passed explicitly so the
     // invocation is correct even without the config.
+    // The lineage workaround: the parent cargo exports RUSTC
+    // pointing at the ROOT build's (stable) rustc — without
+    // removing it, the nightly sub-build would compile
+    // build-std core with the stable compiler and fail on its
+    // missing rust-src. The sub-build must resolve its own
+    // rustc.
+    // The rustflags shadow (night-init-engine-1, the
+    // reproducibility fix): the parent cargo ALSO exports
+    // CARGO_ENCODED_RUSTFLAGS (its own target's flags — e.g. the
+    // root musl crt-static), and any RUSTFLAGS from CI or the
+    // invoking shell rides along; the nested cargo lets that env
+    // SHADOW the ebpf crate's own .cargo/config.toml rustflags.
+    // Two consequences, both real: the nested object compiled
+    // with the PARENT's flags (no target-cpu=v3, so the loss
+    // counters' 64-bit atomic RMW missed the BPF_ATOMIC path; no
+    // debuginfo=2/--btf), and the nested object could never be
+    // byte-identical to the direct `cd ebpf && cargo build`
+    // route — the reproducible lane's cmp caught it. The nested
+    // build is hermetic: only the ebpf crate's own config speaks.
     let status = Command::new("rustup")
         .args(["run", EBPF_TOOLCHAIN, "cargo"])
         .current_dir(&ebpf_dir)
@@ -148,15 +167,11 @@ fn build_ebpf_objects() {
         ])
         .args(["-Z", "build-std=core"])
         .args(["-Z", "json-target-spec"])
-        // The lineage workaround: the parent cargo exports RUSTC
-        // pointing at the ROOT build's (stable) rustc — without
-        // removing it, the nightly sub-build would compile
-        // build-std core with the stable compiler and fail on its
-        // missing rust-src. The sub-build must resolve its own
-        // rustc.
         .env_remove("RUSTC")
         .env_remove("RUSTC_WORKSPACE_WRAPPER")
         .env_remove("RUSTC_WRAPPER")
+        .env_remove("RUSTFLAGS")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .status()
         .unwrap_or_else(|e| panic!("failed to launch `rustup run {EBPF_TOOLCHAIN} cargo` — rustup is a hard prerequisite of the pure-Rust eBPF build: {e}"));
     if !status.success() {

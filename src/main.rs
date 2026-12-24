@@ -1,9 +1,14 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! zyclanium — the entry point. Parses, dispatches, renders
-//! errors. The one file at src/ root (the source-root law); every
-//! module lives in its directory below.
+//! zyclanium - the entry point. Parses, dispatches, renders
+//! errors: the dispatch-only law (the zyntralium entry shape,
+//! hand-rolled where the template uses anyhow/clap - the skinny
+//! diet bans both, so the one error type carries its own exit
+//! code and the render is a single labeled line).
+//!
+//! The one file at src/ root (the source-root law); every module
+//! lives in its directory below.
 
 mod cli;
 mod commands;
@@ -17,19 +22,20 @@ mod update;
 mod util;
 
 fn main() {
-    let cli = match cli::Cli::parse(std::env::args().skip(1)) {
-        Ok(cli) => cli,
-        Err(e) => {
-            eprintln!("zyclanium: {}", e.message());
-            std::process::exit(e.exit_code());
-        }
-    };
-
-    match commands::dispatch(&cli) {
+    match try_main() {
         Ok(code) => std::process::exit(code),
         Err(e) => {
+            // The single render path: usage errors (exit 2) and
+            // runtime failures (exit 1) both exit here, through the
+            // one branded line - the error's own exit code decides
+            // which, never a second render implementation.
             eprintln!("zyclanium: {}", e.message());
             std::process::exit(e.exit_code());
         }
     }
+}
+
+fn try_main() -> Result<i32, error::Error> {
+    let cli = cli::Cli::parse(std::env::args().skip(1))?;
+    commands::dispatch(&cli)
 }

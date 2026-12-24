@@ -16,10 +16,13 @@
 #   4. Dependency bans (check-dep-bans.sh)
 #   5. Lowercase law (check-name-case.py)
 #   6. Source-root law (check-src-root.sh)
-#   7. bash -n on every .sh (syntax check)
-#   8. TOML syntax (python3 tomllib)
-#   9. YAML parse (python3, best-effort; CI carries yamllint)
-#  10. Hook self-install (core.hooksPath=.githooks, the commit
+#   7. File size caps (check-loc.sh)
+#   8. Toolchain pin sync (check-rust-version-sync.sh)
+#   9. Signature assets (check-signature-assets.sh)
+#  10. bash -n on every .sh (syntax check)
+#  11. TOML syntax (python3 tomllib)
+#  12. YAML parse (python3, best-effort; CI carries yamllint)
+#  13. Hook self-install (core.hooksPath=.githooks, the commit
 #      law gate goes live on the committing machine; skipped in CI)
 
 set -uo pipefail
@@ -45,6 +48,9 @@ run_gate "emoji" bash scripts/gates/check-emoji.sh
 run_gate "dep-bans" bash scripts/gates/check-dep-bans.sh
 run_gate "name-case" python3 scripts/gates/check-name-case.py
 run_gate "src-root" bash scripts/gates/check-src-root.sh
+run_gate "loc" bash scripts/gates/check-loc.sh
+run_gate "version-sync" bash scripts/gates/check-rust-version-sync.sh
+run_gate "signature-assets" bash scripts/gates/check-signature-assets.sh
 
 echo "--- gate: sh-syntax"
 SH_FAIL=0

@@ -37,6 +37,44 @@ is owner-owned (no agent bumps versions or tags).
   codeql; release/crates-io workflows scaffolded but publish-blocked
 - IP-EVIDENCE scaffolding; GPG public key assets; GENESIS provenance
 
+### added (M0a - the template parity pass, night-init-engine-3)
+
+- README.md restructured onto the zyntralium template skeleton,
+  section for section (the header + AI-agents note, Demo, Why,
+  Quick Start, Requirements/install lanes/Usage, formats,
+  Limitations honest, Safety, Architecture, Philosophy with the
+  never-be charter, Branches, Contributing, Security, Docs, Test
+  Results, Release Verification, the arc, Support, IP) - the
+  content stays zyclanium's own honest M0a scope
+- .github/FUNDING.yml (Open Collective, the single support
+  channel) and .github/actions/harden-dns (the poisoned-resolver
+  defense), wired into every checkout of all nine workflows
+- docs/RULES.md restructured onto the zyntralium law skeleton
+  (source tree layout, file size caps, CI runtime caps, the
+  toolchain pin, build law, documentation disclaimer, tell once,
+  language discipline, name casing, commit law, manual workflow,
+  release honesty, test discipline, platform law) - every one of
+  zyclanium's ten original laws preserved, none loosened
+- src/main.rs reshaped to the try_main dispatch-only entry (the
+  hand-rolled twin of the template's entry - no anyhow, no clap,
+  one error type, one render path)
+- three new gates, wired into gate-keepers: check-loc.sh (rust
+  cap 600, scripts cap 500), check-rust-version-sync.sh (both
+  toolchain pins, every surface), check-signature-assets.sh (the
+  GPG pin, the armored key, every reference agrees)
+- the signature gate's first run caught a real shape bug (an
+  armor check too strict for the owner's notes-plus-block asset
+  shape); the gate now PARSES the block with gpg and pins the
+  primary fingerprint, proven red under a tampered pin and green
+  on the real tree
+
+### fixed (M0a - the template parity pass, night-init-engine-3)
+
+- the README carried a hallucinated reference (a "lynx" lineage
+  link the real lineage never names); removed, the lineage stays
+  lyvoxa (predecessor) + the zyntralium/zylaxion/zejtron sibling
+  references
+
 ### added (M0a - the release template lane, night-init-engine-2)
 
 - the package lane: `./scripts/build.sh package` /

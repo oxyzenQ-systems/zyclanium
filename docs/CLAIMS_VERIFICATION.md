@@ -33,6 +33,9 @@ the capability does not exist yet and the binary says so.
 | the CLA/DCO verdict is fixture-proven | `bash scripts/ci/cla-dco-gate.sh --self-test` -> 11/11 + the rehearsal | sandbox, live |
 | the commit law holds at commit time | `.githooks/pre-commit` (self-installed) + `bash scripts/gates/check-commit-gate.sh` | sandbox, live |
 | uninstall sweeps kernel enforcement first | `bash scripts/package/uninstall.sh` on a pinless host -> clean exit 0 | sandbox, live |
+| the toolchain pins agree on every surface | `bash scripts/gates/check-rust-version-sync.sh` | sandbox + CI (gate-keepers) |
+| the GPG pin, the armored key, and every reference agree | `bash scripts/gates/check-signature-assets.sh` (proven red under a tampered pin) | sandbox + CI (gate-keepers) |
+| file size caps hold (rust 600, scripts 500) | `bash scripts/gates/check-loc.sh` | sandbox + CI (gate-keepers) |
 
 ## pending (design exists, capability does not; the binary refuses honestly)
 

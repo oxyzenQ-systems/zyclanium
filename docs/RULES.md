@@ -1,22 +1,138 @@
 <!-- SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ) -->
 <!-- SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial -->
 
-# the laws
+# zyclanium project laws
 
 <!-- name-case-law: this file names the illegal forms -->
 these are contracts, not preferences. a violation is a bug even
-when the code compiles and the tests pass.
+when the code compiles and the tests pass. the skeleton is the
+zyntralium rules template; the laws below it are zyclanium's own.
 
-## 1. the read-only contract (never-be)
+## the read-only contract (never-be)
 
 zyclanium NEVER implements kill, renice, signal, write,
 sched_setscheduler, setrlimit, ptrace writes, or ANY
 process-control feature. this is a never-be fence, not a TODO.
 no BPF program zyclanium loads ever holds a write-side helper. a
 feature request for control-plane capability is closed, not
-roadmapped. read-only is the product.
+roadmapped. read-only is the product. the daemon fence is the
+same family: no daemon, no background service, no systemd unit,
+no config file, no REST API, no network listener - attach plants
+pins and exits; the kernel holds the tap. zero config: CLI flags
+only.
 
-## 2. the lowercase law
+## source tree layout
+
+`src/` carries exactly one file at its root: `main.rs`. every
+other module lives in a directory with a `mod.rs`. no loose
+`src/foo.rs` files, ever. the tree is the architecture:
+
+```text
+src/cli        the hand-rolled parser, one file
+src/commands   the dispatch + the command bodies
+src/ebpf       the loader (parse, load, attach, pin, sweep)
+src/error      the one error type
+src/info       -V, sig, the version report
+src/json       the hand-rolled writer
+src/terminal   the termios + ANSI lane, the 5-layer rescue
+src/theme      8 palettes, 5 frameworks
+src/update     the honest --check-update stub
+src/util       the shared small knives
+ebpf/          the no_std datapath, its own Cargo.lock
+```
+
+### enforcement
+
+`scripts/gates/check-src-root.sh` fails the commit on any loose
+file at `src/` root.
+
+## file size
+
+### Rust sources (hard cap 600, no mercy)
+
+a source file past 600 lines is a design bug: split the concern,
+do not raise the cap. the honest current shape: the largest file
+(`src/cli/mod.rs`) is 471; the headroom is for growth inside the
+law, not for sloppiness. a file that cannot be split at 600 is a
+file whose concern was never named.
+
+### Scripts (hard cap 500)
+
+the shell and python scripts cap at 500 lines each. the largest
+today is the cla-dco gate at 308. past the cap, the concern
+splits into a lib/ module (the zyntralium scripts/lib/ shape) or
+a second script - never a megafile.
+
+### enforcement
+
+the caps are checked by `scripts/gates/check-loc.sh`-class gates
+at commit time; a violation is a red gate, never a warning.
+
+## CI runtime caps
+
+every workflow job declares `timeout-minutes` - a lane that hangs
+must die on its own: gate lanes 10, build lanes 15-20, the
+package lane 25. nothing rides longer than 25 minutes; the
+2-minute local cap (below) keeps the developer side fast and CI
+owns the heavy lifting.
+
+## the rust toolchain pin
+
+one stable (`1.98.1` - rust-toolchain.toml, every CI lane, every
+doc that names a version) and one dated nightly
+(`nightly-2026-09-18` - ebpf/rust-toolchain.toml, the bpf-linker
+0.11.1 prerequisite). the pins are held in sync by
+`scripts/gates/check-rust-version-sync.sh`, not by memory: a
+version string edited in one place and forgotten in another fails
+the gate. bootstrap-ebpf.sh is the one ladder that installs both
+rootless.
+
+## build law - a warning is a failure
+
+`cargo clippy --all-targets --all-features -- -D warnings` and
+the dormant lane `-no-default-features` twin must be clean, and
+`cargo fmt --check` must pass. a warning is a failed build even
+when it compiles. `./scripts/build.sh check-all` runs the whole
+set under the strict 2-minute local cap.
+
+## the dependency diet
+
+serde, serde_json, tokio, clap, crossterm, ratatui are BANNED
+(deny.toml + the gate). the CLI parser is hand-rolled. the JSON
+writer is hand-rolled. the terminal layer is custom termios +
+ANSI. a new dependency must earn its place in the manifest
+comments with a live call-site justification; anything with zero
+call sites gets removed.
+
+## documentation disclaimer
+
+after any change, update every doc that references what changed.
+stale docs are a bug. the CLAIMS_VERIFICATION.md table and the
+code it describes cannot disagree. a capture-dependent asset
+(screenshot, demo capture) carries its session stamp and the
+standing disclaimer: the text contract is the source of truth.
+
+## tell once (no duplication)
+
+one fact, one home. the JSON shapes live in USAGE.md, not in
+USAGE.md and the README; the claims live in the claims ledger,
+not in the ledger and the changelog prose; the package recipe
+lives in scripts/release/package-release.sh, and the release
+workflow CALLS it, never re-implements it. a second copy of a
+fact is a stale copy waiting to happen.
+
+## language discipline
+
+pure English everywhere: code, comments, docs, commit messages,
+CLI output. no emoji in any repo file, and none in any commit
+message (the commit gate checks both surfaces).
+
+### enforcement
+
+`scripts/gates/check-emoji.sh` fails the tree; the pre-commit
+hook (`.githooks/pre-commit`) fails the message.
+
+## project name casing
 
 the name is `zyclanium` - lowercase, always: code, docs, CLI
 output, -V, the TUI, commit subjects, file paths. `Zyclanium` and
@@ -28,59 +144,78 @@ and keeps its exact spelling, capitals included. prose may start
 a sentence with the lowercase name rather than capitalize it:
 rewrite the sentence if it reads badly.
 
-## 3. the source-root law
+### enforcement
 
-`src/` carries exactly one file at its root: `main.rs`. every
-other module lives in a directory with a `mod.rs`. no loose
-`src/foo.rs` files, ever.
+`scripts/gates/check-name-case.py` fails the commit on any
+illegal casing; this file names the forms.
 
-## 4. the dependency diet
-
-serde, serde_json, tokio, clap, crossterm, ratatui are BANNED
-(deny.toml + the gate). the CLI parser is hand-rolled. the JSON
-writer is hand-rolled. the terminal layer is custom termios +
-ANSI. a new dependency must earn its place in the manifest
-comments with a live call-site justification; anything with zero
-call sites gets removed.
-
-## 5. the commit law
+## the commit law
 
 one task = one commit. the message starts with
 `Internal research: night-<task>. <description>` in pure English,
 and ends with the maintainer Signed-off-by trailer. no emoji in
 any repo file. versions, tags, and publishes are owner-owned: an
-agent never bumps, never tags, never publishes.
+agent never bumps, never tags, never publishes. the message law
+is enforced at commit time (the pre-commit hook), not reviewed
+after the fact.
 
-## 6. the honesty law
+## manual workflow
+
+the owner loop, before every commit: `./scripts/build.sh
+check-all -q` (the 2-minute local cap) and
+`./scripts/gate-keepers.sh` - a skipped gate is a failed gate.
+the pre-commit hook self-installs on the first gate-keepers run
+(core.hooksPath=.githooks) and holds the message law. the
+package lane is one command (`./scripts/build.sh package`) and
+carries its own proof.
+
+## release honesty
 
 never claim something works that was not verified by a real
 command. unimplemented surfaces exit non-zero with an honest
 refusal, never a silent no-op. no fabricated checksums, no fake
 logos, no invented benchmark numbers, no "up to 87%" style
 marketing claims without the measurement behind them. design
-goals are labeled design goals, not capabilities.
+goals are labeled design goals, not capabilities. the claims
+ledger (docs/CLAIMS_VERIFICATION.md) is the single source of
+truth for what is verified, pending, and not claimed; a release
+ships its proof pack (the manifest, the ledger, the
+byte-identity record) so the artifact carries its own evidence.
 
-## 7. the platform law
+## test discipline
+
+### forbidden: tautological version assertions
+
+a test that asserts the version equals a literal both the test
+and the code read from the same constant proves nothing. read
+the constant, compare against the source the constant came from
+(Cargo.toml), or do not test it.
+
+### forbidden: test-on-test meta-pattern
+
+tests that test the test helper prove the helper, not the
+product. a helper earns coverage by being used in real tests.
+
+### allowed: dynamic version assertions
+
+the version report test greps the RUNNING BINARY's `-V` output
+for the Cargo.toml version read at test time - two independent
+sources, one assertion.
+
+### allowed: historical CHANGELOG assertions
+
+a test may pin "the changelog names the current version" - it
+catches the forgot-to-changelog class without duplicating prose.
+
+### enforcement
+
+the suite runs both feature lanes (`--all-features` and
+`--no-default-features`) - the dormant lane's refusals are
+tested as refusals, and CI runs both on every push.
+
+## the platform law
 
 Linux only, kernel >= 5.15 LTS, forever. no other OS, ever. no
 GPU monitoring. no network monitoring (zyntralium owns that
 domain). the release lane is amd64-v3 native musl (no glibc/GNU);
 local builds may also target x86-64-v4; arm64 is not built.
-
-## 8. the gate law
-
-`./scripts/build.sh check-all -q` (the 2-minute local cap; CI
-owns the heavy lifting) and `./scripts/gate-keepers.sh` must pass
-before every commit. a skipped gate is a failed gate.
-
-## 9. the docs law
-
-after any change, update every doc that references what changed.
-stale docs are a bug. the CLAIMS_VERIFICATION.md table and the
-code it describes cannot disagree.
-
-## 10. the daemon law
-
-no daemon, no background service, no systemd unit, no config
-file, no REST API, no network listener. attach plants pins and
-exits; the kernel holds the tap. zero config: CLI flags only.

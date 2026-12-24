@@ -37,6 +37,8 @@ jobs:
           git fetch -q --depth=1 origin "${GITHUB_SHA}"
           git checkout -q "${GITHUB_SHA}"
           git log --oneline -1
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:

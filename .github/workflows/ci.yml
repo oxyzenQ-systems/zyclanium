@@ -40,6 +40,8 @@ jobs:
           git fetch -q --depth=1 origin "${GITHUB_SHA}"
           git checkout -q "${GITHUB_SHA}"
           git log --oneline -1
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -88,6 +90,8 @@ jobs:
           git fetch -q --depth=1 origin "${GITHUB_SHA}"
           git checkout -q "${GITHUB_SHA}"
           git log --oneline -1
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
       - name: Run the gate-keepers
         run: bash scripts/gate-keepers.sh
 
@@ -109,6 +113,8 @@ jobs:
           git fetch -q --depth=1 origin "${GITHUB_SHA}"
           git checkout -q "${GITHUB_SHA}"
           git log --oneline -1
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
       - name: Install cargo-deny
         uses: EmbarkStudios/cargo-deny-action@v2
         with:

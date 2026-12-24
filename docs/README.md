@@ -7,14 +7,14 @@ the dragon's papers. read in this order for the full picture:
 
 | document | what it holds |
 |---|---|
-| [RULES.md](RULES.md) | the laws: read-only contract, lowercase, dependency diet, commit law, honesty law |
+| [RULES.md](RULES.md) | the laws: the template skeleton (tree layout, size caps, toolchain pin, tell once, test discipline) over zyclanium's never-be, lowercase, diet, commit, honesty, platform laws |
 | [PHILOSOPHY.md](PHILOSOPHY.md) | boring and serious; why every refusal is a feature |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | oxyzenQ-77ADC: the M0a chain end-to-end, the future probe family, adaptive sizing |
 | [USAGE.md](USAGE.md) | every command and flag, exit codes, examples |
 | [KERNEL_COMPATIBILITY.md](KERNEL_COMPATIBILITY.md) | the 5.15 floor and why; per-feature kernel needs |
 | [SAFETY_ANALYSIS.md](SAFETY_ANALYSIS.md) | the read-only proof: what the program never calls |
 | [CLAIMS_VERIFICATION.md](CLAIMS_VERIFICATION.md) | every claim and the command that proves it; the honest pending list |
-| [VERIFY_RELEASE.md](VERIFY_RELEASE.md) | how to verify a release (M0a: the seed of the lane) |
+| [VERIFY_RELEASE.md](VERIFY_RELEASE.md) | how to verify a release: the package lane's own proof + the verifier's recipe |
 | [CROSS_DISTRO_RESULTS.md](CROSS_DISTRO_RESULTS.md) | the distro test matrix (empty and honest until real runs happen) |
 
 the audits/ directory carries real audit records only - empty is

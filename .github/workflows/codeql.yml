@@ -20,15 +20,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          # fetch by BRANCH ref, not by event SHA: a SHA-want fetch
-          # can fail against a replica that has not indexed the new
-          # objects yet ("couldn't find remote ref"); the branch ref
-          # is always served (the lineage's proven pattern)
-          ref: ${{ github.head_ref || github.ref }}
+      - name: Checkout (manual: this repository is sha256 object format)
+        # actions/checkout inits a sha1 repository and git refuses the
+        # cross-algorithm fetch ("mismatched algorithms: client sha1;
+        # server sha256"). A plain clone auto-negotiates the object
+        # format; the follow-up SHA fetch lands the exact event
+        # commit (pull-request merges included). Anonymous read is
+        # enough: every lane runs read-only.
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch -q --depth=1 origin "${GITHUB_SHA}"
+          git checkout -q "${GITHUB_SHA}"
+          git log --oneline -1
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:

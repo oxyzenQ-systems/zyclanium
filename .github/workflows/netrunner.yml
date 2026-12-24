@@ -62,6 +62,11 @@ jobs:
       - name: Build the release tier
         run: cargo build --release --locked --target x86_64-unknown-linux-musl
 
+      - name: Ensure bpffs is mounted (the attach lane's estate)
+        run: |
+          mountpoint -q /sys/fs/bpf || sudo mount -t bpf bpffs /sys/fs/bpf
+          mountpoint -q /sys/fs/bpf && echo "bpffs: mounted"
+
       - name: The critical-usage simulation (root)
         run: sudo ./scripts/netrunner/critical-sim.sh
 

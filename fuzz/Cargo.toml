@@ -68,4 +68,12 @@ test = false
 doc = false
 bench = false
 
+[lints.rust]
+# The included src/ bytes carry the root crate's ebpf feature gate
+# (cfg_attr(not(feature = "ebpf"))); the fuzz view compiles them
+# featureless, so the cfg must be DECLARED expected here - not
+# silenced by stripping the gate (the same-bytes law cuts both ways:
+# no harness-only edits to the shipped sources).
+unexpected_cfgs = { level = "allow", check-cfg = ['cfg(feature, values("ebpf"))'] }
+
 [workspace]

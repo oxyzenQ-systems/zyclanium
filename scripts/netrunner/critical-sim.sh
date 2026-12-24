@@ -53,6 +53,9 @@ note() { # note <PASS|FAIL> <text>
 }
 
 echo "netrunner: binary ${BIN}, kernel $(uname -r), uid $(id -u)"
+echo "--- the doctor's evidence rows (the verdict rests on them) ---"
+"${BIN}" doctor 2>&1 || true
+echo "--- end doctor evidence ---"
 
 # ── the universal legs (every uid) ────────────────────────────────────
 V=$("${BIN}" -V)

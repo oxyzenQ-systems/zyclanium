@@ -8,6 +8,10 @@
 > Respect the intellectual property: AGPL-3.0-only, or a commercial
 > license - nothing between.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/oxyzenQ-systems/zyclanium/main/assets/zyclanium-original-logo-2026.png" alt="zyclanium logo" width="260">
+</p>
+
 <h1 align="center">zyclanium</h1>
 
 <p align="center">

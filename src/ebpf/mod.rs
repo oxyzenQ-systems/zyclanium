@@ -120,12 +120,25 @@ pub fn btf_present() -> bool {
 pub fn bpffs_mounted() -> bool {
     // The mount table read is std-only; a miss is an honest false.
     std::fs::read_to_string("/proc/mounts")
-        .map(|table| {
-            table
-                .lines()
-                .any(|line| line.split_whitespace().nth(2) == Some("/sys/fs/bpf"))
-        })
+        .map(|table| bpffs_mounted_in(&table))
         .unwrap_or(false)
+}
+
+/// The parse half of the bpffs verdict, table-injected so the tests
+/// pin it against real /proc/mounts shapes. The format is
+/// `device mountpoint fstype options...` - the mountpoint is field
+/// 1 and the fstype field 2 (night-masterzen-1: the CI netrunner
+/// lane's evidence caught this row comparing the fstype column to
+/// the path - a false negative on every host with bpffs mounted,
+/// the doctor's verdict lying toward "not mounted").
+fn bpffs_mounted_in(table: &str) -> bool {
+    table.lines().any(|line| {
+        let mut fields = line.split_whitespace();
+        matches!(
+            (fields.nth(1), fields.next()),
+            (Some("/sys/fs/bpf"), Some("bpf"))
+        )
+    })
 }
 
 #[cfg(test)]
@@ -148,6 +161,30 @@ mod tests {
         assert_eq!(KERNEL_FLOOR, (5, 15));
         assert!((5, 15) >= KERNEL_FLOOR);
         assert!((5, 14) < KERNEL_FLOOR);
+    }
+
+    /// The real /proc/mounts shapes the mount table reader meets
+    /// (night-masterzen-1: the netrunner lane's evidence caught the
+    /// column bug - these pins hold the fix).
+    #[test]
+    fn bpffs_table_parses() {
+        // the live shape on a bpffs-mounted host
+        let mounted = "proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0\n\
+                       none /sys/fs/bpf bpf rw,nosuid,nodev,noexec 0 0\n\
+                       sysfs /sys sysfs rw 0 0\n";
+        assert!(bpffs_mounted_in(mounted));
+        // the fstype must MATCH, not just the path (a cgroup2 or
+        // sysfs mount on the same path is not bpffs)
+        let wrong_fs = "none /sys/fs/bpf sysfs rw 0 0\n";
+        assert!(!bpffs_mounted_in(wrong_fs));
+        // no bpffs anywhere: the honest false
+        let absent = "proc /proc proc rw 0 0\nsysfs /sys sysfs rw 0 0\n";
+        assert!(!bpffs_mounted_in(absent));
+        // the old bug's shape, spelled out: the fstype column is
+        // field 2, the path field 1 - a fstype never equals a path
+        let old_bug_table = "none /sys/fs/bpf bpf rw 0 0\n";
+        assert!(bpffs_mounted_in(old_bug_table));
+        assert!(!bpffs_mounted_in("proc /proc proc rw 0 0\n"));
     }
 
     #[test]

@@ -12,19 +12,32 @@
 # The separate profile names land each artifact under
 # target/x86_64-unknown-linux-musl/<profile>/ and never clobber
 # target/release/zyclanium (the cosmostrix pro-native contract).
+#
+# The build-label contract (the estate-wide T1 law, the zejtron
+# lineage): each alias stamps ZYCLANIUM_BUILD = "local-pro-<alias
+# name>" through cargo's [env] config, so `-V` names the exact alias
+# that produced the binary instead of the detection fallback (which
+# cannot self-detect the microarch level). build.rs forwards the env
+# into the compile-time option_env! src/info reads. The release lane
+# stamps the same var with the pro- prefix (never local-), so a
+# downloaded release binary names its shape the same way the tarball
+# name encodes it.
 [alias]
 pro-native-musl = [
     "build", "--locked",
+    "--config", "env.ZYCLANIUM_BUILD=\"local-pro-native-musl\"",
     "--target", "x86_64-unknown-linux-musl",
     "--profile", "pro-native-musl",
 ]
 pro-linux-amd64-v3-musl = [
     "build", "--locked",
+    "--config", "env.ZYCLANIUM_BUILD=\"local-pro-linux-amd64-v3-musl\"",
     "--target", "x86_64-unknown-linux-musl",
     "--profile", "pro-linux-amd64-v3-musl",
 ]
 pro-linux-amd64-v4-musl = [
     "build", "--locked",
+    "--config", "env.ZYCLANIUM_BUILD=\"local-pro-linux-amd64-v4-musl\"",
     "--target", "x86_64-unknown-linux-musl",
     "--profile", "pro-linux-amd64-v4-musl",
 ]

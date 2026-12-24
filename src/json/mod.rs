@@ -58,16 +58,6 @@ pub fn status_json_detached() -> String {
     "{\"status\":{\"tap\":\"detached\"}}".to_string()
 }
 
-/// The sig JSON: identity fields, flat.
-pub fn sig_json() -> String {
-    format!(
-        "{{\"sig\":{{\"version\":{},\"architecture\":{},\"license\":{}}}}}",
-        escape(crate::info::VERSION),
-        escape(crate::info::ARCHITECTURE),
-        escape("AGPL-3.0-only OR LicenseRef-Commercial")
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

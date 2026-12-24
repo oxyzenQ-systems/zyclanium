@@ -33,17 +33,35 @@ fn run(args: &[&str]) -> Output {
 }
 
 #[test]
-fn version_reports_the_architecture() {
+fn version_reports_the_estate_contract() {
     let out = run(&["-V"]);
     assert!(out.status.success(), "-V must succeed");
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(
-        text.contains("zyclanium"),
-        "the name must be lowercase zyclanium: {text}"
+        text.starts_with("zyclanium: v"),
+        "the estate header shape (name, colon, v-prefixed version): {text}"
     );
     assert!(
-        text.contains("oxyzenQ-77ADC"),
-        "the architecture line must be present: {text}"
+        text.contains("Build: local-"),
+        "the canonical build label must be present: {text}"
+    );
+    assert!(
+        text.contains("Signature: Pure eBPF builtin") || text.contains("Signature: eBPF dormant"),
+        "the Signature line's honest two states (full lane claims the builtin; a \
+         dormant build refuses the claim): {text}"
+    );
+    assert!(
+        text.contains("Depth-matrix: fp="),
+        "the depth-matrix status line must be present: {text}"
+    );
+    assert!(
+        text.contains("Copyright (c) 2025-2026 rezky_nightky (oxyzenQ)"),
+        "the materialized Copyright line must be present: {text}"
+    );
+    // The pipe receives plain bytes: no escape sequences in -V output.
+    assert!(
+        !text.contains('\x1b'),
+        "piped -V must render zero escape bytes: {text:?}"
     );
 }
 

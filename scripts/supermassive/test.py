@@ -70,10 +70,11 @@ def main() -> int:
     else:
         binary = REPO / "target" / "debug" / "zyclanium"
         checks = [
-            (["-V"], 0, "oxyzenQ-77ADC"),
+            (["-V"], 0, "Signature: Pure eBPF builtin"),
             (["--help"], 0, "attach"),
             (["doctor"], None, "kernel"),          # exit 0 or 1 (env verdict), never 2
             (["status"], 0, "tap:"),
+            (["sig"], None, "depth matrix"),        # exit 0 (authentic) or 1 (unsigned/tampered), never 2
             (["show-process", "1"], 1, "not implemented in M0a"),
             (["--check-update"], 1, "not implemented in M0a"),
             (["--realtime", "0"], 2, "out of range"),

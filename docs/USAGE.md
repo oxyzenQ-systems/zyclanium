@@ -29,13 +29,13 @@ one.
 | detach | sweep the tap (root) | live |
 | status | pin estate, counters, loss certificate | live |
 | doctor | kernel, BTF, bpffs, privileges, lane, tap verdicts | live |
-| sig | identity/provenance report (minimal; ladder pending) | live |
+| sig | the depth-matrix self-check: six depths, the provenance report | live |
 | --check-update | release check | honest refusal |
 | show-process PID | focused process view | M0b refusal |
 | show-cgroup ID | focused cgroup view | M0b refusal |
 | list-available-cgroups | cgroup listing | M0b refusal |
 | help, -h, --help | the reference | live |
-| -V, --version | version report | live |
+| -V, --version | the version report: build label, commit, signature, depth-matrix | live |
 
 ## flags
 
@@ -44,7 +44,7 @@ one.
 | -v, --verbose | off | live (traces) |
 | --realtime SECONDS | 1..30, default 1 | parsed; the TUI cadence is M0b |
 | --depth N | 1..6, default 6 | parsed; the tree render is M0b |
-| --no-color | off | parsed |
+| --no-color | off | live: forces both output lanes plain (the report paint, the error line) |
 | --force-color MODE | rgb256, oklab (default), legacy | parsed |
 | --reset-terminal | - | live: the emergency 5-layer recovery |
 | --print-json | off | live on doctor, status, sig, the run |

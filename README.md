@@ -243,8 +243,9 @@ zyclanium                     # stream exec events until Ctrl-C
 sudo zyclanium detach         # sweep every pin, verify clean
 zyclanium status              # tap state, counter, loss certificate
 zyclanium doctor              # can this host run the tap? evidence-named
+zyclanium sig                 # the depth-matrix self-check (six depths)
 zyclanium --print-json status # the one-shot commands speak JSON
-zyclanium -V                  # version, architecture, build hash
+zyclanium -V                  # the version report: build, signature, depth-matrix
 zyclanium --reset-terminal    # the 5-layer emergency rescue
 ```
 
@@ -485,8 +486,12 @@ self-verification):
 
 ## The adaptive dragon arc - the engine of zyclanium
 
-The architecture line names it: `oxyzenQ-77ADC` (Adaptive Dynamic
-Curiosity). The dragon does not chase processes around `/proc`; it
+The architecture names it: `oxyzenQ-77ADC` (Adaptive Dynamic
+Curiosity) - the identifier lives here in the design docs, while
+`-V` carries the estate's provenance lines (the Signature claim and
+the Depth-matrix status; the retired Architecture line moved its
+story into the Signature line, the sibling contract). The dragon
+does not chase processes around `/proc`; it
 sits where the kernel itself must announce every process it
 admits, and it listens. The curiosity is bounded - the map estate
 sizes itself from the host's own shape (nproc-driven fan-out,

@@ -15,13 +15,20 @@ use crate::error::Result;
 
 /// Dispatch the parsed command line. Returns the process exit code.
 pub fn dispatch(cli: &Cli) -> Result<i32> {
+    // --no-color is a promise to the pipe: force BOTH lanes Mono
+    // before any surface renders (the estate law - a promise beats a
+    // probe). Idempotent; there is no re-arm.
+    if cli.no_color {
+        crate::output::disable_color();
+    }
+
     // help/version short-circuits (already stripped by the parser).
     if cli.help_requested {
         print!("{}", crate::info::help_text());
         return Ok(0);
     }
     if cli.version_requested {
-        println!("{}", crate::info::version_report());
+        crate::info::print_version_report();
         return Ok(0);
     }
 

@@ -263,11 +263,11 @@ fn fail(pin_dir: &Path) {
 /// builder's OUT_DIR path via an env stamp — it worked only on the
 /// machine that compiled it, and a binary that left the build tree
 /// died on a missing file; the "embedded" claim was a build-tree
-/// dependency wearing the word's clothes).
-fn embedded_object() -> &'static [u8] {
+/// dependency wearing the word's clothes). The sig matrix's D4 row
+/// re-hashes these same bytes against the build-time stamp.
+pub(crate) fn embedded_object() -> &'static [u8] {
     include_bytes!(concat!(env!("OUT_DIR"), "/zyclanium-ebpf.o"))
 }
-
 /// chown the pins to the invoking user (the sudo contract: run
 /// attach once as root, read everything unprivileged after).
 fn chown_pins_to_invoking_user(pin_dir: &Path) {

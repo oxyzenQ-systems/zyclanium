@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The root build script: version/provenance stamps + the nested
-//! eBPF cross-build driver (the lineage pipeline, M0a scale).
+//! The root build script: version/provenance stamps (the build
+//! label, the three-step commit-sha chain, the minute-precision UTC
+//! build time, the D5 commit-signature verdict, the D4 object
+//! digest) + the nested eBPF cross-build driver (the lineage
+//! pipeline, M0a scale).
 //!
 //! The eBPF object is cross-compiled for bpfel-unknown-none by a
 //! NESTED cargo invocation with cwd inside ebpf/. The nested build
@@ -25,61 +28,127 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+// The D5 commit-signature stamp lane (the zejtron night-netrunner-Z1
+// design, ported whole): verifies at build time that the commit being
+// built from carries a GPG signature by the pinned maintainer key,
+// and stamps the verdict the runtime `sig` matrix's D5 row reports.
+// A degraded host (no git, no gpg) stamps its honest state and the
+// runtime row refuses fail-closed.
+#[path = "build/gpg.rs"]
+mod gpg;
+
+// The estate's std-only BLAKE3 (the zejtron build/blake3.rs, ported
+// whole): the D4 object-integrity stamp hashes the staged eBPF object
+// here at build time, the runtime provenance anchor includes the
+// same module through src/info/provenance.rs, and build.rs stays
+// dependency-free (the Cargo.toml comment block's law).
+#[path = "build/blake3.rs"]
+mod blake3;
+
 /// The dated nightly pin driving the nested cross-build — mirrors
 /// ebpf/rust-toolchain.toml and the pin bootstrap-ebpf.sh installs.
 /// Bump all three together.
 const EBPF_TOOLCHAIN: &str = "nightly-2026-09-18";
 
 fn main() {
-    // Version/provenance stamps ride every build.
     println!("cargo:rerun-if-changed=.git/HEAD");
     println!("cargo:rerun-if-changed=.git/refs/");
     stamp_identity();
+    stamp_vcs_commit_signature();
 
     build_ebpf_objects();
 }
 
-/// The identity stamps `zyclanium -V` renders: the git short hash
-/// and the UTC build time (Hinnant's civil-from-days algorithm, std
-/// only — the no-chrono law).
+/// The identity stamps `zyclanium -V` renders: the canonical build
+/// label, the commit sha (the three-step chain), and the UTC build
+/// time (Hinnant's civil-from-days algorithm, std only — the
+/// no-chrono law).
 fn stamp_identity() {
-    let hash = Command::new("git")
-        .args(["rev-parse", "--short", "HEAD"])
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .map(|s| s.trim().to_string())
-        .unwrap_or_else(|| "unknown".to_string());
-    println!("cargo:rustc-env=ZYCLANIUM_GIT_HASH={hash}");
+    // The build-label forward (the estate-wide build-label contract):
+    // the ZYCLANIUM_BUILD env is set by the cargo aliases through
+    // `--config env.ZYCLANIUM_BUILD="local-pro-<alias>"` and by the
+    // release lane (`pro-<platform>`). Unset (a plain `cargo build`,
+    // a crates.io install): the crate falls back to the `local-`
+    // prefixed compile-time arch+libc detection.
+    println!("cargo:rerun-if-env-changed=ZYCLANIUM_BUILD");
+    if let Ok(label) = std::env::var("ZYCLANIUM_BUILD") {
+        println!("cargo:rustc-env=ZYCLANIUM_BUILD={label}");
+    }
 
-    let build_time = format_build_time_utc();
-    println!("cargo:rustc-env=ZYCLANIUM_BUILD_TIME={build_time}");
+    // Commit-sha resolution chain, first hit wins:
+    //   1. `git rev-parse --short=7 HEAD` - local/git checkouts.
+    //   2. `GITHUB_SHA` env - CI environments (full 40-hex sha,
+    //      normalized to the same 7-char short shape).
+    //   3. `.cargo_vcs_info.json` - registry tarball builds
+    //      (`cargo install zyclanium`): cargo embeds this file in
+    //      the published package with the sha1 of the commit the
+    //      crate was packaged from, so builds without a .git
+    //      directory still recover the real commit.
+    // The normalizer rejects anything that is not 7..=40 ASCII hex,
+    // so every source renders one canonical lowercase 7-char shape.
+    let hash = git_short_sha()
+        .or_else(|| env_short_sha("GITHUB_SHA"))
+        .or_else(packaged_vcs_sha)
+        .unwrap_or_else(|| "unknown".to_owned());
+    println!("cargo:rustc-env=ZYCLANIUM_GIT_HASH={hash}");
+    println!("cargo:rerun-if-changed=.cargo_vcs_info.json");
+
+    // Build timestamp, minute precision, the family ISO 8601
+    // `YYYY-MM-DD HH:MMZ` contract (the estate-wide format). When
+    // SOURCE_DATE_EPOCH is set (reproducible builds), that instant is
+    // the stamp instead - byte-identical rebuilds stay
+    // byte-identical.
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
+    let build_time = std::env::var("SOURCE_DATE_EPOCH")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<i64>().ok())
+        .filter(|secs| *secs >= 0)
+        .map(format_unix_secs_as_build_time)
+        .unwrap_or_else(format_build_time_utc);
+    println!("cargo:rustc-env=ZYCLANIUM_BUILD_TIME={build_time}");
+}
+
+/// The D5 commit-signature stamp lane: build/gpg.rs verifies the
+/// commit this build rides (HEAD, the same object the sha chain
+/// above resolved) against the pinned maintainer key in an isolated
+/// keyring, and stamps ZYCLANIUM_VCS_COMMIT_SIG for the runtime
+/// `sig` matrix's D5 row.
+fn stamp_vcs_commit_signature() {
+    gpg::stamp_commit_signature();
+}
+
+/// The D4 object-integrity stamp: BLAKE3 over the staged eBPF
+/// object's exact bytes, the digest the runtime sig matrix's D4 row
+/// re-verifies from the embedded bytes alone.
+fn stamp_ebpf_object_digest(data: &[u8]) {
+    println!(
+        "cargo:rustc-env=ZYCLANIUM_EBPF_OBJECT_B3={}",
+        blake3::blake3_hex(data)
+    );
 }
 
 /// UTC date-time from the epoch clock, std only (the lineage
 /// no-chrono law: Howard Hinnant's civil_from_days algorithm,
-/// http://howardhinnant.github.io/date_algorithms.html). When
-/// SOURCE_DATE_EPOCH is set (reproducible builds), that instant is
-/// the stamp instead — byte-identical rebuilds stay byte-identical.
+/// http://howardhinnant.github.io/date_algorithms.html).
 fn format_build_time_utc() -> String {
-    let secs = std::env::var("SOURCE_DATE_EPOCH")
-        .ok()
-        .and_then(|s| s.parse::<i64>().ok())
-        .unwrap_or_else(|| {
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs() as i64)
-                .unwrap_or(0)
-        });
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    format_unix_secs_as_build_time(secs)
+}
 
-    let days = secs.div_euclid(86_400);
-    let secs_of_day = secs.rem_euclid(86_400);
-    let (year, month, day) = civil_from_days(days);
+/// Pure formatting function - takes unix-epoch seconds and returns
+/// `YYYY-MM-DD HH:MMZ` (ISO 8601, UTC, minute precision). Separated
+/// from [`format_build_time_utc`] so the algorithm is unit-testable
+/// without depending on the wall clock.
+fn format_unix_secs_as_build_time(total_secs: i64) -> String {
+    let days = total_secs.div_euclid(86_400);
+    let secs_of_day = total_secs.rem_euclid(86_400);
     let hour = secs_of_day / 3600;
     let minute = (secs_of_day % 3600) / 60;
-    let second = secs_of_day % 60;
-    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+    let (year, month, day) = civil_from_days(days);
+    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}Z")
 }
 
 /// Hinnant's civil_from_days: days since 1970-01-01 to (y, m, d).
@@ -94,6 +163,71 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let d = (doy - (153 * mp + 2) / 5 + 1) as u32; // [1, 31]
     let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32; // [1, 12]
     (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+// ── The commit-sha chain (the zejtron build.rs lineage) ───────────
+
+/// First step of the chain: `git rev-parse --short=7 HEAD`. Returns
+/// `None` when git is absent, fails (no `.git` - a registry extract),
+/// or answers something other than usable hex.
+fn git_short_sha() -> Option<String> {
+    let out = Command::new("git")
+        .args(["rev-parse", "--short=7", "HEAD"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let sha = String::from_utf8(out.stdout).ok()?;
+    normalize_short_sha(sha.trim())
+}
+
+/// Second step of the chain: a full sha from CI env (`GITHUB_SHA`),
+/// normalized to the same 7-char short shape.
+fn env_short_sha(var: &str) -> Option<String> {
+    normalize_short_sha(&std::env::var(var).ok()?)
+}
+
+/// Parses the `sha1` field out of a `.cargo_vcs_info.json` document.
+/// Pure string extraction - build.rs stays dependency-free (std
+/// only), so there is no JSON crate here. The document shape is
+/// stable: `{"git":{"sha1":"<40 hex>","dirty":bool},"path_in_vcs":""}`
+/// (field order is not guaranteed, so the parse anchors on the
+/// `"sha1"` key, not on byte offsets).
+fn parse_vcs_sha_json(text: &str) -> Option<String> {
+    let key = "\"sha1\"";
+    let key_at = text.find(key)?;
+    let after_key = &text[key_at + key.len()..];
+    let colon_at = after_key.find(':')?;
+    let value = after_key[colon_at + 1..].trim_start();
+    let value = value.strip_prefix('"')?;
+    let end = value.find('"')?;
+    normalize_short_sha(&value[..end])
+}
+
+/// Third step of the chain: read `.cargo_vcs_info.json` from the
+/// package root (cargo materializes the file beside the manifest when
+/// it packs the crate). Returns `None` when the file is missing
+/// (ordinary dev builds - the normal case) or unusable.
+fn packaged_vcs_sha() -> Option<String> {
+    let manifest_dir =
+        PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(manifest_dir.join(".cargo_vcs_info.json")).ok()?;
+    parse_vcs_sha_json(&text)
+}
+
+/// Shared chain normalizer: a sha is usable when it is 7..=40 ASCII
+/// hex characters; the short form is the first 7, lowercased - one
+/// canonical shape across all three chain sources. Rejects everything
+/// else (`HEAD`, empty, truncated, non-hex noise).
+fn normalize_short_sha(s: &str) -> Option<String> {
+    let n = s.trim();
+    let len = n.len();
+    if !(7..=40).contains(&len) || !n.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let short: String = n.chars().take(7).collect();
+    Some(short.to_ascii_lowercase())
 }
 
 /// The nested eBPF cross-build (see the module doc). The ebpf
@@ -202,6 +336,10 @@ fn build_ebpf_objects() {
     // and is at least a minimal object (the aya-obj parse tests in
     // the test tree carry the deeper proof).
     validate_ebpf_object(&data, &src);
+    // The D4 object-integrity stamp: the digest over the exact bytes
+    // being staged, the same digest the runtime sig matrix's D4 row
+    // recomputes from the embedded object.
+    stamp_ebpf_object_digest(&data);
     let dst = out_dir.join("zyclanium-ebpf.o");
     std::fs::write(&dst, &data)
         .unwrap_or_else(|e| panic!("failed to stage {} into OUT_DIR: {e}", dst.display()));

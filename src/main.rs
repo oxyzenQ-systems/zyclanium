@@ -16,6 +16,7 @@ mod ebpf;
 mod error;
 mod info;
 mod json;
+mod output;
 mod terminal;
 mod theme;
 mod update;
@@ -28,8 +29,10 @@ fn main() {
             // The single render path: usage errors (exit 2) and
             // runtime failures (exit 1) both exit here, through the
             // one branded line - the error's own exit code decides
-            // which, never a second render implementation.
-            eprintln!("zyclanium: {}", e.message());
+            // which, never a second render implementation. The
+            // message rides the stderr lane's error red on a
+            // terminal; a pipe receives the plain bytes.
+            eprintln!("zyclanium: {}", output::error(e.message()));
             std::process::exit(e.exit_code());
         }
     }

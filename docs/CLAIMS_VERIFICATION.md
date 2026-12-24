@@ -43,6 +43,7 @@ the capability does not exist yet and the binary says so.
 | uninstall sweeps kernel enforcement first | `bash scripts/package/uninstall.sh` on a pinless host -> clean exit 0 | sandbox, live |
 | the toolchain pins agree on every surface | `bash scripts/gates/check-rust-version-sync.sh` | sandbox + CI (gate-keepers) |
 | the GPG pin, the armored key, and every reference agree | `bash scripts/gates/check-signature-assets.sh` (proven red under a tampered pin) | sandbox + CI (gate-keepers) |
+| the depth-matrix signature ladder (sig) | the six depths collect and render; the unit suite pins the rows, the facts block, the verdict classes, and the D4 seam's every arm; the masked layers verify (fp=7e9ff677aac06508, status=verified) | sandbox + CI (unit suite, live run) |
 | file size caps hold (rust 600, scripts 500) | `bash scripts/gates/check-loc.sh` | sandbox + CI (gate-keepers) |
 
 ## pending (design exists, capability does not; the binary refuses honestly)
@@ -53,7 +54,6 @@ the capability does not exist yet and the binary says so.
 | the vision-tree TUI (themes render, arrows, t, q) | M0b |
 | show-process / show-cgroup / list-available-cgroups | M0b |
 | --check-update network fetch | later milestone |
-| the depth-matrix signature ladder (sig) | later milestone |
 | multi-kernel KVM supermassive matrix | named pending; CROSS_DISTRO_RESULTS.md stays empty until real runs |
 | full-binary reproducible byte-identity | the eBPF object's two-route identity is verified above; the full tarball still embeds gzip timestamps - pending until the tarball is mtime-normalized |
 | crates.io publication | owner-owned, after ~10 commits, not yet |

@@ -37,9 +37,13 @@ the lane proves, before the tarball may exist:
 4. extract; read proof/package-manifest.toml: the git sha, the
    source date epoch, the toolchain pins, the binary sha512, the
    ebpf object sha256 - every field must match the release notes
-5. run the binary: `-V` must report the exact version, the
-   architecture line `Architecture: oxyzenQ-77ADC`, and a build
-   hash that matches the manifest
+5. run the binary: `-V` must report the exact version, the canonical
+   build label, the `Signature: Pure eBPF builtin — ...` line, a
+   `Depth-matrix: ... status=verified` line (fingerprint
+   fp=7e9ff677aac06508), and a build hash that matches the
+   manifest; `sig` must answer `SIGNATURE: AUTHENTIC (6/6 depths
+   verified)` when the build commit carries the pinned maintainer
+   signature
 6. `doctor` on your host: every verdict must be evidence-named
 7. attach/stream/detach on a test host: the lifecycle must be
    idempotent and the sweep clean

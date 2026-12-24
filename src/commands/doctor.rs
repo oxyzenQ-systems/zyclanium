@@ -105,9 +105,20 @@ pub fn doctor(cli: &Cli) -> Result<i32> {
         let json = crate::json::doctor_json(&verdicts);
         println!("{json}");
     } else {
-        println!("zyclanium doctor - environment verdicts");
+        // The family report frame: the banner opens every report
+        // surface (the estate law), and the verdict marks ride the
+        // tier seats - ok on status green, FAIL on error red - bold,
+        // the verdict-word law. A pipe renders the plain bytes.
+        println!(
+            "{}",
+            crate::output::banner("zyclanium doctor — environment verdicts")
+        );
         for v in &verdicts {
-            let mark = if v.pass { "ok" } else { "FAIL" };
+            let mark = if v.pass {
+                crate::output::ok_bold_out("ok")
+            } else {
+                crate::output::error_bold_out("FAIL")
+            };
             println!("  [{mark:>4}] {:<11} {}", v.check, v.evidence);
         }
         let failed = verdicts.iter().filter(|v| !v.pass).count();

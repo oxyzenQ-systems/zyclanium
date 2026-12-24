@@ -24,6 +24,14 @@ version, one tag, when the owner cuts it)
   OUT_DIR path at runtime, so a binary only attached on the machine
   that compiled it; the object now rides inside the executable via
   include_bytes! and installs onto any host (night-masterzen-2).
+- the one-click install and the package lane verify the estate -V
+  shape: the installer and scripts/release/package-release.sh grepped
+  the retired `eBPF lane:` line (and the pre-estate header shape), so
+  a healthy source-built install was refused at its own verify step
+  (the owner's 2026-12-24 live run). The checks now gate the estate
+  header (`zyclanium: vX.Y.Z`) and the full-lane Signature claim,
+  per the zyntralium installer template, with the sig verdict printed
+  informationally - the dormant lane is still refused by name.
 
 ### added
 

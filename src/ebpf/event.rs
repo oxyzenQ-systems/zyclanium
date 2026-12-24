@@ -22,6 +22,10 @@
 /// The ringbuf record the kernel tap publishes for every process
 /// exec. `comm` arrives NUL-padded and may contain non-UTF-8 bytes;
 /// rendering goes through `util`'s sanitizer, never raw `from_utf8`.
+/// (The dormant lane never constructs one — the ebpf crate and the
+/// full-lane reader are its only constructors — so the dead_code
+/// allowance below is the honest description of that lane.)
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExecEvent {
@@ -39,7 +43,10 @@ pub struct ExecEvent {
 }
 
 /// The loss-counter array slots (the index contract with the kernel
-/// tap; keep both sides in lockstep).
+/// tap; keep both sides in lockstep). The dormant lane reads no
+/// counters — the ebpf crate and the full-lane status are the
+/// consumers — so the module carries the dormant-lane allowance.
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 pub mod loss_slots {
     /// Total events offered to the ringbuf since attach.
     pub const OFFERED: u32 = 0;
@@ -49,7 +56,9 @@ pub mod loss_slots {
     pub const DROPPED: u32 = 1;
     /// Events successfully submitted to the ringbuf.
     pub const SUBMITTED: u32 = 2;
-    /// The array's total length.
+    /// The array's total length (kernel-lane constant: the tap's
+    /// Array::with_max_entries reads it; userspace tests assert it).
+    #[allow(dead_code)]
     pub const SLOTS: u32 = 3;
 }
 
@@ -102,9 +111,25 @@ mod tests {
 
     #[test]
     fn slots_are_distinct_and_bounded() {
-        assert!(loss_slots::OFFERED < loss_slots::SLOTS);
-        assert!(loss_slots::DROPPED < loss_slots::SLOTS);
-        assert!(loss_slots::SUBMITTED < loss_slots::SLOTS);
+        // The runtime arm of the slot law (the ebpf crate's build
+        // carries the kernel-side Array bound; this test pins the
+        // userspace mirror).
         assert_eq!(loss_slots::SLOTS, 3);
+        assert_ne!(loss_slots::OFFERED, loss_slots::DROPPED);
+        assert_ne!(loss_slots::OFFERED, loss_slots::SUBMITTED);
+        assert_ne!(loss_slots::DROPPED, loss_slots::SUBMITTED);
+        // The bound law rides the ebpf crate's Array definition
+        // (SLOTS is the max_entries); the userspace mirror checks
+        // the same law through runtime values so the pair cannot
+        // drift. The slot values pass through locals so clippy's
+        // assertions-on-constants lint (correct for dead const
+        // asserts) does not fire on a tautology-looking line.
+        let (offered, dropped, submitted, slots) = (
+            loss_slots::OFFERED,
+            loss_slots::DROPPED,
+            loss_slots::SUBMITTED,
+            loss_slots::SLOTS,
+        );
+        assert!(offered < slots && dropped < slots && submitted < slots);
     }
 }

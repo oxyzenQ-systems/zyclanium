@@ -37,7 +37,7 @@ use aya::EbpfLoader;
 use aya::maps::MapData;
 use aya::programs::{TracePoint, links::FdLink};
 
-use super::{PIN_DIR, event, pins};
+use super::{PIN_DIR, PinState, event, pins};
 use crate::error::{Error, Result};
 
 /// Attach: plant the tap. See the module doc for the contract.
@@ -47,7 +47,7 @@ pub fn attach(verbose: bool) -> Result<String> {
     let (release, meets) = super::kernel_check();
     if !meets {
         return Err(Error::runtime(format!(
-            "attach refused: kernel {release} is below the {}.{}, floor",
+            "attach refused: kernel {release} is below the {}.{} floor",
             super::KERNEL_FLOOR.0,
             super::KERNEL_FLOOR.1
         )));
@@ -66,7 +66,7 @@ pub fn attach(verbose: bool) -> Result<String> {
     // Idempotence: a complete pin set IS attached. A partial set is
     // swept first (the pre-clean) so the replant starts from zero.
     let pin_dir = Path::new(PIN_DIR);
-    match pin_state(pin_dir) {
+    match super::pin_state() {
         PinState::Complete => {
             return Ok("already attached (complete pin set present; nothing to do)".to_string());
         }
@@ -237,46 +237,6 @@ pub fn pin_path(name: &str) -> String {
     format!("{PIN_DIR}/{name}")
 }
 
-/// The pin-state triage for idempotence, public for `status`.
-pub fn pin_state_public() -> PinStatePublic {
-    match pin_state(Path::new(PIN_DIR)) {
-        PinState::Complete => PinStatePublic::Complete,
-        PinState::Partial => PinStatePublic::Partial,
-        PinState::Empty => PinStatePublic::Empty,
-    }
-}
-
-/// The public mirror of the pin-state triage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PinStatePublic {
-    /// All four pins present: attached.
-    Complete,
-    /// Some pins present: a crashed attach; sweep and replant.
-    Partial,
-    /// Nothing present: detached.
-    Empty,
-}
-
-/// The pin-state triage.
-enum PinState {
-    Empty,
-    Partial,
-    Complete,
-}
-
-fn pin_state(pin_dir: &Path) -> PinState {
-    if !pin_dir.exists() {
-        return PinState::Empty;
-    }
-    let names = [pins::PROGRAM, pins::LINK, pins::EVENTS, pins::LOSS];
-    let present = names.iter().filter(|n| pin_dir.join(n).exists()).count();
-    match present {
-        0 => PinState::Empty,
-        n if n == names.len() => PinState::Complete,
-        _ => PinState::Partial,
-    }
-}
-
 /// Remove the pin directory and everything in it. Detach's and the
 /// fail protocol's shared sweeper.
 fn sweep_pins(pin_dir: &Path) {
@@ -312,7 +272,7 @@ fn chown_pins_to_invoking_user(pin_dir: &Path) {
         .ok()
         .and_then(|name| User::from_name(&name).ok().flatten())
         .map(|u| u.uid.as_raw())
-        .or_else(|| Some(1000));
+        .or(Some(1000));
     let Some(uid) = target else { return };
     if uid == 0 {
         return; // a root session chowns to root: nothing to do

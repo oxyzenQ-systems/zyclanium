@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+//! The command dispatch: argv (already parsed by cli) to handler.
+//! Every handler returns an exit code; main only renders errors.
+
+pub mod doctor;
+pub mod run;
+pub mod sig;
+pub mod status;
+pub mod stubs;
+
+use crate::cli::{Cli, Command};
+use crate::error::Result;
+
+/// Dispatch the parsed command line. Returns the process exit code.
+pub fn dispatch(cli: &Cli) -> Result<i32> {
+    // help/version short-circuits (already stripped by the parser).
+    if cli.help_requested {
+        print!("{}", crate::info::help_text());
+        return Ok(0);
+    }
+    if cli.version_requested {
+        println!("{}", crate::info::version_report());
+        return Ok(0);
+    }
+
+    // The dormant lane refuses every eBPF-touching command before
+    // dispatch — the honest refusal, never a silent no-op.
+    let dormant = crate::ebpf::lane() == crate::ebpf::Lane::Dormant;
+    match &cli.command {
+        None if dormant => Err(crate::error::Error::runtime(
+            "the event stream needs the eBPF lane; this is a dormant build \
+             (--no-default-features). refusing honestly",
+        )),
+        None => run::run(cli.verbose, cli.print_json),
+        Some(Command::Attach) if dormant => Err(crate::error::Error::runtime(
+            "attach needs the eBPF lane; this is a dormant build \
+             (--no-default-features). refusing honestly",
+        )),
+        #[cfg(feature = "ebpf")]
+        Some(Command::Attach) => {
+            let summary = crate::ebpf::loader::attach(cli.verbose)?;
+            println!("{summary}");
+            Ok(0)
+        }
+        #[cfg(not(feature = "ebpf"))]
+        Some(Command::Attach) => Err(crate::error::Error::runtime(
+            "attach needs the eBPF lane; this is a dormant build",
+        )),
+        Some(Command::Detach) if dormant => Err(crate::error::Error::runtime(
+            "detach needs the eBPF lane; this is a dormant build \
+             (--no-default-features). refusing honestly",
+        )),
+        #[cfg(feature = "ebpf")]
+        Some(Command::Detach) => {
+            let summary = crate::ebpf::loader::detach(cli.verbose)?;
+            println!("{summary}");
+            Ok(0)
+        }
+        #[cfg(not(feature = "ebpf"))]
+        Some(Command::Detach) => Err(crate::error::Error::runtime(
+            "detach needs the eBPF lane; this is a dormant build",
+        )),
+        Some(Command::Doctor) => doctor::doctor(cli),
+        Some(Command::Status) => status::status(cli),
+        Some(Command::Sig) => sig::sig(cli),
+        Some(Command::CheckUpdate) => crate::update::check_update(cli),
+        Some(Command::ShowProcess { .. })
+        | Some(Command::ShowCgroup { .. })
+        | Some(Command::ListAvailableCgroups) => stubs::not_implemented(cli),
+    }
+}

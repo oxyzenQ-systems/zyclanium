@@ -5,7 +5,10 @@
 //! that crosses into the terminal goes through it) and bounded
 //! integer parsing for CLI values.
 
-/// TASK_COMM_LEN: the kernel's own comm buffer size.
+/// TASK_COMM_LEN: the kernel's own comm buffer size (documented
+/// contract; the record type in ebpf/event.rs carries the sized
+/// field, tests assert the pair).
+#[allow(dead_code)]
 pub const TASK_COMM_LEN: usize = 16;
 
 /// Render a kernel comm buffer as a display string: take bytes up
@@ -15,6 +18,7 @@ pub const TASK_COMM_LEN: usize = 16;
 /// the terminal as escape sequences (OSC 8 hyperlinks, CSI
 /// rewrites). Non-UTF-8 bytes also become U+FFFD, lossless for
 /// display, never for parsing.
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 pub fn comm_to_display(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     bytes[..end]
@@ -43,6 +47,7 @@ pub fn comm_to_display(bytes: &[u8]) -> String {
 /// JSON-safe rendering of a comm: like [`comm_to_display`] but
 /// escapes the JSON metacharacters (the writer's value discipline
 /// lives in json/, this is the kernel-string arm of it).
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 pub fn comm_to_json_string(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     let mut out = String::with_capacity(end + 2);

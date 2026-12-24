@@ -11,6 +11,34 @@ pub mod event;
 #[cfg(feature = "ebpf")]
 pub mod loader;
 
+/// The public pin-state triage (filesystem-only: no aya needed, so
+/// it lives outside the feature gate — doctor/status must work in
+/// the dormant lane too).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PinState {
+    /// All four pins present: attached.
+    Complete,
+    /// Some pins present: a crashed attach; sweep and replant.
+    Partial,
+    /// Nothing present: detached.
+    Empty,
+}
+
+/// Triage the pin estate.
+pub fn pin_state() -> PinState {
+    let pin_dir = std::path::Path::new(PIN_DIR);
+    if !pin_dir.exists() {
+        return PinState::Empty;
+    }
+    let names = [pins::PROGRAM, pins::LINK, pins::EVENTS, pins::LOSS];
+    let present = names.iter().filter(|n| pin_dir.join(n).exists()).count();
+    match present {
+        0 => PinState::Empty,
+        n if n == names.len() => PinState::Complete,
+        _ => PinState::Partial,
+    }
+}
+
 /// The kernel release floor: 5.15 LTS (the owner's law; the
 /// tracepoint + ringbuf + BTF feature set zyclanium needs is
 /// complete there).

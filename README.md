@@ -59,11 +59,15 @@ end-to-end with one probe.
   maps.
 - `zyclanium -V`, `--help`, `sig`, `--check-update` (honest stub),
   `--print-json` on the one-shot commands above.
+- `zyclanium --reset-terminal` - the emergency 5-layer terminal
+  recovery (ANSI restore, ANSI reset, cooked termios, stty sane,
+  reset/tput): the rescue tool for a terminal a dead TUI left
+  broken. Early return, no tap needed, nothing printed after.
 
 not yet implemented (M0b/M0c, honest refusals with non-zero exit):
 the vision-tree TUI and its keys, `show-process`, `show-cgroup`,
 `list-available-cgroups`, themes (the flags parse and validate but
-the TUI does not render yet), `--reset-terminal`.
+the TUI does not render yet).
 
 ## design target, stated honestly
 

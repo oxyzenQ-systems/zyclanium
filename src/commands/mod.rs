@@ -25,6 +25,18 @@ pub fn dispatch(cli: &Cli) -> Result<i32> {
         return Ok(0);
     }
 
+    // --reset-terminal: the emergency lane, an early return (the
+    // cosmostrix lineage semantics). A broken terminal gets its
+    // recovery FIRST — the flag never falls through to another
+    // surface (a user pasting the rescue command into an
+    // unusable terminal must not receive an event stream, a
+    // doctor report, or a refusal). The reset itself prints
+    // nothing after its layers: the clean screen is the message.
+    if cli.reset_terminal {
+        crate::terminal::reset::reset_terminal_emergency();
+        return Ok(0);
+    }
+
     // The dormant lane refuses every eBPF-touching command before
     // dispatch — the honest refusal, never a silent no-op.
     let dormant = crate::ebpf::lane() == crate::ebpf::Lane::Dormant;

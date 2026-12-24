@@ -46,10 +46,35 @@ one.
 | --depth N | 1..6, default 6 | parsed; the tree render is M0b |
 | --no-color | off | parsed |
 | --force-color MODE | rgb256, oklab (default), legacy | parsed |
-| --reset-terminal | - | M0b refusal |
+| --reset-terminal | - | live: the emergency 5-layer recovery |
 | --print-json | off | live on doctor, status, sig, the run |
 | --theme-colors NAME | 8 names, spaceship default | parsed + validated |
 | --theme-framework NAME | 5 names, deepsea default | parsed + validated |
+
+## --reset-terminal (the emergency 5-layer recovery)
+
+the rescue surface for a terminal a dead TUI left broken (SIGKILL
+mid-frame: alternate screen stuck, raw mode still on, mouse
+reporting armed, cursor hidden). `zyclanium --reset-terminal`
+fires five best-effort layers, in order:
+
+1. ANSI restore — every optional mode OFF (mouse 1000/1002/1003/
+   1006/1015, bracketed paste, focus events, kitty keyboard pop,
+   synchronized output, alternate-screen leave gated on TERM)
+   plus scroll region, charset, autowrap, cursor show, SGR reset
+2. ANSI reset — layer 1 plus cursor home, clear screen, purge
+   scrollback, home again (the destructive wipe)
+3. cooked-termios imposition — zyclanium's own nix code imposes
+   the cooked sane flags on fd 0 (the no-crossterm law)
+4. `stty sane` — the kernel's own line-discipline definition
+5. `reset`, then `tput reset` — the external terminfo utilities
+
+semantics: it is an early return (the cosmostrix lineage) — the
+flag wins over any command on the same line, works without a
+planted tap, without root, and under a redirect; the tty-gated
+layers (3, 4, 5) self-skip when no terminal is on the other side
+of the pipe. NOTHING prints after the layers — the clean screen
+is the message.
 
 ## exit codes
 

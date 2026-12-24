@@ -65,11 +65,11 @@ pub fn help_text() -> String {
          \n\
          flags:\n\
          \x20 -v, --verbose              verbose traces\n\
-         \x20 --realtime <1..30>         refresh seconds (default 1)\n\
+         \x20 --realtime <1..30>         refresh seconds (default 1, M0b)\n\
          \x20 --depth <1..6>             tree depth (default 6, M0b)\n\
          \x20 --no-color                 disable color\n\
          \x20 --force-color <mode>       rgb256|oklab|legacy (default oklab)\n\
-         \x20 --reset-terminal           5-layer terminal recovery (M0b: not implemented)\n\
+         \x20 --reset-terminal           emergency 5-layer terminal recovery (immediate)\n\
          \x20 --print-json               JSON output for one-shot commands\n\
          \x20 --theme-colors <name>      {themes_colors} (default spaceship)\n\
          \x20 --theme-framework <name>   {frameworks} (default deepsea)\n\

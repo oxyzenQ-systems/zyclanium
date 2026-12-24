@@ -22,9 +22,11 @@ the capability does not exist yet and the binary says so.
 | doctor names kernel floor violations | `zyclanium doctor` on a 5.10 host -> FAIL, exit 1 | sandbox, live |
 | status reports detached honestly | `zyclanium status` -> "detached", exit 0 | sandbox, live |
 | --print-json emits valid JSON (doctor/status/sig) | `zyclanium --print-json doctor` | jq-parsable | sandbox, live |
+| --reset-terminal: the 5-layer recovery answers standalone | `zyclanium --reset-terminal` -> exit 0, both ANSI layers on stdout, no fall-through | sandbox, live + integration test |
 | dormant lane refuses eBPF commands | `cargo build --no-default-features` + run | sandbox + CI |
 | lowercase law in renders | -V/--help output greps (test: version_report_never_capitalizes_the_name) | sandbox + CI |
 | both lanes clippy -D warnings clean | `cargo clippy --all-targets --all-features/-no-default-features` | sandbox + CI |
+| CI workflows parse as valid YAML | `scripts/gate-keepers.sh` (yaml gate) | sandbox + CI |
 
 ## pending (design exists, capability does not; the binary refuses honestly)
 
@@ -33,7 +35,6 @@ the capability does not exist yet and the binary says so.
 | live attach on a 5.15+ host | blocked in this sandbox (kernel 5.10, no root, no bpffs); the supermassive CI lane or the owner's host owns the first live proof |
 | the vision-tree TUI (themes render, arrows, t, q) | M0b |
 | show-process / show-cgroup / list-available-cgroups | M0b |
-| --reset-terminal (5-layer recovery) | M0b |
 | --check-update network fetch | later milestone |
 | the depth-matrix signature ladder (sig) | later milestone |
 | multi-kernel KVM supermassive matrix | named pending; CROSS_DISTRO_RESULTS.md stays empty until real runs |

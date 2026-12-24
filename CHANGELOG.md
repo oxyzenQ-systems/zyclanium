@@ -22,6 +22,11 @@ is owner-owned (no agent bumps versions or tags).
   capability verdicts
 - `status`: pin state, event counter, loss certificate
 - `sig`, `-V`, `--help`, `--print-json` on one-shot commands
+- `--reset-terminal`: the emergency 5-layer terminal recovery
+  (ANSI restore, ANSI reset, cooked-termios imposition, `stty
+  sane`, `reset`/`tput reset`) - the cosmostrix lineage port
+  without crossterm; an early return that needs no tap, no root,
+  and no tty (the tty-gated layers self-skip under a redirect)
 - the hand-rolled CLI parser (no clap), the hand-rolled JSON writer
   (no serde)
 - theme scaffolds: 8 color palettes, 5 frameworks (parse + validate;
@@ -32,11 +37,21 @@ is owner-owned (no agent bumps versions or tags).
   codeql; release/crates-io workflows scaffolded but publish-blocked
 - IP-EVIDENCE scaffolding; GPG public key assets; GENESIS provenance
 
+### fixed (M0a - precision audit, night-init-engine-1)
+
+- `--reset-terminal` used to fall through silently to the default
+  run (the event-stream lane) instead of answering as itself; the
+  emergency lane is now an early return with the real 5-layer
+  recovery
+- every CI workflow file (8) carried an unquoted colon in the
+  manual-checkout step name, invalidating the whole YAML file, so
+  no lane ever ran on GitHub; all quoted, the yaml gate now proves
+  the parse on every commit
+
 ### not yet (honest)
 
 - the vision-tree TUI (M0b): themes render, keys (t, arrows, q),
   focused subtree views
 - `show-process`, `show-cgroup`, `list-available-cgroups` (M0b)
-- `--reset-terminal` 5-layer recovery (M0b)
 - `--check-update` network fetch (honest pending stub in M0a)
 - multi-kernel KVM supermassive verification (named pending)

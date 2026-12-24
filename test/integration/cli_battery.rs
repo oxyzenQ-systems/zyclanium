@@ -60,3 +60,35 @@ fn unknown_flag_fails_loud() {
     let out = run(&["--definitely-not-a-flag"]);
     assert!(!out.status.success(), "an unknown flag must fail non-zero");
 }
+
+/// --reset-terminal is the rescue surface: it must answer the
+/// pipes (no tty) with exit 0 and the two ANSI layers on stdout —
+/// never a fall-through to the default run's event-stream error
+/// (the bug this test pins), never a refusal. Under the pipes the
+/// tty-gated external layers (stty/reset/tput) self-skip, so the
+/// run is also fast and side-effect-free.
+#[test]
+fn reset_terminal_answers_without_a_tap_or_tty() {
+    let out = run(&["--reset-terminal"]);
+    assert!(
+        out.status.success(),
+        "--reset-terminal must succeed with no tap planted and no tty: {:?}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("\x1b[?25h"),
+        "layer 1 (restore: cursor show) must be on stdout: {stdout:?}"
+    );
+    assert!(
+        stdout.contains("\x1b[H\x1b[2J\x1b[3J\x1b[H"),
+        "layer 2 (reset: clear + scrollback purge) must be on stdout: {stdout:?}"
+    );
+    // the emergency lane prints NOTHING after the layers (the
+    // clean screen is the message) — the sequences are the entire
+    // output, so the last byte is the final SGR reset.
+    assert!(
+        stdout.ends_with("\x1b[0m"),
+        "nothing may trail the layers: {stdout:?}"
+    );
+}

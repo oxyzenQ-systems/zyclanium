@@ -1,17 +1,21 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The custom terminal layer scaffold: termios raw mode + the ANSI
+//! The custom terminal layer: termios raw mode + the ANSI
 //! writer, the cosmostrix diff-renderer patterns as REFERENCE (not
 //! as a dependency — no crossterm, no ratatui, ever).
 //!
-//! M0a scope: the scaffolding only — the M0b TUI's foundation
-//! (raw mode enter/leave, the writer's escape discipline, the
-//! key reader). Nothing here renders a frame yet; nothing claims
-//! to. The surfaces are exercised by their unit tests until the
-//! M0b renderer arrives; the allow below is that scaffold state,
-//! honest and named.
+//! M0a carries the scaffolding for the M0b TUI (raw mode
+//! enter/leave, the writer's escape discipline, the key reader)
+//! plus ONE live surface today: the 5-layer emergency reset
+//! (`reset::reset_terminal_emergency`, `--reset-terminal`'s
+//! engine — the cosmostrix lineage port). Nothing here renders a
+//! frame yet; nothing claims to. The TUI-facing surfaces are
+//! exercised by their unit tests until the M0b renderer arrives;
+//! the allow below is that scaffold state, honest and named.
 #![allow(dead_code)]
+
+pub mod reset;
 
 use crate::error::{Error, Result};
 

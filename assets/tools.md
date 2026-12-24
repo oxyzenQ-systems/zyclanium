@@ -35,19 +35,26 @@ the recipe above stays the owner's local re-derivation tool. A
 re-derivation with a different tool produces different bytes - the
 signature records in [signature-assets.md](signature-assets.md)
 must be refreshed after any re-derivation, and the logo's `.asc`
-detached signature (pending the owner's hand) must be re-cut over
-the new bytes.
+detached signature must be re-cut by the owner over the new bytes
+(the 2026-12-24 signature - subkey
+`825D1B98FC8233A21FDF33266CB3A1E31A796990` - covers the current
+ones only).
 
 ## checksum refresh after any asset change
 
 ```sh
-cd assets
-sha512sum zyclanium-original-logo-2026.png gpg/maintainer-*.asc gpg/pinned-maintainer-fpr.txt > signature.sha512sum
-for f in zyclanium-original-logo-2026.png gpg/maintainer-*.asc gpg/pinned-maintainer-fpr.txt; do
+FILES="assets/zyclanium-original-logo-2026.png assets/zyclanium-original-logo-2026.png.asc assets/gpg/maintainer-*.asc assets/gpg/pinned-maintainer-fpr.txt"
+sha512sum $FILES > assets/signature.sha512sum
+for f in $FILES; do
   echo "$(openssl dgst -shake256 -xoflen 64 "$f" | awk '{print $NF}')  $f"
-done > signature.shake256
-b3sum zyclanium-original-logo-2026.png gpg/maintainer-*.asc gpg/pinned-maintainer-fpr.txt > signature.b3sum
+done > assets/signature.shake256
+b3sum $FILES > assets/signature.b3sum
 ```
+
+Run from the repo root: the records carry `assets/`-prefixed paths,
+so `sha512sum -c assets/signature.sha512sum` verifies from the repo
+root (the 2026-12-24 refresh fixed the first-generation records,
+which carried bare paths and only verified from inside `assets/`).
 
 ## for demo on terminal use this size
 

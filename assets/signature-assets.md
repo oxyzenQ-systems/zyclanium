@@ -17,8 +17,13 @@ same `hash  path` shape the checksum tools emit.
 | asset | what it is | how it was produced |
 |---|---|---|
 | `zyclanium-original-logo-2026.png` | the LTS-locked official logo, 1254x1254 RGBA, the rounded-square treatment (68 px corner radius) baked in | the owner-supplied 1254x1254 master (night-masterzen-2, 2026-12-24), composited per [tools.md](tools.md); the raw un-rounded master is NOT tracked - it never lingers as a second file |
+| `zyclanium-original-logo-2026.png.asc` | the detached GPG signature over the logo - the owner's hand, cut on their machine (nightpc, 2026-12-24) | the signing subkey `825D1B98FC8233A21FDF33266CB3A1E31A796990` of the pinned key; verified Good in the agent sandbox against the pinned armored key (`gpg --verify assets/zyclanium-original-logo-2026.png.asc assets/zyclanium-original-logo-2026.png`) |
 | `gpg/maintainer-9877FF11433117A3.asc` | the maintainer's armored public key (the release-verification key) | owner-supplied; pinned by `gpg/pinned-maintainer-fpr.txt` and enforced by `scripts/gates/check-signature-assets.sh` |
 | `gpg/pinned-maintainer-fpr.txt` | the 40-uppercase-hex primary fingerprint pin | owner-supplied |
+
+The checksum records pin all four binary assets above, one line
+each, `assets/`-prefixed paths - they verify from the repo root,
+never from inside the directory they live in.
 
 ## verification (one command each, from the repo root)
 
@@ -30,17 +35,14 @@ python3 -c "import blake3"                     # the b3sum records verify with t
                                                # blake3 tool of your choice
 ```
 
-## pending the owner's hand (never fabricated)
-
-- `zyclanium-original-logo-2026.png.asc` - the detached GPG
-  signature over the logo. The private key is the owner's alone;
-  the agent does not sign. When the owner signs, the file lands
-  here and a signature row moves from this pending section into
-  the estate table.
-
 ## named-pending (not fabricated)
 
 - the eagle-eyes art variants the sibling estate carries are
   zyntralium-specific; no zyclanium equivalent exists because no
   such art has been supplied. A missing asset is a named row here,
   never a fabricated file.
+
+The logo's `.asc` used to sit here - it landed with the owner's
+2026-12-24 signing hand and moved into the estate table above.
+Nothing is pending the owner's hand right now; the only open row
+is an asset that was never supplied.

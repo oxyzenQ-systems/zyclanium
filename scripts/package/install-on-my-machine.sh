@@ -44,9 +44,10 @@ Usage: $0
   /usr/bin install step only.
 
   Requires: rust (the pinned toolchain via rust-toolchain.toml), the
-  musl rust-std target (added automatically), and a Linux on amd64
-  with the x86-64-v3 baseline or better (the build is fully static
-  musl).
+  musl rust-std target (added automatically), bpf-linker on PATH
+  (the source-built eBPF lane; ./scripts/dev/bootstrap-ebpf.sh
+  installs it), and a Linux on amd64 with the x86-64-v3 baseline or
+  better (the build is fully static musl).
 
   Next steps after install: sudo zyclanium attach (doctor first is
   honest), zyclanium status, and ./scripts/package/uninstall.sh to
@@ -131,9 +132,21 @@ if ! rustup target list --installed 2>/dev/null | grep -q '^x86_64-unknown-linux
 	rustup target add x86_64-unknown-linux-musl
 fi
 
+# The source-built eBPF lane needs bpf-linker (the pinned version the
+# build.rs demands) - fail fast with the named fix instead of letting
+# a long compile die deep in build.rs.
+if ! command -v bpf-linker >/dev/null 2>&1; then
+	echo "error: bpf-linker is not on PATH - the source-built eBPF lane needs it." >&2
+	echo "  one-command fix: ./scripts/dev/bootstrap-ebpf.sh" >&2
+	exit 1
+fi
+
 # 3. Build: the release-tier alias (parity-gated against the matrix).
+#    The alias carries --locked itself (.cargo/config.toml) - appending
+#    it again dies with "the argument '--locked' cannot be used
+#    multiple times" (the 2026-12-24 one-click crash).
 echo ">> [2/4] Building the release tier: cargo ${ALIAS}"
-cargo "${ALIAS}" --locked
+cargo "${ALIAS}"
 BINARY="target/x86_64-unknown-linux-musl/${ALIAS}/${PROJECT_NAME}"
 if [[ ! -f "${BINARY}" ]]; then
 	# The alias builds into target/x86_64-unknown-linux-musl/<profile>/;

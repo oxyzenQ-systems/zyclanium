@@ -22,15 +22,15 @@ fn embedded_object() -> &'static [u8] {
     let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     let path = std::path::Path::new(&manifest)
         .join("ebpf/target/bpfel-unknown-none/release/zyclanium-ebpf");
-    std::fs::read(path).expect("the eBPF object must exist (build the ebpf feature first)")
+    std::fs::read(path)
+        .expect("the eBPF object must exist (build the ebpf feature first)")
         .leak()
 }
 
 #[test]
 fn embedded_object_parses_with_aya() {
     let bytes = embedded_object();
-    let parsed = Object::parse(bytes)
-        .expect("the embedded eBPF object must parse under aya-obj");
+    let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
     // The M0a contract: exactly one program, the tracepoint.
     assert_eq!(
         parsed.programs.len(),

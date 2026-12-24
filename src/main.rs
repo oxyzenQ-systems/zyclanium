@@ -5,6 +5,10 @@
 //! wired; this file grows with each commit until it is the full
 //! dispatch surface.
 
+mod cli;
+mod error;
+mod util;
+
 fn main() {
     println!("zyclanium: skeleton boot (M0a in progress)");
 }

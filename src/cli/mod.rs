@@ -1,0 +1,471 @@
+// SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+//! The hand-rolled CLI surface: no clap, no suggestions crate — the
+//! parser is exact, tested, and boring. The grammar:
+//!
+//!   zyclanium [FLAGS] [COMMAND [ARGS]]
+//!
+//! Commands: sig, --check-update, doctor, status, attach, detach,
+//! show-process <PID>, show-cgroup <ID>, list-available-cgroups,
+//! help/-h/--help, -V/--version. No command = the default run
+//! (the event stream).
+//!
+//! Flags (global, any position before/after the command is NOT
+//! allowed — flags first, then the command; strictness is cheaper
+//! than ambiguity):
+//!   -v/--verbose, --realtime <1..30>, --depth <1..6>,
+//!   --no-color, --force-color <rgb256|oklab|legacy>,
+//!   --reset-terminal, --print-json,
+//!   --theme-colors <name>, --theme-framework <name>
+//!
+//! Unknown anything = usage error, exit 2, with a message that
+//! names the token and the near-miss if one exists.
+
+use crate::error::{Error, Result};
+
+/// The parsed command line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cli {
+    /// The subcommand (None = the default run).
+    pub command: Option<Command>,
+    /// -v/--verbose
+    pub verbose: bool,
+    /// --realtime seconds (default 1, range 1..=30).
+    pub realtime: u64,
+    /// --depth (default 6, range 1..=6).
+    pub depth: u8,
+    /// --no-color
+    pub no_color: bool,
+    /// --force-color mode (default oklab).
+    pub color_mode: ColorMode,
+    /// --reset-terminal
+    pub reset_terminal: bool,
+    /// --print-json
+    pub print_json: bool,
+    /// --theme-colors (default spaceship).
+    pub theme_colors: String,
+    /// --theme-framework (default deepsea).
+    pub theme_framework: String,
+    /// -h/--help/help was present (short-circuits everything).
+    pub help_requested: bool,
+    /// -V/--version was present (short-circuits everything).
+    pub version_requested: bool,
+}
+
+/// The subcommand surface.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// `sig` — the provenance report.
+    Sig,
+    /// `--check-update`
+    CheckUpdate,
+    /// `doctor`
+    Doctor,
+    /// `status`
+    Status,
+    /// `attach` (root)
+    Attach,
+    /// `detach` (root)
+    Detach,
+    /// `show-process <PID>`
+    ShowProcess { pid: u32 },
+    /// `show-cgroup <CGROUP_ID>`
+    ShowCgroup { cgroup_id: u64 },
+    /// `list-available-cgroups`
+    ListAvailableCgroups,
+}
+
+/// The color pipeline mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ColorMode {
+    /// 256-color palette
+    Rgb256,
+    /// oklab perceptual blending (the default)
+    #[default]
+    Oklab,
+    /// 16-color legacy
+    Legacy,
+}
+
+/// The legal theme-color names (8, the owner's locked set).
+pub const THEME_COLORS: [&str; 8] = [
+    "spaceship",
+    "nightrunner",
+    "neon-purple",
+    "cyberneon",
+    "netrunner",
+    "caffee",
+    "deepsea",
+    "mono",
+];
+
+/// The legal theme-framework names (5, the owner's locked set).
+pub const THEME_FRAMEWORKS: [&str; 5] = ["deepsea", "spaceship", "sci-fi", "pro", "boring"];
+
+impl Default for Cli {
+    fn default() -> Self {
+        Self {
+            command: None,
+            verbose: false,
+            realtime: 1,
+            depth: 6,
+            no_color: false,
+            color_mode: ColorMode::default(),
+            reset_terminal: false,
+            print_json: false,
+            theme_colors: "spaceship".to_string(),
+            theme_framework: "deepsea".to_string(),
+            help_requested: false,
+            version_requested: false,
+        }
+    }
+}
+
+impl Cli {
+    /// Parse argv (argv[1..]). Every error is a usage error that
+    /// names itself.
+    pub fn parse<I, S>(args: I) -> Result<Self>
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let mut cli = Self::default();
+        let mut args: Vec<String> = args.into_iter().map(Into::into).collect();
+
+        // help/version short-circuit before flag validation: -h,
+        // --help, help work with any other tokens present (the
+        // universal convention).
+        if args
+            .iter()
+            .any(|a| a == "-h" || a == "--help" || a == "help")
+        {
+            cli.command = None;
+            cli.help_requested = true;
+            return Ok(cli);
+        }
+        if args.iter().any(|a| a == "-V" || a == "--version") {
+            cli.command = None;
+            cli.version_requested = true;
+            return Ok(cli);
+        }
+
+        // Flags first, then at most one command with its own args.
+        // A flag that takes a value consumes TWO tokens; the loop
+        // advances past them explicitly.
+        let mut idx = 0;
+        while idx < args.len() {
+            let token = args[idx].clone();
+            let value_of = |flag: &str, idx: usize| -> Result<(String, usize)> {
+                let next = idx + 1;
+                if next >= args.len() {
+                    return Err(Error::usage(format!("{flag}: missing value")));
+                }
+                Ok((args[next].clone(), next))
+            };
+            match token.as_str() {
+                "-v" | "--verbose" => cli.verbose = true,
+                "--no-color" => cli.no_color = true,
+                "--reset-terminal" => cli.reset_terminal = true,
+                "--print-json" => cli.print_json = true,
+                "--realtime" => {
+                    let (value, next) = value_of("--realtime", idx)?;
+                    cli.realtime = crate::util::parse_bounded(&value, "--realtime", 1, 30)
+                        .map_err(Error::usage)?;
+                    idx = next;
+                }
+                "--depth" => {
+                    let (value, next) = value_of("--depth", idx)?;
+                    cli.depth = crate::util::parse_bounded(&value, "--depth", 1, 6)
+                        .map_err(Error::usage)? as u8;
+                    idx = next;
+                }
+                "--force-color" => {
+                    let (value, next) = value_of("--force-color", idx)?;
+                    idx = next;
+                    cli.color_mode = match value.as_str() {
+                        "rgb256" => ColorMode::Rgb256,
+                        "oklab" => ColorMode::Oklab,
+                        "legacy" => ColorMode::Legacy,
+                        other => {
+                            return Err(Error::usage(format!(
+                                "--force-color: '{other}' is not one of rgb256|oklab|legacy"
+                            )));
+                        }
+                    };
+                }
+                "--theme-colors" => {
+                    let (value, next) = value_of("--theme-colors", idx)?;
+                    idx = next;
+                    if !THEME_COLORS.contains(&value.as_str()) {
+                        return Err(Error::usage(format!(
+                            "--theme-colors: '{value}' is not one of {}",
+                            THEME_COLORS.join("|")
+                        )));
+                    }
+                    cli.theme_colors = value;
+                }
+                "--theme-framework" => {
+                    let (value, next) = value_of("--theme-framework", idx)?;
+                    idx = next;
+                    if !THEME_FRAMEWORKS.contains(&value.as_str()) {
+                        return Err(Error::usage(format!(
+                            "--theme-framework: '{value}' is not one of {}",
+                            THEME_FRAMEWORKS.join("|")
+                        )));
+                    }
+                    cli.theme_framework = value;
+                }
+                "--check-update" => {
+                    ensure_no_command(&cli)?;
+                    cli.command = Some(Command::CheckUpdate);
+                }
+                _ => break,
+            }
+            idx += 1;
+        }
+
+        // What follows the flags is the command + its args.
+        if idx < args.len() {
+            let token = args.remove(idx);
+            let command = match token.as_str() {
+                "sig" => Command::Sig,
+                "doctor" => Command::Doctor,
+                "status" => Command::Status,
+                "attach" => Command::Attach,
+                "detach" => Command::Detach,
+                "show-process" => {
+                    let pid = args
+                        .get(idx)
+                        .ok_or_else(|| Error::usage("show-process: missing PID argument"))?;
+                    let pid = pid
+                        .parse::<u32>()
+                        .map_err(|_| Error::usage(format!("show-process: '{pid}' is not a PID")))?;
+                    Command::ShowProcess { pid }
+                }
+                "show-cgroup" => {
+                    let id = args
+                        .get(idx)
+                        .ok_or_else(|| Error::usage("show-cgroup: missing CGROUP_ID argument"))?;
+                    let id = id.parse::<u64>().map_err(|_| {
+                        Error::usage(format!("show-cgroup: '{id}' is not a cgroup id"))
+                    })?;
+                    Command::ShowCgroup { cgroup_id: id }
+                }
+                "list-available-cgroups" => Command::ListAvailableCgroups,
+                other => {
+                    return Err(Error::usage(format!(
+                        "unknown command '{other}'{}",
+                        near_miss(other)
+                    )));
+                }
+            };
+            // The command consumed args[idx] (its value argument,
+            // if any); anything left is extra.
+            let consumed = matches!(
+                command,
+                Command::ShowProcess { .. } | Command::ShowCgroup { .. }
+            ) as usize;
+            if args.len() > idx + consumed {
+                let extra = args[idx + consumed..].join(" ");
+                return Err(Error::usage(format!(
+                    "unexpected extra argument(s): {extra}"
+                )));
+            }
+            cli.command = Some(command);
+        }
+
+        Ok(cli)
+    }
+}
+
+fn ensure_no_command(cli: &Cli) -> Result<()> {
+    if cli.command.is_some() {
+        return Err(Error::usage("only one command per invocation"));
+    }
+    Ok(())
+}
+
+/// The near-miss helper: names the closest command/flag when one is
+/// close enough to be helpful (edit distance <= 2 on the command
+/// set, hand-rolled — no suggestions crate).
+fn near_miss(token: &str) -> String {
+    let candidates = [
+        "sig",
+        "doctor",
+        "status",
+        "attach",
+        "detach",
+        "show-process",
+        "show-cgroup",
+        "list-available-cgroups",
+        "--check-update",
+    ];
+    for candidate in candidates {
+        if edit_distance(token, candidate) <= 2 {
+            return format!(", did you mean '{candidate}'?");
+        }
+    }
+    String::new()
+}
+
+/// Levenshtein distance, the classic DP, lowercase-compare.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.to_lowercase().chars().collect();
+    let b: Vec<char> = b.to_lowercase().chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    let mut curr = vec![0usize; b.len() + 1];
+    for (i, ca) in a.iter().enumerate() {
+        curr[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            curr[j + 1] = (prev[j + 1] + 1)
+                .min(curr[j] + 1)
+                .min(prev[j] + (*ca != *cb) as usize);
+        }
+        core::mem::swap(&mut prev, &mut curr);
+    }
+    prev[b.len()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_are_the_locked_set() {
+        let cli = Cli::parse(Vec::<String>::new()).unwrap();
+        assert_eq!(cli.realtime, 1);
+        assert_eq!(cli.depth, 6);
+        assert_eq!(cli.theme_colors, "spaceship");
+        assert_eq!(cli.theme_framework, "deepsea");
+        assert_eq!(cli.color_mode, ColorMode::Oklab);
+        assert!(cli.command.is_none());
+    }
+
+    #[test]
+    fn flags_parse_in_order() {
+        let cli = Cli::parse(["--verbose", "--realtime", "5", "--depth", "3"]).unwrap();
+        assert!(cli.verbose);
+        assert_eq!(cli.realtime, 5);
+        assert_eq!(cli.depth, 3);
+    }
+
+    #[test]
+    fn realtime_bounds_enforced() {
+        let e = Cli::parse(["--realtime", "31"]).unwrap_err();
+        assert_eq!(e.exit_code(), 2);
+        assert!(e.message().contains("out of range"));
+        assert!(Cli::parse(["--realtime", "0"]).is_err());
+        assert!(Cli::parse(["--realtime", "30"]).is_ok());
+    }
+
+    #[test]
+    fn depth_bounds_enforced() {
+        assert!(Cli::parse(["--depth", "6"]).is_ok());
+        assert!(Cli::parse(["--depth", "7"]).is_err());
+        assert!(Cli::parse(["--depth", "0"]).is_err());
+    }
+
+    #[test]
+    fn force_color_modes() {
+        assert_eq!(
+            Cli::parse(["--force-color", "rgb256"]).unwrap().color_mode,
+            ColorMode::Rgb256
+        );
+        assert_eq!(
+            Cli::parse(["--force-color", "legacy"]).unwrap().color_mode,
+            ColorMode::Legacy
+        );
+        assert!(Cli::parse(["--force-color", "nope"]).is_err());
+    }
+
+    #[test]
+    fn theme_names_validated() {
+        assert!(Cli::parse(["--theme-colors", "caffee"]).is_ok());
+        assert!(Cli::parse(["--theme-colors", "coffee"]).is_err());
+        assert!(Cli::parse(["--theme-framework", "sci-fi"]).is_ok());
+        assert!(Cli::parse(["--theme-framework", "scifi"]).is_err());
+    }
+
+    #[test]
+    fn commands_parse() {
+        assert_eq!(
+            Cli::parse(["doctor"]).unwrap().command,
+            Some(Command::Doctor)
+        );
+        assert_eq!(Cli::parse(["sig"]).unwrap().command, Some(Command::Sig));
+        assert_eq!(
+            Cli::parse(["status"]).unwrap().command,
+            Some(Command::Status)
+        );
+        assert_eq!(
+            Cli::parse(["attach"]).unwrap().command,
+            Some(Command::Attach)
+        );
+        assert_eq!(
+            Cli::parse(["detach"]).unwrap().command,
+            Some(Command::Detach)
+        );
+        assert_eq!(
+            Cli::parse(["show-process", "42"]).unwrap().command,
+            Some(Command::ShowProcess { pid: 42 })
+        );
+        assert_eq!(
+            Cli::parse(["show-cgroup", "1234"]).unwrap().command,
+            Some(Command::ShowCgroup { cgroup_id: 1234 })
+        );
+        assert_eq!(
+            Cli::parse(["list-available-cgroups"]).unwrap().command,
+            Some(Command::ListAvailableCgroups)
+        );
+        assert_eq!(
+            Cli::parse(["--check-update"]).unwrap().command,
+            Some(Command::CheckUpdate)
+        );
+    }
+
+    #[test]
+    fn flags_may_ride_commands() {
+        let cli = Cli::parse(["-v", "--print-json", "status"]).unwrap();
+        assert!(cli.verbose && cli.print_json);
+        assert_eq!(cli.command, Some(Command::Status));
+    }
+
+    #[test]
+    fn missing_values_and_args_are_usage_errors() {
+        assert!(Cli::parse(["--realtime"]).is_err());
+        assert!(Cli::parse(["show-process"]).is_err());
+        assert!(Cli::parse(["show-cgroup"]).is_err());
+        assert!(Cli::parse(["show-process", "notanumber"]).is_err());
+    }
+
+    #[test]
+    fn unknown_command_named_with_near_miss() {
+        let e = Cli::parse(["docter"]).unwrap_err();
+        assert!(
+            e.message().contains("did you mean 'doctor'"),
+            "{}",
+            e.message()
+        );
+        let e2 = Cli::parse(["zzzzzzzz"]).unwrap_err();
+        assert!(e2.message().starts_with("unknown command"));
+    }
+
+    #[test]
+    fn help_and_version_short_circuit() {
+        let cli = Cli::parse(["-h"]).unwrap();
+        assert!(cli.help_requested);
+        let cli = Cli::parse(["--help", "--realtime", "garbage"]).unwrap();
+        assert!(cli.help_requested);
+        let cli = Cli::parse(["-V"]).unwrap();
+        assert!(cli.version_requested);
+        let cli = Cli::parse(["help"]).unwrap();
+        assert!(cli.help_requested);
+    }
+
+    #[test]
+    fn extra_arguments_rejected() {
+        assert!(Cli::parse(["doctor", "extra"]).is_err());
+        assert!(Cli::parse(["show-process", "1", "2"]).is_err());
+    }
+}

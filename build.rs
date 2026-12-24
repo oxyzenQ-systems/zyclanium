@@ -106,7 +106,12 @@ fn build_ebpf_objects() {
     // Rerun triggers: the ebpf crate's sources and its build wiring.
     // ebpf/target is deliberately NOT watched — the nested cargo
     // owns its own freshness, and watching build output would loop.
-    for rel in ["src", "Cargo.toml", ".cargo/config.toml", "rust-toolchain.toml"] {
+    for rel in [
+        "src",
+        "Cargo.toml",
+        ".cargo/config.toml",
+        "rust-toolchain.toml",
+    ] {
         println!("cargo:rerun-if-changed={}", ebpf_dir.join(rel).display());
     }
 
@@ -192,10 +197,7 @@ fn preflight_ebpf_prerequisites() {
     let rustup_ok = Command::new("rustup")
         .args(["toolchain", "list"])
         .output()
-        .map(|o| {
-            o.status.success()
-                && String::from_utf8_lossy(&o.stdout).contains(EBPF_TOOLCHAIN)
-        })
+        .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).contains(EBPF_TOOLCHAIN))
         .unwrap_or(false);
     if !rustup_ok {
         panic!(
@@ -205,9 +207,7 @@ fn preflight_ebpf_prerequisites() {
         );
     }
     let linker_ok = std::env::var_os("PATH")
-        .map(|paths| {
-            std::env::split_paths(&paths).any(|dir| dir.join("bpf-linker").is_file())
-        })
+        .map(|paths| std::env::split_paths(&paths).any(|dir| dir.join("bpf-linker").is_file()))
         .unwrap_or(false);
     if !linker_ok {
         panic!(
@@ -223,12 +223,20 @@ fn preflight_ebpf_prerequisites() {
 /// check exists so a corrupted artifact cannot be staged silently.
 fn validate_ebpf_object(data: &[u8], path: &Path) {
     let name = path.display();
-    assert!(data.len() >= 64, "eBPF object {name} too small: {} bytes", data.len());
+    assert!(
+        data.len() >= 64,
+        "eBPF object {name} too small: {} bytes",
+        data.len()
+    );
     assert!(
         data[..4] == [0x7f, b'E', b'L', b'F'],
         "eBPF object {name} is not an ELF (bad magic)"
     );
-    assert_eq!(data[4], 2, "eBPF object {name} is not ELF64 (class {})", data[4]);
+    assert_eq!(
+        data[4], 2,
+        "eBPF object {name} is not ELF64 (class {})",
+        data[4]
+    );
     assert_eq!(
         data[5], 1,
         "eBPF object {name} is not little-endian (encoding {})",

@@ -14,9 +14,12 @@ use std::process::{Command, Output};
 /// missing the test says so instead of passing silently.
 fn binary() -> Command {
     let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-    let path = std::path::Path::new(&manifest)
-        .join("target/debug/zyclanium");
-    assert!(path.is_file(), "the built binary is missing at {}", path.display());
+    let path = std::path::Path::new(&manifest).join("target/debug/zyclanium");
+    assert!(
+        path.is_file(),
+        "the built binary is missing at {}",
+        path.display()
+    );
     let mut c = Command::new(path);
     c.env_remove("ZYCLANIUM_COLOR");
     c
@@ -34,8 +37,14 @@ fn version_reports_the_architecture() {
     let out = run(&["-V"]);
     assert!(out.status.success(), "-V must succeed");
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(text.contains("zyclanium"), "the name must be lowercase zyclanium: {text}");
-    assert!(text.contains("oxyzenQ-77ADC"), "the architecture line must be present: {text}");
+    assert!(
+        text.contains("zyclanium"),
+        "the name must be lowercase zyclanium: {text}"
+    );
+    assert!(
+        text.contains("oxyzenQ-77ADC"),
+        "the architecture line must be present: {text}"
+    );
 }
 
 #[test]

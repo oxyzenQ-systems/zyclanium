@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # The advisory watch lane (the zejtron audit shape, M0a edition -
 # night-masterzen-1): RustSec advisories via cargo-audit and the
 # dependency policy via cargo-deny, over the committed graph.

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # The docs lane (the zejtron docs-ci shape, M0a edition -
 # night-masterzen-1): codespell over every tracked .md/.txt/.rst.
 # The project vocabulary lives in .codespellrc (the ignore list);

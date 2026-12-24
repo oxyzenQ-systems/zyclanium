@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # The miri lane (the zylaxion miri shape, M0a edition -
 # night-masterzen-1): Miri UB verification of the pure-Rust test
 # families. The runner logic lives in the repo (scripts/lib/miri.sh,

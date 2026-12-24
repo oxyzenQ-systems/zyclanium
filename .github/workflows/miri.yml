@@ -1,0 +1,65 @@
+# The miri lane (the zylaxion miri shape, M0a edition -
+# night-masterzen-1): Miri UB verification of the pure-Rust test
+# families. The runner logic lives in the repo (scripts/lib/miri.sh,
+# dispatched by ./scripts/build.sh miri), and this workflow only
+# installs the toolchain and calls it - one implementation, two
+# surfaces: the owner runs the same function locally.
+#
+# Scope: miri interprets every instruction, so the full test suite
+# is out - the attach and procfs-reading families are shapes miri
+# cannot run. The runner restricts to the pure families (the
+# audited list lives in scripts/lib/miri.sh), not here.
+
+name: zyclanium - miri
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: miri-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  miri:
+    name: Miri UB verification (pure families)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Install nightly Rust + miri
+        uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04 # @nightly, SHA pin
+        with:
+          components: miri
+
+      - name: "Cache Rust (read-only: save-if never)"
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2, SHA pin
+        with:
+          save-if: "false"
+
+      - name: Install the eBPF prerequisites
+        run: ./scripts/dev/bootstrap-ebpf.sh
+
+      - name: Miri run (the audited families)
+        run: ./scripts/build.sh miri --no-install
+
+      - name: Upload the miri log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, SHA pin
+        with:
+          name: miri-log
+          path: target/miri-log.txt
+          if-no-files-found: ignore
+          retention-days: 7

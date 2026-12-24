@@ -441,17 +441,27 @@ the monitor core):
 
 ## Test Results
 
-The M0a proof set, all green on every push (the five CI lanes):
+The M0a proof set, all green on every push (the 19 CI lanes):
 fmt + clippy `-D warnings` on both feature lanes, 40+6 unit and
 integration tests, the musl release build, the eBPF object
 byte-identity between the two build routes (the reproducible
 lane's cmp), the wholesale gate family, and the rootless
-supermassive harness (5 checks). The one row the sandbox cannot
-prove - the live attach on a 5.15+ root host - is skipped and
-reported honestly by the harness itself, never hidden; the first
-live proof belongs to the owner's host or the future KVM matrix.
-The claims ledger above is the single source of truth for what is
-proven, where, and by what command.
+supermassive harness (5 checks). The deeper proof lanes ride the
+same estate: Miri UB verification of the pure families (40 tests
+under the interpreter), the fuzz regression net over the three
+pure cores (the comm renderer, the JSON escaper, the CLI parser -
+it found and fixed two real terminal-safety gaps in its first
+session), the resource contract (cold start, RSS, leak slope,
+throughput - RRC-VERDICT on the runner kernel), the netrunner
+critical-usage simulation (the live attach + canary proof as root;
+the refusal direction as non-root), and the alpine + container
+E2E surfaces. The one row the sandbox cannot prove - the live
+attach on a 5.15+ root host - is skipped and reported honestly by
+the harness itself, never hidden; the KVM micro-VM floor lane is
+named pending (docs/CROSS_DISTRO_RESULTS.md), and the first live
+proof belongs to the owner's host. The claims ledger above is the
+single source of truth for what is proven, where, and by what
+command.
 
 ## Release Verification
 
@@ -521,6 +531,32 @@ license, contact [oxyzenQ@proton.me](mailto:oxyzenQ@proton.me) and
 the payment path is arranged directly with you - never through a
 published address. Support is optional. The project remains
 open-source.
+
+## Commercial Licensing
+
+zyclanium is AGPL-3.0 — free forever for personal, hobby, and
+open-source use. Shipping it in a commercial product, or running it
+inside a business without opening your own source, needs the
+commercial license
+([COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md)):
+
+| Tier | Price | Target |
+|---|---|---|
+| Personal | Free (AGPL-3.0) | Hobby, personal, non-commercial, open-source contributions |
+| Professional | $1,899/year | Solo devs, freelancers, revenue under $100K/year |
+| Business | $9,999/year | Startups, SMBs, revenue $100K to $10M/year |
+| Enterprise Internal | $49,999/year | Enterprise revenue over $10M/year, internal use only, NO redistribution |
+| OEM / Redistribution | $99,999/year OR $169,999 one-time + $34,000/year maintenance | Embedding or reselling in a shipped product; redistribution rights |
+
+Pricing is USD-pegged from **$1,899/year** (the Professional tier);
+settlement is **crypto-only**, arranged privately by email per
+transaction — write to
+[oxyzenQ@proton.me](mailto:oxyzenQ@proton.me). The Individual
+tier was retired in the 2026-11-10 revision; any Individual-tier
+customer who bought before that revision is grandfathered at their
+purchased price for the term they bought. Tiers are self-declared in good faith;
+misrepresenting revenue to underpay is a breach of the license
+terms. **Unauthorized use is theft.**
 
 ## Intellectual Property & Trademark
 

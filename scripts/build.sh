@@ -17,6 +17,11 @@
 #                                     scripts/release/package-release.sh)
 #   ./scripts/build.sh clean          cargo clean + the ebpf tree
 #   ./scripts/build.sh fmt            rustfmt write
+#   ./scripts/build.sh miri [--filter P] [--no-install] [--full]
+#                                     Miri UB verification of the
+#                                     pure-Rust families (the audited
+#                                     list + stamp contract live in
+#                                     scripts/lib/miri.sh)
 #
 # Owner rule: check-all carries a STRICT 2-MINUTE local cap - the
 # timeout guard kills a runaway run; CI owns the heavy lifting. The
@@ -86,6 +91,43 @@ package)
 	# Not capped by the 2-minute rule (a release build is the
 	# point of the lane).
 	bash scripts/release/package-release.sh || die "the package lane failed"
+	;;
+miri)
+	# Miri UB verification of the pure-Rust families (the audited
+	# list lives in scripts/lib/miri.sh). Not capped by the
+	# 2-minute rule: an interpreted run is the point of the lane.
+	# The dispatch is zylaxion's shape: build.sh parses the miri
+	# args, SOURCES the lib, and calls run_miri (one implementation,
+	# two surfaces - CI runs the same function).
+	shift || true
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+		--filter)
+			[ "$#" -lt 2 ] && die "--filter needs a pattern argument"
+			MIRI_FILTER="$2"
+			shift 2
+			;;
+		--no-install)
+			MIRI_NO_INSTALL=1
+			shift
+			;;
+		--full)
+			MIRI_FULL=1
+			shift
+			;;
+		*)
+			die "usage: ./scripts/build.sh miri [--filter <pat>|--no-install|--full]"
+			;;
+		esac
+	done
+	# shellcheck source=lib/miri.sh
+	. "${REPO_ROOT}/scripts/lib/miri.sh"
+	run_miri
+	exit 0
+	;;
+miri-status)
+	. "$(pwd)/scripts/lib/miri.sh"
+	show_miri_status
 	;;
 clean)
 	check_tool cargo

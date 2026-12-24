@@ -51,6 +51,11 @@ run_gate "src-root" bash scripts/gates/check-src-root.sh
 run_gate "loc" bash scripts/gates/check-loc.sh
 run_gate "version-sync" bash scripts/gates/check-rust-version-sync.sh
 run_gate "signature-assets" bash scripts/gates/check-signature-assets.sh
+run_gate "scripts-loc" bash scripts/gates/check-scripts-loc.sh
+run_gate "version-parity" bash scripts/gates/check-version-parity.sh
+run_gate "readme-prices" bash scripts/gates/check-readme-prices.sh
+run_gate "actions-pins" bash scripts/gates/check-actions-pins.sh
+run_gate "fuzz-includes" bash scripts/gates/check-fuzz-includes.sh
 
 echo "--- gate: sh-syntax"
 SH_FAIL=0

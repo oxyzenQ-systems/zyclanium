@@ -1,0 +1,98 @@
+# The fuzz lane (the zejtron fuzz shape, M0a edition -
+# night-masterzen-1): libFuzzer regression net over the three pure
+# cores the binary ships - the comm renderer (terminal safety), the
+# JSON escaper (lossless evidence), the CLI parser (totality). One
+# target per surface, 60 seconds each on every push and pull request.
+#
+# COMMIT-DRIVEN (the family law: a test lane runs when a commit
+# lands, never from a calendar slot). The harnesses path-include the
+# exact src/ bytes the binary ships (see fuzz/Cargo.toml), so a
+# guarantee this lane proves is a guarantee the binary carries.
+
+name: zyclanium - fuzz
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: cargo fuzz ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [comm_render, json_escape, cli_parse]
+    env:
+      # Nightly is the fuzzer's standard toolchain (cargo-fuzz builds
+      # the harness with sanitizer coverage; the root crate is never
+      # built here - the harnesses path-include the parser sources).
+      RUSTUP_TOOLCHAIN: nightly
+      # The harness build denies warnings too - the same contract
+      # every other compiling lane holds. cargo-fuzz composes its own
+      # sancov instrumentation flags ON TOP of this env value, so the
+      # deny token rides along without touching the sanitizer setup.
+      RUSTFLAGS: -D warnings
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Install nightly Rust
+        uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04 # @nightly, SHA pin
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2, SHA pin
+        with:
+          # Only the fuzz workspace rides this lane's cache: the
+          # harnesses path-include the parser sources, so the root
+          # crate is never built here at all.
+          workspaces: fuzz
+
+      - name: Seed the corpus from the committed anchors
+        run: |
+          set -euo pipefail
+          mkdir -p "fuzz/corpus/${{ matrix.target }}"
+          if compgen -G "fuzz/seeds/${{ matrix.target }}/*" >/dev/null; then
+            cp "fuzz/seeds/${{ matrix.target }}"/* "fuzz/corpus/${{ matrix.target }}"/
+            echo "seeded $(find "fuzz/seeds/${{ matrix.target }}" -type f | wc -l) committed anchor(s) into the corpus"
+          else
+            echo "no committed anchors for ${{ matrix.target }} - the run still proceeds"
+          fi
+
+      - name: Install cargo-fuzz (pinned)
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
+
+      - name: Fuzz (the 60s regression net)
+        run: |
+          set -euo pipefail
+          BUDGET=60
+          echo "fuzz budget: ${BUDGET}s (event: ${{ github.event_name }})"
+          cargo fuzz run ${{ matrix.target }} \
+            -- -max_total_time="${BUDGET}" -rss_limit_mb=4096 -timeout=25
+
+      - name: Upload the crash evidence (on failure)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, SHA pin
+        with:
+          name: fuzz-crash-${{ matrix.target }}
+          path: |
+            fuzz/artifacts
+            fuzz/corpus
+          if-no-files-found: ignore
+          retention-days: 7

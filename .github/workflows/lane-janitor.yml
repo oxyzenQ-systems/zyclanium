@@ -1,0 +1,58 @@
+# The lane janitor (the zylaxion shape, M0a edition -
+# night-masterzen-1): daily hygiene for the dependency-lane machine.
+# Two steps, both REST-only, both zero-secret (the job token):
+#   1. lane-expiry.sh - close open chore/deps-weekly-YYYY-MM-DD PRs
+#      older than the TTL (a lane unapproved for a day is a stale
+#      lane; the next Dragon Guard sweep opens a fresh one)
+#   2. lane-janitor.sh - delete lane branches no open PR claims
+#      (GitHub's auto-delete never fires for job-token merges)
+#
+# On a repo with no open lane PRs this is a harmless no-op - the
+# honest state; it becomes load-bearing the day the lane machinery
+# ships its first weekly PR.
+
+name: zyclanium - lane janitor
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      expiry_sec:
+        description: "Override the lane expiry TTL in seconds (default 86400 = one day)"
+        required: false
+        default: ""
+
+concurrency:
+  group: lane-janitor
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  janitor:
+    name: Expiry sweep + branch sweep
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Close expired lane PRs
+        run: ./scripts/ci/lane-expiry.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANE_EXPIRY_SEC: ${{ github.event.inputs.expiry_sec }}
+
+      - name: Sweep unclaimed lane branches
+        run: ./scripts/ci/lane-janitor.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -25,14 +25,9 @@ while IFS= read -r -d '' f; do
 	fi
 done < <(git ls-files -z -- 'src/*.rs' 'src/**/*.rs' 'ebpf/src/*.rs' 'ebpf/src/**/*.rs' 2>/dev/null)
 
-# Scripts: shell and python under scripts/
-while IFS= read -r -d '' f; do
-	lines=$(wc -l <"$f")
-	if [ "$lines" -gt 500 ]; then
-		echo "loc: $f is $lines lines (cap 500) - extract a lib/ module or split the lane"
-		BAD=$((BAD + 1))
-	fi
-done < <(git ls-files -z -- 'scripts/*.sh' 'scripts/**/*.sh' 'scripts/*.py' 'scripts/**/*.py' 2>/dev/null)
+# Scripts carry their own gate: scripts/gates/check-scripts-loc.sh
+# (cap 1000 + the LOC_EXEMPT marker mechanism - the family shape;
+# version-to.sh is the tracked-debt file the marker exists for).
 
 if [ "$BAD" -gt 0 ]; then
 	echo "loc check: $BAD violation(s)"

@@ -1,0 +1,39 @@
+# The docs lane (the zejtron docs-ci shape, M0a edition -
+# night-masterzen-1): codespell over every tracked .md/.txt/.rst.
+# The project vocabulary lives in .codespellrc (the ignore list);
+# a red here means a typo shipped into the prose the estate reads.
+
+name: zyclanium - docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: docs-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  codespell:
+    name: Spelling (codespell)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Install codespell (pinned)
+        run: pipx install codespell==2.4.3
+
+      - name: Spell check (the .codespellrc vocabulary)
+        run: codespell

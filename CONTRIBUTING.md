@@ -149,17 +149,55 @@ scripts/
                          law, language discipline; self-installs the
                          pre-commit hook)
   gates/               — the individual gate scripts
+  setup.sh             — the lazy one-command pipeline (bootstrap +
+                         release tier + self-test + hook wiring)
+  lib/
+    miri.sh            — the Miri runner (audited families, stamp
+                         contract; build.sh miri dispatches it)
+    ux_palette.sh      — the shared brand palette (bash twin of the
+                         CLI's color tiers)
+  bench/
+    resource-contract.py — the resource contract engine (cold start,
+                         RSS, leak slope, throughput; RRC-VERDICT)
+  netrunner/
+    critical-sim.sh    — the critical-usage simulation (uid-adaptive:
+                         live attach + canary as root, refusal
+                         direction as non-root)
+  tests/
+    lane-expiry-family-test.sh — unit tests of the lane regex family
+  ci/
+    supplychain-verdict.sh — the RustSec sentinel (pre/post/verdict)
+    lane-janitor.sh, lane-expiry.sh, lane-watchdog.sh — the lane
+                         hygiene trio
   dev/
     bootstrap-ebpf.sh  — rootless eBPF toolchain bootstrap (dated
                          nightly + bpf-linker 0.11.1)
     install-bpf-linker.sh — the pinned static bpf-linker installer
+    version-to.sh      — the version manager (census sibling scan,
+                         two-speed lock heal, changelog ledger carry)
+    update-deps.sh     — refreshes EVERY committed Cargo.lock
+    security-sweep.py  — the AXP1-ZnQ sentinel (pre/post/verdict)
+    axp1znq_resolve.py — the apt-mirror failover resolver
   package/
-    install-on-my-machine.sh — rootless build + escalated install
+    install-on-my-machine.sh — the owner's one-click install (CPU
+                         level detect, parity alias build, /usr/bin,
+                         -V verify)
+    uninstall.sh       — the uninstall twin (pins swept first)
   supermassive/
     test.py            — the M0a harness: runs what M0a can prove
                          (rootless unit + CLI battery + static gates);
                          the multi-kernel KVM matrix is named pending,
                          never faked
+    surfaces/          — alpine-smoke.sh + container-e2e.sh (the
+                         docker surfaces the CI lanes drive)
+
+fuzz/                  — the fuzz workspace (separate Cargo.lock on
+                         purpose): comm_render, json_escape,
+                         cli_parse - each path-includes the src/
+                         bytes the binary ships; seeds/ are the
+                         committed anchors, the grown corpus stays
+                         untracked
+repos-for-ci/          — the tested apt mirror pool (AXP1-ZnQ)
 
 docs/                  — the documentation tree (RULES, ARCHITECTURE,
                          USAGE, KERNEL_COMPATIBILITY, SAFETY_ANALYSIS,
@@ -172,7 +210,11 @@ IP-EVIDENCE/           — provenance manifests (hashes only of files
 .github/workflows/     — ci, gate-keepers, codeql, reproducible,
                          release (scaffolded, never auto-tagging),
                          crates-io (scaffolded, publish blocked),
-                         maintenance
+                         audit, docs-ci, fuzz, miri, lane-janitor,
+                         maintenance (the Dragon Guard), netrunner,
+                         resource-contract, supermassive-alpine,
+                         supermassive-container, cla-dco,
+                         supermassive
 ```
 
 ## Coding Standards
@@ -254,15 +296,20 @@ that is the test's bug, not your environment's — fix the pin, never
 the shell.
 
 `gate-keepers.sh` runs the numbered non-code gate sections (the script
-header is the living inventory; the shell
-quad's four sub-checks count separately in the
-summary) — the shell quad (bash -n + shellcheck + shfmt + source resolution) on shell scripts, yamllint + actionlint
-on workflows, TOML validation,
-codespell, markdownlint (NIGHT-improve-38, the docs tidying gate), SPDX license headers (check-headers.sh), file permission guard
-(644 files / 755 executables and directories), the repo-wide emoji sweep,
-the 600-line Rust LOC cap (check-loc.sh), the toolchain-pin sync check
-(check-rust-version-sync.sh — both pin families, the stable toolchain and
-the eBPF nightly, NIGHT-lts-9), rustfmt on the ebpf/ crate (the exact
+header is the living inventory): SPDX license headers (check-headers.sh),
+file permission guard (644 files / 755 executables and directories), the
+repo-wide emoji sweep, the dependency bans (check-dep-bans.sh), file
+naming case (check-name-case.py), the src-root law (check-src-root.sh),
+the 600-line Rust LOC cap (check-loc.sh), the script LOC caps with the
+LOC_EXEMPT marker mechanism (check-scripts-loc.sh), the toolchain-pin
+sync check (check-rust-version-sync.sh - both pin families, the stable
+toolchain and the eBPF nightly, NIGHT-lts-9), signature assets
+(check-signature-assets.sh), version parity across every own-version
+sibling manifest and lock (check-version-parity.sh), README/license
+price parity (check-readme-prices.sh), the actions-pin health advisory
+(check-actions-pins.sh), and the fuzz include law (check-fuzz-includes.sh),
+plus the syntax sub-checks (bash -n over shell scripts, TOML and YAML
+parse validation), rustfmt on the ebpf/ crate (the exact
 CI-parity command the Gate-keepers workflow runs — the former
 clang-format gate retired with the C sources in NIGHT-improve-1
 phase 3), the documentation disclaimer

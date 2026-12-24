@@ -6,27 +6,11 @@
 //! per surface (doctor, status, sig). Numbers are u64/u32/bool
 //! only, so no float formatting exists at all.
 
+mod escape;
+pub use escape::escape;
+
 use crate::commands::doctor::Verdict;
 use crate::ebpf::PinState;
-
-/// Escape a string for a JSON value position.
-pub fn escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 2);
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
 
 /// The doctor JSON: one array of verdict objects.
 pub fn doctor_json(verdicts: &[Verdict]) -> String {
@@ -87,15 +71,6 @@ pub fn sig_json() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn escaping_is_exact() {
-        assert_eq!(escape("plain"), "\"plain\"");
-        assert_eq!(escape("a\"b"), "\"a\\\"b\"");
-        assert_eq!(escape("a\\b"), "\"a\\\\b\"");
-        assert_eq!(escape("a\nb"), "\"a\\nb\"");
-        assert_eq!(escape("\u{1}"), "\"\\u0001\"");
-    }
 
     #[test]
     fn doctor_shape() {

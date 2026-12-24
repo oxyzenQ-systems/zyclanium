@@ -30,6 +30,12 @@ the capability does not exist yet and the binary says so.
 | the package lane ships end to end | `./scripts/release/package-release.sh` -> dist tarball + sha512/shake256 + proof pack, extraction self-verified | sandbox, live |
 | the release package is the amd64-v3 shape its name claims | `cargo build -v --target x86_64-unknown-linux-musl` carries `target-cpu=x86-64-v3`; the shipped manifest's `platform_flags` row; `file` says static-pie | sandbox, live |
 | the owner's pro-* aliases build | `cargo pro-linux-amd64-v3-musl` -> `target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium`, static-pie | sandbox, live |
+| the pure families are UB-free under Miri | `./scripts/build.sh miri` -> 40 tests interpreted, stamp `target/miri-stamp`; the miri.yml lane rides CI | sandbox, live |
+| the fuzz lane proves the pure cores | `cargo fuzz run` x3 targets, 25s+ clean; 2 real findings (DEL + C1 leak in escape) found, fixed, pinned as tests + seeds | sandbox, live |
+| the resource contract holds | `python3 scripts/bench/resource-contract.py` -> RRC-VERDICT: PASS (10 checks: cold 0.32ms, RSS 10.3MB<16MB, slope 4kB, 3660/s) | sandbox, live |
+| the refusal direction is proven | `./scripts/netrunner/critical-sim.sh` non-root leg -> NETRUNNER-M0A: PASS (6 checks); the root leg rides CI's sudo | sandbox, live |
+| the supply-chain sentinel is fail-closed | `security-sweep.py verdict` without cargo-audit -> RED, exit path named; with cargo-audit 0.23.0 -> green per lockfile | sandbox, live |
+| the mirrors are a tested pool | every entry in repos-for-ci/apt-mirrors.txt probed 200 on 2026-12-24 against dists/noble/InRelease | sandbox, live |
 | the two-route eBPF byte-identity ships with every package | the package lane's cmp (and the reproducible CI lane) | sandbox, live + CI |
 | wait-for-ci serializes against the branch CI | the gate against a green push-run -> pass; a red/missing run -> fail/pass honestly | sandbox, live |
 | the CLA/DCO verdict is fixture-proven | `bash scripts/ci/cla-dco-gate.sh --self-test` -> 11/11 + the rehearsal | sandbox, live |

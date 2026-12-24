@@ -1,0 +1,105 @@
+<!--
+  SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+  SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+-->
+
+# zyclanium Q&A Record
+
+The claims-discipline companion: the questions a serious reader asks,
+answered once, with the source of truth named for every claim. The
+sibling project's QA.md owns the format; the answers here are
+zyclanium-honest — no borrowed feature claims.
+
+## Q1 - What exactly is zyclanium?
+
+A professional-grade read-only native Linux resource monitor via
+pure eBPF: host readiness (`doctor` - kernel version, BTF presence,
+bpffs mount, lockdown posture, all evidence-named), the attach
+lifecycle (`run` streams exec events off a pinned, daemonless
+kernel tap; `status` reads the pin state, event counter, and the
+loss certificate back), binary identification (`sig`), and the
+emergency terminal restoration (`--reset-terminal`). One static
+musl binary, no config files, no daemons, read-only by design —
+the kernel writes events, zyclanium prints them. The tagline is
+the contract: "Boring and serious."
+
+## Q2 - Is zyclanium suitable for a crates.io release?
+
+Not yet, by choice: the manifest carries `publish = false` until
+the owner cuts the first landing (the checklist lives in
+[PUBLISH-CHECKLIST.md](PUBLISH-CHECKLIST.md)). The manifest already
+carries the ship-shape metadata (description, repository, keywords,
+categories, MSRV pinned at 1.98), and the registry lane
+(crates-io.yml) is wired — the flip is the owner's hand, always.
+
+## Q3 - Why do the commits read "Internal research: ..." instead of
+conventional commits (feat:/fix:)?
+
+Because this repository is a research workspace, not a product
+backlog: every task is an experiment with a verdict, and the prefix
+keeps the history honest about that. The full convention: pure
+English, no emoji, one task = one commit (micro-commit-push), and
+the `Signed-off-by` trailer pins authorship. Enforced by
+`scripts/gates/check-commit-gate.sh` on every commit.
+
+## Q4 - How can I trust the performance and resource numbers?
+
+They are measured, not promised. The resource contract
+(`scripts/bench/resource-contract.py`, driven by
+resource-contract.yml) measures cold start, warmup, resident
+memory, leak slope, and throughput on a real runner kernel and
+prints an `RRC-VERDICT: PASS|FAIL` line against calibrated bounds;
+the report is uploaded as an artifact on every run. The bounds in
+the script carry their provenance comment (which run calibrated
+them). The multi-kernel floor (5.15 LTS in a KVM micro-VM) is
+named but NOT claimed — see
+[docs/CROSS_DISTRO_RESULTS.md](docs/CROSS_DISTRO_RESULTS.md) for
+the honest pending state.
+
+## Q5 - What is the minimum kernel, and what happens below it?
+
+5.15 LTS — the owner's law, stated in `src/ebpf/mod.rs` as the
+floor constant. The attach path parses the running kernel release
+and REFUSES below the floor with the release named in the refusal
+(`src/ebpf/loader/mod.rs`); unit tests pin the parser's behavior.
+Older kernels are not "best effort" — they are refused, loudly, by
+name.
+
+## Q6 - Where does the supply-chain discipline live?
+
+Three layers, one law: `deny.toml` (cargo-deny: the banned-crate
+list, yanked denial, source restriction), `scripts/gates/check-dep-bans.sh`
+(the pre-commit arm — serde, tokio, clap, crossterm, ratatui,
+anyhow, chrono never enter the graph), and the weekly maintenance
+lane (security-sweep pre/post/verdict + update-deps over every
+committed lockfile, scope-locked to lockfiles by the diff gate).
+The diet law: every dependency must earn its place; the JSON
+parser, the terminal layer, and the CLI parser are hand-rolled for
+exactly this reason.
+
+## Q7 - Is the eBPF object the same bytes everywhere?
+
+Yes, proven, not promised: the package lane's two-route
+byte-identity proof builds the object once nested (build.rs driving
+the dated nightly) and once direct (`cd ebpf && cargo build`),
+then `cmp`s the bytes — a mismatch refuses the package. The
+reproducible lane rebuilds the release under `SOURCE_DATE_EPOCH`
+from the same commit and compares again. Both proofs ride CI on
+every push.
+
+## Q8 - What does zyclanium NOT do (yet), honestly?
+
+- No arm64 shape ships (the release lane is amd64-v3 musl only;
+  the platform law names this).
+- The KVM micro-VM kernel-floor lane (5.15 in a VM, the full
+  attach proof on the oldest promised kernel) is named-pending —
+  the sandbox stack does not exist yet; docs/CROSS_DISTRO_RESULTS.md
+  keeps the honest ledger.
+- No fuzz corpus ships beyond the committed seed anchors (the fuzz
+  lane runs 60 s per target per push; a grown corpus is deliberately
+  NOT committed).
+- `--check-update` is an honest stub by design (the update lane is
+  owner-owned).
+
+Every one of these is a decision with a name, not an accident —
+and none of them is claimed as done anywhere in the tree.

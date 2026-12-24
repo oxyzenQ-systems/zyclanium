@@ -1,0 +1,71 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+# The fuzz lane's workspace (night-masterzen-1, the zejtron shape at
+# M0a scale). A separate cargo workspace on purpose: the fuzzer's
+# dependency graph (libfuzzer-sys and its bundled runtime) never
+# touches the main crate's Cargo.lock, and the main crate's stable /
+# MSRV lanes never see the fuzzer's nightly-only needs. The two never
+# build together - the root manifest is a single package, this
+# directory is its own workspace root, and .github/workflows/fuzz.yml
+# is the only automation that enters here.
+#
+# The crate under test is NOT a path dependency: zyclanium is a
+# bin-only crate (no lib target), and inventing one for the fuzzer's
+# sake would reshape the main build the whole CI estate vets. Instead
+# each target path-includes the exact source it protects - the
+# harness compiles the same src/util/mod.rs, src/json/escape.rs and
+# (through the three-module shim) src/cli/mod.rs bytes the binary
+# ships, so a guarantee the lane proves is a guarantee the binary
+# carries, with no harness drift and no copied grammar. The pure
+# cores are std-only and crate-import-free (escape.rs was extracted
+# for exactly this; util/mod.rs was born clean), and the cli shim
+# mirrors the crate root: cli's `crate::error` and `crate::util`
+# references resolve through the shim's own error/util modules -
+# included from the same files, never copied. The kernel-side eBPF
+# code is deliberately not fuzzed: it runs behind the kernel
+# verifier, not in userspace.
+#
+# The committed seed anchors (fuzz/seeds/) ride the same
+# tracked-definition law: hand-built input blobs the workflow copies
+# into the working corpus before every run, so the fuzzer starts
+# inside the surfaces' interesting shapes from run one. The corpus
+# the fuzzer grows stays untracked (the fuzz/.gitignore law) - a
+# seed is a contract, a discovery is not.
+
+[package]
+name = "zyclanium-fuzz"
+version = "1.0.0"
+publish = false
+edition = "2024"
+
+# The marker cargo-fuzz itself demands (it refuses to drive a
+# manifest without it - the guard against fuzzing the wrong crate).
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+
+[[bin]]
+name = "comm_render"
+path = "fuzz_targets/comm_render.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "json_escape"
+path = "fuzz_targets/json_escape.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cli_parse"
+path = "fuzz_targets/cli_parse.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

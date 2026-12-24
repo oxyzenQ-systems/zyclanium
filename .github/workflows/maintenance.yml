@@ -1,51 +1,202 @@
 # SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 ---
+# The Dragon Guard - Dependency Maintenance (the zylaxion shape,
+# M0a edition - night-masterzen-1). The weekly lane that keeps the
+# estate's locks honest: every committed Cargo.lock refreshed, the
+# RustSec sentinel arbitrating pre/post, the quality gates re-proven,
+# and the whole result shipped as a reviewable PR - never pushed
+# straight to main. The old weekly-checks-only heartbeat retired:
+# the drift it watched for is now FIXED by the same lane, not just
+# reported.
+#
+# The verdict is fail-closed: security-sweep's verdict step (the
+# only exit-1 point, run if: always()) fails the lane when a hard
+# advisory survives the sweep. Commit what can be fixed, then fail
+# hard - a missing verdict file is RED, never green.
+#
+# scan_only = the owner's red button: verdict only, ship nothing.
+
 name: zyclanium - maintenance
 
-# The weekly heartbeat: the same check-all on a fresh runner, so
-# a dependency or runner drift is caught within a week even when
-# no one pushed.
 "on":
-  schedule:
-    - cron: "17 4 * * 1"
   workflow_dispatch:
+    inputs:
+      scan_only:
+        description: "Verdict only - scan the committed tree, ship nothing"
+        type: boolean
+        required: false
+        default: false
+  schedule:
+    # Sunday 03:00 UTC = Sunday 10:00 WIB (the owner's morning)
+    - cron: "0 3 * * 0"
+
+concurrency:
+  group: maintenance-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  weekly:
-    name: build.sh check-all -q (fresh runner)
+  update-deps:
+    name: Weekly dependency maintenance
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
     steps:
-      - name: "Checkout (manual: this repository is sha256 object format)"
-        # actions/checkout inits a sha1 repository and git refuses the
-        # cross-algorithm fetch ("mismatched algorithms: client sha1;
-        # server sha256"). A plain clone auto-negotiates the object
-        # format; the follow-up SHA fetch lands the exact event
-        # commit (pull-request merges included). Anonymous read is
-        # enough: every lane runs read-only.
-        run: |
-          set -euo pipefail
-          git clone -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
-          git fetch -q --depth=1 origin "${GITHUB_SHA}"
-          git checkout -q "${GITHUB_SHA}"
-          git log --oneline -1
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
       - name: Harden DNS (the poisoned-resolver defense)
         uses: ./.github/actions/harden-dns
+
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04 # @stable, SHA pin
         with:
           toolchain: "1.98.1"
-          components: rustfmt, clippy
-          targets: x86_64-unknown-linux-musl
+
       - name: Install the eBPF prerequisites
-        run: |
-          ./scripts/dev/bootstrap-ebpf.sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        run: ./scripts/dev/bootstrap-ebpf.sh
+
       - name: Cache Rust
-        uses: Swatinem/rust-cache@v2
-      - name: Run checks
-        run: ./scripts/build.sh check-all -q
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2, SHA pin
+        with:
+          save-if: "false"
+
+      - name: Preflight the ship-lane capabilities (skipped on scan_only)
+        if: ${{ !inputs.scan_only }}
+        run: |
+          set -euo pipefail
+          command -v gh >/dev/null || { echo "gh missing" >&2; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            "${{ github.api_url }}/repos/${{ github.repository }}")
+          [ "$code" = "200" ] || { echo "job token cannot read the repo (HTTP $code)" >&2; exit 1; }
+          echo "ship lane: gh present, job token answers 200"
+
+      - name: AXP1-ZnQ pre-pass (snapshot the committed tree)
+        run: python3 scripts/dev/security-sweep.py pre
+
+      - name: Refresh every committed Cargo.lock (skipped on scan_only)
+        if: ${{ !inputs.scan_only }}
+        run: ./scripts/dev/update-deps.sh
+
+      - name: AXP1-ZnQ post-pass (classify cleared vs surviving)
+        run: python3 scripts/dev/security-sweep.py post
+
+      - name: Quality gates (the same surface ci.yml holds)
+        run: |
+          set -euo pipefail
+          cargo fmt --all -- --check
+          cargo clippy --all-targets --all-features --locked -- -D warnings
+          cargo test --all-targets --all-features --locked
+
+      - name: Enforce the validated diff (the scope lock)
+        if: ${{ !inputs.scan_only }}
+        run: |
+          set -euo pipefail
+          paths="$(git diff --name-only; git ls-files --others --exclude-standard)"
+          bad=$(echo "$paths" | grep -vE '(^$)|(^|/)Cargo\.lock$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::Auto-update may only modify Cargo.lock files - these paths moved:"
+            echo "$bad"
+            exit 1
+          fi
+          echo "scope lock: the diff touches Cargo.lock files only"
+
+      - name: Ship the weekly update (the lane PR)
+        if: ${{ !inputs.scan_only }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git diff --name-only)" ]; then
+            echo "no lock drift this week - nothing to ship"
+            exit 0
+          fi
+          BRANCH="chore/deps-weekly-$(date -u +%F)"
+          # supersede a same-day lane that already exists
+          git push origin --delete "${BRANCH}" 2>/dev/null || true
+          git checkout -B "${BRANCH}"
+          # exact-path staging (never git add -A)
+          git add $(git diff --name-only --cached || true)
+          git diff --cached --name-only | grep -q . || git add $(git diff --name-only)
+          git commit -m "chore: weekly dependency update" \
+            -m "Dragon Guard sweep: every committed Cargo.lock refreshed via scripts/dev/update-deps.sh; the AXP1-ZnQ sentinel arbitrated pre/post and the scope lock held the diff to lockfiles."
+          git fetch origin main && git rebase origin/main
+          git push origin "${BRANCH}"
+          gh pr create --head "${BRANCH}" --base main \
+            --title "chore: weekly dependency update" \
+            --body "The Dragon Guard weekly sweep (scheduled or dispatched). Lockfiles only - the scope lock enforced it at the diff. The AXP1-ZnQ verdict rides the run summary."
+          # the job token fires no events on push: dispatch the CI lane
+          # onto the branch so the required check reports on the PR head
+          gh workflow run ci.yml --ref "${BRANCH}" || \
+            echo "::warning::could not dispatch ci.yml onto ${BRANCH} - the lane-watchdog falls back to the base-gate dispatch"
+          # arm server-side auto-merge (rebase); a refusal is a warning
+          # - the post-ship witness owns the merge as the fallback
+          pr_number=$(gh pr view --json number -q .number)
+          gh api "repos/${{ github.repository }}/pulls/${pr_number}" >/dev/null
+          gh pr merge --auto --rebase "${pr_number}" 2>/dev/null \
+            || echo "::warning::auto-merge not armed (repo settings may block it) - the lane-watchdog owns the merge"
+
+      - name: AXP1-ZnQ verdict (the only exit-1 point)
+        if: always()
+        run: python3 scripts/dev/security-sweep.py verdict
+
+  queue-reset:
+    name: Queue reset (expiry + janitor)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Close expired lane PRs
+        run: ./scripts/ci/lane-expiry.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Sweep unclaimed lane branches
+        run: ./scripts/ci/lane-janitor.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  post-ship-witness:
+    name: Post-ship witness (lane watchdog)
+    needs: update-deps
+    if: ${{ !cancelled() && !inputs.scan_only }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Watch the lane PR to its ending
+        run: ./scripts/ci/lane-watchdog.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

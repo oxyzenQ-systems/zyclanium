@@ -1,0 +1,95 @@
+# The resource contract lane (the zejtron resource-contract shape,
+# M0a edition - night-masterzen-1): the realtime, bounded measurement
+# of the rootless command surface's cost - cold start, warm p95,
+# peak RSS, leak slope, throughput floor, exit codes, post-state.
+# The engine is scripts/bench/resource-contract.py; every bound
+# carries its provenance comment (the run that calibrated it). The
+# verdict line gates: RRC-VERDICT: PASS|FAIL.
+#
+# The stage job builds the payload; the contract job measures it
+# under sudo (keeps the rootless rows identical and lets the attach
+# refusal row assert its evidence as root).
+
+name: zyclanium - resource contract
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: resource-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    name: Stage the release-tier payload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04 # @stable, SHA pin
+        with:
+          toolchain: "1.98.1"
+
+      - name: Install the eBPF prerequisites
+        run: ./scripts/dev/bootstrap-ebpf.sh
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2, SHA pin
+
+      - name: Build the release tier
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+
+      - name: Upload the payload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, SHA pin
+        with:
+          name: zyclanium-bin
+          path: target/x86_64-unknown-linux-musl/release/zyclanium
+          if-no-files-found: error
+          retention-days: 1
+
+  contract:
+    name: Measure the resource contract
+    needs: stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Download the payload
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4, SHA pin
+        with:
+          name: zyclanium-bin
+          path: staged/
+
+      - name: Restore the executable bit (artifacts do not carry it)
+        run: chmod +x staged/zyclanium
+
+      - name: Run the contract (root, engine-owned bounds)
+        run: sudo env ZYCLANIUM_BIN="$PWD/staged/zyclanium" RRC_REPORT="$PWD/resource-contract-report.json" python3 scripts/bench/resource-contract.py
+
+      - name: Upload the report artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4, SHA pin
+        with:
+          name: resource-contract-report
+          path: resource-contract-report.json
+          if-no-files-found: error
+          retention-days: 30

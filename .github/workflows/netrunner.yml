@@ -1,0 +1,93 @@
+# The netrunner lane (the zejtron netrunner shape, M0a edition -
+# night-masterzen-1): the critical-usage simulation on the runner's
+# real kernel. Two legs, uid-adaptive:
+#   root leg   - the live eBPF attach: a canary process is created,
+#                its exec events must appear in the stream, detach
+#                must sweep the pins (the only place CI proves the
+#                tap actually taps)
+#   non-root   - attach must refuse with the reason named; the
+#                detached evidence must still answer
+#
+# The KVM micro-VM floor (5.15 LTS in a VM) is the named-pending
+# lane - it needs the sandbox stack and does NOT run here; the
+# honest ledger lives in docs/CROSS_DISTRO_RESULTS.md.
+
+name: zyclanium - netrunner
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: netrunner-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  root-leg:
+    name: Critical usage (root, live attach)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04 # @stable, SHA pin
+        with:
+          toolchain: "1.98.1"
+
+      - name: Install the eBPF prerequisites
+        run: ./scripts/dev/bootstrap-ebpf.sh
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2, SHA pin
+        with:
+          save-if: "false"
+
+      - name: Build the release tier
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+
+      - name: The critical-usage simulation (root)
+        run: sudo ./scripts/netrunner/critical-sim.sh
+
+  non-root-leg:
+    name: Refusal direction (non-root)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04 # @stable, SHA pin
+        with:
+          toolchain: "1.98.1"
+
+      - name: Install the eBPF prerequisites
+        run: ./scripts/dev/bootstrap-ebpf.sh
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2, SHA pin
+        with:
+          save-if: "false"
+
+      - name: Build the release tier
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+
+      - name: The refusal simulation (non-root)
+        run: ./scripts/netrunner/critical-sim.sh

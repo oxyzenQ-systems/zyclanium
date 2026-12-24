@@ -97,12 +97,48 @@ set under the strict 2-minute local cap.
 
 ## the dependency diet
 
-serde, serde_json, tokio, clap, crossterm, ratatui are BANNED
-(deny.toml + the gate). the CLI parser is hand-rolled. the JSON
-writer is hand-rolled. the terminal layer is custom termios +
-ANSI. a new dependency must earn its place in the manifest
-comments with a live call-site justification; anything with zero
-call sites gets removed.
+serde, serde_json, serde_derive, tokio, clap, crossterm, ratatui,
+anyhow, chrono, async-trait, futures, reqwest, tracing are BANNED
+(deny.toml + the gate; `log` is deliberately un-banned - aya 0.16
+pulls it transitively, and a ban a legitimate dependency needs is
+a ban that lies). the CLI parser is hand-rolled. the JSON writer
+is hand-rolled. the terminal layer is custom termios + ANSI. a new
+dependency must earn its place in the manifest comments with a
+live call-site justification; anything with zero call sites gets
+removed. the ban is PERMANENT (night-masterzen-1, the owner's
+law). multiple versions of one crate in the graph are denied, and
+the crate sources are restricted (deny.toml's sources section).
+
+## the fuzz include law
+
+every fuzz target reaches the code it protects through `#[path]`
+includes of REAL tracked src/ files - the same bytes the binary
+ships (check-fuzz-includes.sh holds it). a harness that copies
+grammar proves nothing about the binary. the pure cores must stay
+std-only and crate-import-free; extracting a pure core
+(src/json/escape.rs) is the pattern, inventing a lib target is
+not. the grown corpus stays untracked (a seed is a contract, a
+discovery is not); every crash input worth keeping lands in
+fuzz/seeds/ as a named regression anchor.
+
+## the supply-chain scope law
+
+the weekly maintenance lane may only modify Cargo.lock files - the
+scope lock is enforced at the diff (untracked additions count).
+the RustSec sentinel is fail-closed: a scanner that cannot run is
+a RED verdict, never a green; commit what can be fixed, then fail
+hard. the lane ships as a reviewable PR (branch chore/deps-weekly-
+YYYY-MM-DD), never straight to main, and the lane hygiene trio
+keeps the queue clean.
+
+## the pricing parity law
+
+the commercial ladder lives in COMMERCIAL_LICENSE.md; the README
+mirrors the tier table; the two files must read the same figures
+(check-readme-prices.sh holds the parity, and a retired figure
+echoed into README is the same drift class as a stale one). the
+ladder is aligned with zejtron exactly: the OEM tier is $99,999/year
+or $169,999 one-time + $34,000/year maintenance.
 
 ## documentation disclaimer
 

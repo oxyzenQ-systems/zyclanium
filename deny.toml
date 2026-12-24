@@ -35,16 +35,39 @@ allow = [
 [bans]
 # The diet law: these crates never enter the graph, direct or
 # transitive (the tree carries none today; the ban holds the line).
+# The ban is PERMANENT (night-masterzen-1, the owner's law: serde
+# and the framework stack are rejected on policy, not perf - the
+# CLI parser, the JSON writer, and the terminal layer are
+# hand-rolled for exactly this reason).
 deny = [
     { name = "serde" },
     { name = "serde_json" },
+    { name = "serde_derive" },
     { name = "tokio" },
     { name = "clap" },
     { name = "crossterm" },
     { name = "ratatui" },
     { name = "anyhow" },
     { name = "chrono" },
+    { name = "async-trait" },
+    { name = "futures" },
+    # NOTE (night-masterzen-1): `log` is deliberately NOT in this list -
+    # aya 0.16 pulls it transitively, and a ban a legitimate
+    # dependency needs is a ban that lies. The diet law governs the
+    # DIRECT dependency list (scripts/gates/check-dep-bans.sh); the
+    # transitive surface stays watched by the advisory lanes.
+    { name = "reqwest" },
+    { name = "tracing" },
 ]
+# A dependency appearing multiple times in the graph is bloat by
+# definition (the diet law) - deny multiple versions; the graph is
+# small enough to keep it single-valued.
+multiple-versions = "deny"
+
+[graph]
+# All targets count (the eBPF crate's dev-deps ride the same graph
+# rules); build scripts included.
+all-features = true
 
 [sources]
 unknown-registry = "deny"

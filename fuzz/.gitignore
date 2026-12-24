@@ -1,0 +1,9 @@
+# The fuzzer's working state stays out of git: the corpus the fuzzer
+# grows (a discovery is data for THIS machine, not a contract), the
+# coverage build, and cargo-fuzz's scratch. The committed seeds/
+# directory is the contract - it never moves.
+/corpus
+/coverage
+/target
+artifacts
+Cargo.lock

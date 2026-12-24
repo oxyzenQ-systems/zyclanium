@@ -1,0 +1,80 @@
+# The advisory watch lane (the zejtron audit shape, M0a edition -
+# night-masterzen-1): RustSec advisories via cargo-audit and the
+# dependency policy via cargo-deny, over the committed graph.
+#
+# POSTURE: observation-only (continue-on-error). A red here is the
+# owner's morning signal, not a build break: an advisory that lands
+# on a tracked commit is fixed in the next Dragon Guard sweep, and
+# the supplychain verdict (maintenance.yml) is the lane that gates
+# the commit on it. The deny policy (deny.toml) is the enforcement
+# arm in the release path; this lane is the watchtower.
+
+name: zyclanium - audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # weekly, Sunday 03:00 UTC - the watchtower keeps a calendar seat
+    # (the commit-driven lanes own the rest)
+    - cron: "0 3 * * 0"
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-audit:
+    name: Advisory watch (cargo-audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04 # @stable, SHA pin
+        with:
+          toolchain: "1.98.1"
+
+      - name: Install cargo-audit (pinned)
+        run: cargo install cargo-audit --version 0.23.0 --locked
+
+      - name: Audit every committed lockfile
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' lock; do
+            echo "== cargo audit: ${lock} =="
+            cargo audit --file "${lock}"
+          done < <(git ls-files -z -- '*Cargo.lock' | LC_ALL=C sort -z)
+
+  cargo-deny:
+    name: Advisory watch (cargo-deny)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Deny check (bans, licenses, sources, yanked)
+        if: ${{ hashFiles('deny.toml') != '' }}
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check

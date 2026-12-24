@@ -1,0 +1,52 @@
+# The alpine smoke lane (the zejtron supermassive-alpine shape, M0a
+# edition - night-masterzen-1): the static musl binary inside a
+# digest-pinned alpine rootfs. The static tripwire runs first (the
+# shape must be static-pie or the container leg proves nothing),
+# then the 10-probe smoke: identity, help, doctor's honest
+# degradation, the refusal direction, the panic sweep.
+
+name: zyclanium - supermassive alpine
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: supermassive-alpine-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  alpine-smoke:
+    name: Static tripwire + alpine smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
+        with:
+          persist-credentials: false
+
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04 # @stable, SHA pin
+        with:
+          toolchain: "1.98.1"
+
+      - name: Install the eBPF prerequisites
+        run: ./scripts/dev/bootstrap-ebpf.sh
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2, SHA pin
+
+      - name: Build the release tier
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+
+      - name: The alpine smoke (10 probes inside the rootfs)
+        run: ./scripts/supermassive/surfaces/alpine-smoke.sh

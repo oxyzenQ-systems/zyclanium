@@ -1,0 +1,8 @@
+[codespell]
+skip = .git,target,Cargo.lock,corpus,coverage,artifacts,dist
+quiet-level = 3
+check-filenames =
+# fpr is OpenPGP/GnuPG vocabulary - the fingerprint field token in
+# gpg's status lines and the release-verification D5 row: not a
+# misspelling of "for".
+ignore-words-list = rezky,nightky,oxyzenq,zyclanium,procfs,ratatui,serde,symlink,symlinks,rustfmt,clippy,uptodate,renderD,statics,fpr,bpffs,bpfel,btf,termios,co-re,aya,musl

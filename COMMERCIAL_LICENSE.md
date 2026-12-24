@@ -82,9 +82,8 @@ license terms.
 | Personal             | Free (AGPL-3.0) | Hobby, personal, non-commercial, contributions                |
 | Professional         | $1,899/year    | Solo devs, freelancers, revenue < $100K/year                  |
 | Business             | $9,999/year    | SMB, revenue $100K – $10M/year                                |
-| Enterprise Node      | $2,499/node/year (min 5, max 19 nodes) | Enterprise deployments of 5–19 nodes, unlimited internal use   |
 | Enterprise Internal  | $49,999/year   | Enterprise (>$10M/year), unlimited nodes, internal use only, NO redistribution |
-| OEM / Redistribution | $149,999/year (annual) OR $249,999 one-time + 20%/year maintenance (perpetual) | Embedding or reselling in a shipped product; redistribution rights |
+| OEM / Redistribution | $99,999/year (annual) OR $169,999 one-time + $34,000/year maintenance (perpetual) | Embedding or reselling in a shipped product; redistribution rights |
 
 ### Why zyclanium starts at $1,899, not $99.
 
@@ -119,15 +118,19 @@ capability without a commercial license still has the AGPL-3.0
 path — read the source, learn from it, contribute back.
 
 **OEM pricing note:** the OEM tier offers two equivalent paths —
-annual ($149,999/year) for buyers who prefer opex, and perpetual
-($249,999 one-time + $49,999.80/year maintenance, i.e. 20%) for
-buyers who prefer capex and want to cap long-term risk. Total cost
-comparison over multi-year horizons (annual figures undiscounted):
+annual ($99,999/year) for buyers who prefer opex, and perpetual
+($169,999 one-time + $34,000/year maintenance; the one-time fee
+includes year 1's maintenance) for buyers who prefer capex and
+want to cap long-term risk. Total cost comparison over multi-year
+horizons (annual figures undiscounted):
 
-- 1 year: annual = $149,999; perpetual = $299,998.80
-- 3 years: annual = $449,997; perpetual = $399,998.40
-- 5 years: annual = $749,995; perpetual = $499,998
-- 10 years: annual = $1,499,990; perpetual = $749,997
+- 1 year: annual = $99,999; perpetual = $203,999
+- 3 years: annual = $299,997; perpetual = $271,999
+- 5 years: annual = $499,995; perpetual = $339,999
+- 10 years: annual = $999,990; perpetual = $509,999
+
+The perpetual path becomes the cheaper door from year 3 onward and
+stays cheaper from there; the two paths are not stackable.
 
 Notes:
 
@@ -136,7 +139,18 @@ Notes:
 - **Multi-year discount** (owner discretion): 20% off a 2-year term,
   30% off a 3-year term. The OEM perpetual path is a single payment
   plus maintenance — the discount does not stack on it.
-- **2026-11-10 price move** (night-price-1, current revision,
+- **2026-12-24 price move** (night-masterzen-1, current revision,
+  effective from the first release tag after that date): the OEM
+  tier aligns with the owner's forensic tool zejtron — the two
+  tools are the same rigour class and price identically — so OEM
+  annual lands at $99,999/year and the perpetual path at $169,999
+  one-time + $34,000/year maintenance. The Enterprise Node bridge
+  tier ($2,499/node/year) is retired; its buyers are grandfathered
+  at their purchased price for their purchased term, and Enterprise
+  Internal remains the enterprise door. Grandfathering unchanged:
+  buyers who paid before the move keep the price they paid, for
+  the term they bought.
+- **2026-11-10 price move** (night-price-1,
   effective from the first release tag after that date): the $99
   Individual tier is retired; the entry paid tier is Professional
   at $1,899/year, matching the owner's forensic tool zejtron.
@@ -263,8 +277,8 @@ bundle have different economics:
   in-house (an order-of-magnitude estimate, not a formal ledger
   entry).
 
-- **OEM / Redistribution** ($149,999/year annual, or the perpetual
-  path at $249,999 one-time + 20%/year maintenance): a company that
+- **OEM / Redistribution** ($99,999/year annual, or the perpetual
+  path at $169,999 one-time + $34,000/year maintenance): a company that
   embeds the architectural patterns (daemonless pinned lifecycle,
   cgroup attribution spine, loss certificate, adaptive sizing,
   read-only contract) in a product it ships or sells. Priced

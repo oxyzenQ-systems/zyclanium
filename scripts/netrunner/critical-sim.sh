@@ -80,9 +80,13 @@ if [ "$(id -u)" -eq 0 ]; then
 	if [ -n "${CANARY_COMM}" ]; then
 		pin_dir=/sys/fs/bpf/zyclanium
 		sudo -n true 2>/dev/null && SUDO="sudo" || SUDO=""
-		"${SUDO}" "${BIN}" attach >/dev/null 2>&1 &&
-			note PASS "attach pins the tap (root)" ||
-			note FAIL "attach pins the tap (root) - kernel $(uname -r) may lack BTF (see docs/CROSS_DISTRO_RESULTS.md)"
+		attach_out=$("${SUDO}" "${BIN}" attach 2>&1); attach_rc=$?
+		if [ "${attach_rc}" -eq 0 ]; then
+			note PASS "attach pins the tap (root)"
+		else
+			note FAIL "attach pins the tap (root) - exit ${attach_rc}; the attach evidence:"
+			echo "${attach_out}" | head -4 | sed 's/^/         /'
+		fi
 		if [ -d "${pin_dir}" ] && [ -n "$(ls "${pin_dir}" 2>/dev/null)" ]; then
 			note PASS "pins exist under /sys/fs/bpf/zyclanium"
 			# stream exec events while exec-ing the canary twice

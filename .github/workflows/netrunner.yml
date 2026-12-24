@@ -31,8 +31,13 @@ permissions:
 
 jobs:
   root-leg:
-    name: Critical usage (root, live attach)
-    runs-on: ubuntu-24.04
+    # ubuntu-22.04 runs the 5.15 LTS kernel - the floor itself. The
+    # live attach proof lands on the oldest promised kernel, not a
+    # bleeding-edge one: that is the proof the lane exists for (the
+    # 24.04 runner's 7.0-azure kernel attach capability is recorded
+    # as named evidence in docs/CROSS_DISTRO_RESULTS.md).
+    name: Critical usage (root, live attach on the 5.15 floor)
+    runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
       - name: Checkout

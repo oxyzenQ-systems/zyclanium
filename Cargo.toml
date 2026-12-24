@@ -1,0 +1,69 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+[package]
+name = "zyclanium"
+version = "1.0.0"
+edition = "2024"
+# The owner's LTS description, verbatim (the lowercase law: the name
+# and the sentence stay lowercase everywhere they render).
+description = "Professional-grade read-only native Linux resource monitor via pure eBPF. Boring and serious."
+authors = ["rezky_nightky (oxyzenQ) <oxyzenQ@proton.me>"]
+license = "AGPL-3.0-only OR LicenseRef-Commercial"
+repository = "https://github.com/oxyzenQ-systems/zyclanium"
+readme = "README.md"
+keywords = ["monitor", "linux", "ebpf", "read-only", "process"]
+categories = ["command-line-utilities", "os::linux-apis"]
+rust-version = "1.98"
+publish = false  # crates.io init is owner-owned; not yet published
+
+[dependencies]
+# The skinny-diet law (night-init-engine-1): every direct dependency
+# must earn its place. serde/tokio/clap/crossterm/ratatui are BANNED
+# (deny.toml + the gate-keepers dep-ban gate). The CLI parser is
+# hand-rolled; the terminal layer is custom termios + ANSI.
+aya = { version = "0.16", optional = true }
+libc = "0.2"
+nix = { version = "0.31", features = ["user", "term", "feature"] }
+
+[features]
+# `ebpf` is the DEFAULT: a git checkout builds the full monitor
+# (loader + embedded object). The dormant lane
+# (--no-default-features) is the opt-out for hosts without the
+# eBPF toolchain; its surfaces answer their honest refusal.
+default = ["ebpf"]
+ebpf = ["aya"]
+
+[dev-dependencies]
+# Parse-only BPF ELF reader, the same parser crate aya 0.16 compiles
+# in (aya-obj 0.6 rides the same release train). Dev-only: the
+# embedded-object tests parse the shipped bytes with no syscall.
+aya-obj = "0.6"
+
+[lints.rust]
+# The source-root law: src/ carries exactly one file at its root
+# (main.rs); every other module lives in a directory. Enforced
+# socially by the gate (check-src-root), kept here as documentation.
+# (No rustc lint exists for this; the gate script owns it.)
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = 3
+debug = false
+strip = true
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+overflow-checks = true
+incremental = false
+
+[profile.pro-native-musl]
+inherits = "release"
+
+[profile.pro-linux-amd64-v3-musl]
+inherits = "release"
+
+[profile.pro-linux-amd64-v4-musl]
+inherits = "release"

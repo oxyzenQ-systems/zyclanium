@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+# Default toolchain: pinned to 1.98.1 (with rustfmt + clippy), the
+# same channel pin the zyntralium/zylaxion/zejtron lineage rides.
+# A dated pin instead of "stable" so a future stable release cannot
+# silently break the build. When updating, bump this channel + the
+# MSRV in Cargo.toml together and run ./scripts/build.sh check-all.
+
+[toolchain]
+channel = "1.98.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

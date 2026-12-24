@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+# Root cargo config. The eBPF crate carries its OWN .cargo/config.toml
+# (the bpfel cross-build flags live there, next to its dated nightly
+# pin); this file governs the userspace stable build only.
+
+# Release-only aliases for the owner's arch matrix (local builds):
+#   cargo pro-native-musl      - host-native musl release
+#   cargo pro-linux-amd64-v3-musl - x86-64-v3 musl (the release floor)
+#   cargo pro-linux-amd64-v4-musl - x86-64-v4 musl
+# The separate profile names land each artifact under
+# target/x86_64-unknown-linux-musl/<profile>/ and never clobber
+# target/release/zyclanium (the cosmostrix pro-native contract).
+[alias]
+pro-native-musl = [
+    "build", "--release", "--locked",
+    "--target", "x86_64-unknown-linux-musl",
+    "--profile", "pro-native-musl",
+]
+pro-linux-amd64-v3-musl = [
+    "build", "--release", "--locked",
+    "--target", "x86_64-unknown-linux-musl",
+    "--profile", "pro-linux-amd64-v3-musl",
+]
+pro-linux-amd64-v4-musl = [
+    "build", "--release", "--locked",
+    "--target", "x86_64-unknown-linux-musl",
+    "--profile", "pro-linux-amd64-v4-musl",
+]
+
+[target.x86_64-unknown-linux-musl]
+rustflags = ["-C", "target-feature=+crt-static"]

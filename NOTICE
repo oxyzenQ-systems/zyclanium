@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+zyclanium
+=========
+
+Professional-grade read-only native Linux resource monitor via pure
+eBPF. Boring and serious.
+
+Copyright (C) 2025-2026 rezky_nightky (oxyzenQ)
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, version 3 of the License
+only, OR under the zyclanium Commercial License (a copy of which
+accompanies this distribution in COMMERCIAL_LICENSE.md). You choose
+which license governs your use; the two doors are alternatives, not
+additions.
+
+This program is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the LICENSE
+and COMMERCIAL_LICENSE.md files for the full terms.
+
+Third-party components
+----------------------
+
+zyclanium links against these crates at build time (all Rust, all
+under permissive licenses compatible with both doors):
+
+  aya 0.16        (MIT OR Apache-2.0) - eBPF loading library,
+                                      optional via the `ebpf` feature
+  aya-obj 0.6     (MIT OR Apache-2.0) - dev-only ELF parser for tests
+  libc 0.2        (MIT OR Apache-2.0) - C library bindings
+  nix 0.31        (MIT)              - safe syscall wrappers
+
+The eBPF object (the kernel-side programs) is built in-tree from
+first-party source (ebpf/src/) with aya-ebpf 0.3 (MIT OR Apache-2.0).
+There is no vendored C code, no bundled binaries beyond the tree's
+own build outputs, and no other third-party material in this
+repository.
+
+The maintainer's signing key (public half) lives in
+assets/gpg/maintainer-9877FF11433117A3.asc with its pinned
+fingerprint in assets/gpg/pinned-maintainer-fpr.txt.

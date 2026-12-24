@@ -22,7 +22,7 @@ BIN=""
 for candidate in \
 	"target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium" \
 	"target/x86_64-unknown-linux-musl/release/zyclanium"; do
-	[ -x "${candidate}" ] && BIN="${candidate}" && break
+	[ -x "${candidate}" ] && BIN="$(realpath "${candidate}")" && break
 done
 [ -n "${BIN}" ] || {
 	echo "ZYCLANIUM-ALPINE-SMOKE: FAIL (0 probes) - no release-tier binary"
@@ -66,12 +66,12 @@ probe() { # probe <name> <expected-ok:0/1> <output...>
 }
 
 docker pull -q "${ALPINE}" >/dev/null 2>&1
-docker rm -f zyclanium-smoke >/dev/null 2>&1
-docker create --name zyclanium-smoke "${ALPINE}" /bin/sh >/dev/null 2>&1 ||
-	{ echo "ZYCLANIUM-ALPINE-SMOKE: FAIL (2 probes) - docker create failed"; exit 1; }
-docker cp "${BIN}" zyclanium-smoke:/usr/bin/zyclanium >/dev/null 2>&1
 
-run_in() { docker run --rm zyclanium-smoke /usr/bin/zyclanium "$@" 2>&1; }
+# the binary rides a read-only mount into the rootfs (absolute path -
+# docker refuses relative bind sources); every probe runs a fresh
+# container from the pinned image
+run_in() { docker run --rm --name zyclanium-smoke -v "${BIN}:/usr/bin/zyclanium:ro" \
+	"${ALPINE}" /usr/bin/zyclanium "$@" 2>&1; }
 
 v_out=$(run_in -V)
 probe "identity (-V) inside alpine" $([ $? -eq 0 ] && echo 0 || echo 1) "${v_out}"
@@ -103,8 +103,6 @@ for verb in -V --help doctor status sig; do
 	grep -qi "panic\|abort" /dev/null && PANIC=1
 done
 probe "panic sweep over the rootless verbs" $([ ${PANIC} -eq 0 ] && echo 0 || echo 1) ""
-
-docker rm -f zyclanium-smoke >/dev/null 2>&1
 
 if [ ${FAILED} -eq 0 ]; then
 	echo "ZYCLANIUM-ALPINE-SMOKE: PASS (${PROBES} probes)"

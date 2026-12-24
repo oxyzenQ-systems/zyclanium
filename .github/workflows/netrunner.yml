@@ -64,8 +64,14 @@ jobs:
 
       - name: Ensure bpffs is mounted (the attach lane's estate)
         run: |
-          mountpoint -q /sys/fs/bpf || sudo mount -t bpf bpffs /sys/fs/bpf
-          mountpoint -q /sys/fs/bpf && echo "bpffs: mounted"
+          # the dir can be "mounted" as part of sysfs while not
+          # carrying bpffs - the doctor's statfs check needs the
+          # BPF_FS_MAGIC, so key on the FSTYPE
+          fstype=$(findmnt -n -o FSTYPE /sys/fs/bpf 2>/dev/null || true)
+          if [ "${fstype}" != "bpf" ]; then
+            sudo mount -t bpf bpffs /sys/fs/bpf
+          fi
+          echo "bpffs fstype: $(findmnt -n -o FSTYPE /sys/fs/bpf)"
 
       - name: The critical-usage simulation (root)
         run: sudo ./scripts/netrunner/critical-sim.sh

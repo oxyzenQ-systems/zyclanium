@@ -23,7 +23,7 @@ BIN=""
 for candidate in \
 	"target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium" \
 	"target/x86_64-unknown-linux-musl/release/zyclanium"; do
-	[ -x "${candidate}" ] && BIN="${candidate}" && break
+	[ -x "${candidate}" ] && BIN="$(realpath "${candidate}")" && break
 done
 [ -n "${BIN}" ] || {
 	echo "ZYCLANIUM-CONTAINER-E2E: FAIL (0 probes) - no release-tier binary"

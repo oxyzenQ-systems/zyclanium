@@ -47,7 +47,6 @@
 // Build: cd ebpf && cargo build --release
 #![no_std]
 #![no_main]
-
 // The zero-warning law is UNCONDITIONAL — every build of the
 // kernel-side tap fails on the first warning.
 #![deny(warnings)]
@@ -57,7 +56,9 @@
 use core::sync::atomic::{AtomicU64, Ordering};
 
 use aya_ebpf::{
-    helpers::{bpf_get_current_cgroup_id, bpf_get_current_comm, bpf_get_current_pid_tgid, bpf_ktime_get_ns},
+    helpers::{
+        bpf_get_current_cgroup_id, bpf_get_current_comm, bpf_get_current_pid_tgid, bpf_ktime_get_ns,
+    },
     macros::{map, tracepoint},
     maps::{Array, RingBuf},
     programs::TracePointContext,

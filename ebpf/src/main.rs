@@ -83,14 +83,27 @@ use event::{ExecEvent, loss_slots};
 /// headroom (the reader drains continuously; realistic occupancy is
 /// milliseconds). Sized by the lineage precedent; the adaptive
 /// resizing lane (nproc-driven) is a later milestone.
+///
+/// PINNED by name (night-masterzen-2, the lesson the owner's own
+/// 6.18 host taught live): `default_map_pin_directory` in the
+/// loader only pins maps whose ELF definition carries
+/// `pinning = LIBBPF_PIN_BY_NAME` — aya-ebpf's plain constructors
+/// (`with_byte_size`, `with_max_entries`) stamp `PinningType::None`
+/// and aya's loader then creates the map unpinned, silently, on
+/// every kernel. The attach flow's verification door refused the
+/// plant ("map exec_events did not land") on every host that ever
+/// ran it. The `pinned` constructors are the fix, and the aya-obj
+/// parse test in the test tree pins this contract (both maps
+/// assert `pinning == ByName` over the shipped bytes).
 #[allow(non_upper_case_globals)]
 #[map]
-static exec_events: RingBuf = RingBuf::with_byte_size(1 << 20, 0);
+static exec_events: RingBuf = RingBuf::pinned(1 << 20, 0);
 
 /// The loss-certificate counters: offered, dropped, submitted.
+/// PINNED by name — same constructor law as `exec_events` above.
 #[allow(non_upper_case_globals)]
 #[map]
-static loss_stats: Array<AtomicU64> = Array::with_max_entries(loss_slots::SLOTS, 0);
+static loss_stats: Array<AtomicU64> = Array::pinned(loss_slots::SLOTS, 0);
 
 /// The M0a tap: the sched:sched_process_exec tracepoint fires in
 /// the child, after the point of no return, with comm already the

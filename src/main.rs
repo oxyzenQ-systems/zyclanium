@@ -11,6 +11,8 @@ mod ebpf;
 mod error;
 mod info;
 mod json;
+mod terminal;
+mod theme;
 mod update;
 mod util;
 

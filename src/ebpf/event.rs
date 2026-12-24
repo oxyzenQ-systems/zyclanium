@@ -22,10 +22,10 @@
 /// The ringbuf record the kernel tap publishes for every process
 /// exec. `comm` arrives NUL-padded and may contain non-UTF-8 bytes;
 /// rendering goes through `util`'s sanitizer, never raw `from_utf8`.
-/// (The dormant lane never constructs one — the ebpf crate and the
-/// full-lane reader are its only constructors — so the dead_code
-/// allowance below is the honest description of that lane.)
-#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
+/// (The dormant lane never constructs one; the allow keeps the
+/// kernel crate's zero-warning build clean — it compiles this file
+/// via #[path] and constructs records itself.)
+#[allow(dead_code)]
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExecEvent {
@@ -43,10 +43,11 @@ pub struct ExecEvent {
 }
 
 /// The loss-counter array slots (the index contract with the kernel
-/// tap; keep both sides in lockstep). The dormant lane reads no
-/// counters — the ebpf crate and the full-lane status are the
-/// consumers — so the module carries the dormant-lane allowance.
-#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
+/// tap; keep both sides in lockstep). The allow covers the two
+/// compile lanes that never read some slots (the kernel crate
+/// compiles this file without reading the userspace-only names;
+/// the dormant lane reads none of them).
+#[allow(dead_code)]
 pub mod loss_slots {
     /// Total events offered to the ringbuf since attach.
     pub const OFFERED: u32 = 0;

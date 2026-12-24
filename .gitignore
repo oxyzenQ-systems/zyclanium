@@ -33,3 +33,8 @@ scripts/supermassive/scratch/
 # the one writer; dist/ artifacts are release payloads, never tree
 # members)
 /dist/
+
+# Run artifacts (the python engines write these beside the tree;
+# CI uploads them as workflow artifacts instead)
+resource-contract-report.json
+/crash-*

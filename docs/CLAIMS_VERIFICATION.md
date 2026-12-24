@@ -27,7 +27,9 @@ the capability does not exist yet and the binary says so.
 | lowercase law in renders | -V/--help output greps (test: version_report_never_capitalizes_the_name) | sandbox + CI |
 | both lanes clippy -D warnings clean | `cargo clippy --all-targets --all-features/-no-default-features` | sandbox + CI |
 | CI workflows parse as valid YAML | `scripts/gate-keepers.sh` (yaml gate) | sandbox + CI |
-| the package lane ships end to end | `./scripts/build.sh package` -> dist tarball + sha512/shake256 + proof pack, extraction self-verified | sandbox, live |
+| the package lane ships end to end | `./scripts/release/package-release.sh` -> dist tarball + sha512/shake256 + proof pack, extraction self-verified | sandbox, live |
+| the release package is the amd64-v3 shape its name claims | `cargo build -v --target x86_64-unknown-linux-musl` carries `target-cpu=x86-64-v3`; the shipped manifest's `platform_flags` row; `file` says static-pie | sandbox, live |
+| the owner's pro-* aliases build | `cargo pro-linux-amd64-v3-musl` -> `target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium`, static-pie | sandbox, live |
 | the two-route eBPF byte-identity ships with every package | the package lane's cmp (and the reproducible CI lane) | sandbox, live + CI |
 | wait-for-ci serializes against the branch CI | the gate against a green push-run -> pass; a red/missing run -> fail/pass honestly | sandbox, live |
 | the CLA/DCO verdict is fixture-proven | `bash scripts/ci/cla-dco-gate.sh --self-test` -> 11/11 + the rehearsal | sandbox, live |

@@ -182,8 +182,8 @@ tokio, clap, crossterm, ratatui, ...) is enforced by a gate
 
 ```bash
 # fetch the release tarball + its checksums from the releases page
-sha512sum -c zyclanium-v1.0.0-x86_64-musl.tar.gz.sha512sum
-tar -xzf zyclanium-v1.0.0-x86_64-musl.tar.gz
+sha512sum -c zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz.sha512sum
+tar -xzf zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz
 ./zyclanium doctor            # every verdict must be evidence-named
 # user install
 install -Dm755 zyclanium ~/.local/bin/zyclanium
@@ -191,7 +191,8 @@ install -Dm755 zyclanium ~/.local/bin/zyclanium
 ```
 
 The flat tarball carries the static musl binary (runs on any
-x86_64 Linux with kernel 5.15+), LICENSE, README.md, and `proof/`
+amd64 Linux with the x86-64-v3 baseline and kernel 5.15+),
+LICENSE, README.md, and `proof/`
 - the package manifest (git sha, SOURCE_DATE_EPOCH, toolchain
 pins, binary sha512, the eBPF object sha256), the claims ledger,
 and the two-route byte-identity record. See
@@ -456,11 +457,11 @@ proven, where, and by what command.
 
 ```bash
 # the checksum contract (SHA-512 + SHAKE256 sidecars)
-sha512sum -c zyclanium-v1.0.0-x86_64-musl.tar.gz.sha512sum
+sha512sum -c zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz.sha512sum
 # the provenance: git sha, SOURCE_DATE_EPOCH, toolchain pins, digests
-tar -xOf zyclanium-v1.0.0-x86_64-musl.tar.gz proof/package-manifest.toml
+tar -xOf zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz proof/package-manifest.toml
 # the detached GPG signature (when the signing key is configured)
-gpg --verify zyclanium-v1.0.0-x86_64-musl.tar.gz.asc
+gpg --verify zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz.asc
 ```
 
 The full recipe, including the package lane's own in-band proof

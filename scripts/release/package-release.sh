@@ -59,7 +59,19 @@ GIT_SHA="$(git rev-parse HEAD)"
 SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
 export SOURCE_DATE_EPOCH
 
-ARCH_NAME="${TARGET%%-unknown*}"
+# The platform field, the zyntralium naming law: ONE platform name
+# per shipped shape - linux-amd64-v3-musl for the release floor,
+# never the bare triple. The -C target-cpu=x86-64-v3 flag lives in
+# the musl target config, so the name is a build fact, not a mood.
+# A locally overridden TARGET keeps the triple-derived name:
+# experiments do not borrow the floor's name.
+if [ "${TARGET}" = "x86_64-unknown-linux-musl" ]; then
+	ARCH_NAME="linux-amd64-v3"
+	PLATFORM_FLAGS="-C target-cpu=x86-64-v3 -C target-feature=+crt-static"
+else
+	ARCH_NAME="${TARGET%%-unknown*}"
+	PLATFORM_FLAGS="config-default (no floor flags)"
+fi
 PKG="zyclanium-v${VERSION}-${ARCH_NAME}-musl"
 DIST="dist"
 STAGE="${DIST}/stage"
@@ -118,6 +130,7 @@ name = "zyclanium"
 version = "${VERSION}"
 archive = "${PKG}.tar.gz"
 target = "${TARGET}"
+platform_flags = "${PLATFORM_FLAGS}"
 
 [provenance]
 git_sha = "${GIT_SHA}"

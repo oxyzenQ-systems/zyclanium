@@ -37,6 +37,35 @@ is owner-owned (no agent bumps versions or tags).
   codeql; release/crates-io workflows scaffolded but publish-blocked
 - IP-EVIDENCE scaffolding; GPG public key assets; GENESIS provenance
 
+### added (M0a - the amd64 naming pass, night-init-engine-4)
+
+- the release package carries the zyntralium platform field:
+  `zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz` - never the bare
+  triple (the naming law now lives in the RULES platform section);
+  the release workflow's asset tripwire asserts the same name
+- the amd64-v3 name became a BUILD FACT: the musl target config
+  carries `-C target-cpu=x86-64-v3 -C target-feature=+crt-static`,
+  so the owner aliases, the package lane, and the CI musl lanes
+  all build the same v3 static shape (no drift possible); the
+  shipped manifest records the row (`platform_flags = ...`) so
+  the verifier reads the fact from the package itself
+- the package manifest names the platform flags (the v3 claim is
+  now verifiable from inside the tarball)
+
+### fixed (M0a - the amd64 naming pass, night-init-engine-4)
+
+- the owner's pro-* cargo aliases NEVER worked: `--release` and
+  `--profile <name>` are mutually exclusive (a leftover of the
+  scaffold); the aliases now build through their profiles
+  (pro-native-musl, pro-linux-amd64-v3-musl, pro-linux-amd64-v4-musl)
+- profile-level rustflags are not stabilized on cargo 1.98.1
+  (discovered trying to carry the v3 flag there) - the flags live
+  in the target config instead, which reaches every musl build
+- CONTRIBUTING.md pointed at two README anchors that do not
+  exist in this repo's README (a zyntralium section leftover);
+  retargeted to the real sections, and the "alias-injected"
+  flag wording became the config-injected reality
+
 ### added (M0a - the template parity pass, night-init-engine-3)
 
 - README.md restructured onto the zyntralium template skeleton,

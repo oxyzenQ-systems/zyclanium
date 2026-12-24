@@ -14,20 +14,25 @@
 # target/release/zyclanium (the cosmostrix pro-native contract).
 [alias]
 pro-native-musl = [
-    "build", "--release", "--locked",
+    "build", "--locked",
     "--target", "x86_64-unknown-linux-musl",
     "--profile", "pro-native-musl",
 ]
 pro-linux-amd64-v3-musl = [
-    "build", "--release", "--locked",
+    "build", "--locked",
     "--target", "x86_64-unknown-linux-musl",
     "--profile", "pro-linux-amd64-v3-musl",
 ]
 pro-linux-amd64-v4-musl = [
-    "build", "--release", "--locked",
+    "build", "--locked",
     "--target", "x86_64-unknown-linux-musl",
     "--profile", "pro-linux-amd64-v4-musl",
 ]
 
 [target.x86_64-unknown-linux-musl]
-rustflags = ["-C", "target-feature=+crt-static"]
+# the release floor, stated as build fact: amd64-v3 (the package
+# name carries it - the flag makes the name true, not a mood) plus
+# the static crt (the musl contract). every musl build - the
+# owner's pro-* aliases, the package lane, the CI musl lanes -
+# rides these same flags, so the shapes cannot drift.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "target-cpu=x86-64-v3"]

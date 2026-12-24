@@ -218,4 +218,8 @@ tested as refusals, and CI runs both on every push.
 Linux only, kernel >= 5.15 LTS, forever. no other OS, ever. no
 GPU monitoring. no network monitoring (zyntralium owns that
 domain). the release lane is amd64-v3 native musl (no glibc/GNU);
-local builds may also target x86-64-v4; arm64 is not built.
+local builds may also target x86-64-v4; arm64 is not built. the
+package platform field is `linux-amd64-v3-musl` - never the bare
+triple (the zyntralium naming law); the -C target-cpu=x86-64-v3
+flag lives in the musl target config, so the name is a build
+fact.

@@ -45,13 +45,14 @@ terms and the acceptance options live in [CLA.md](CLA.md).
 The build commands (plain release, the pro-native host aliases, and
 the arch-baseline release aliases) live once in the README —
 [Install from source](README.md#install-from-source),
-[Native-CPU host builds](README.md#native-cpu-host-builds), and
-[Arch-baseline release builds](README.md#arch-baseline-release-builds-v3--v4) —
+[Install from source](README.md#install-from-source), and
+[The byte-identity proof](README.md#the-byte-identity-proof---the-reproducibility-claim) —
 the same commands apply for contributors. One contributor-specific
-note: the alias-injected `-C target-cpu=` flag (native or x86-64-v3/v4)
-tunes the HOST binary only (build.rs strips it from the nested eBPF
-build, NIGHT-hunt-28), so bpfel objects stay identical no matter
-which alias built them.
+note: the config-injected `-C target-cpu=x86-64-v3` flag (the musl
+target config; the v4 alias builds on a v4-capable host) tunes the
+HOST binary only (build.rs strips the parent rustflags from the
+nested eBPF build), so bpfel objects stay identical no matter
+which profile built them.
 
 Since NIGHT-ask-2 the `ebpf` feature is the DEFAULT (a plain
 `cargo install zyclanium` must land the full build), so a plain

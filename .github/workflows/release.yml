@@ -118,7 +118,7 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          PKG="zyclanium-v${{ needs.validate.outputs.version }}-x86_64-musl.tar.gz"
+          PKG="zyclanium-v${{ needs.validate.outputs.version }}-linux-amd64-v3-musl.tar.gz"
           for f in "${PKG}" "${PKG}.sha512sum" "${PKG}.shake256"; do
             [ -f "$f" ] || { echo "release refused: the package lane did not produce $f" >&2; exit 1; }
           done

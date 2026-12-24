@@ -28,7 +28,7 @@ the lane proves, before the tarball may exist:
 
 1. fetch the release artifact, its `.sha512sum`, and (when the
    signing secret is configured) the `.asc` detached signature
-2. `sha512sum -c zyclanium-vX.Y.Z-x86_64-musl.tar.gz.sha512sum`
+2. `sha512sum -c zyclanium-vX.Y.Z-linux-amd64-v3-musl.tar.gz.sha512sum`
 3. when the `.asc` is present, verify it against
    assets/gpg/maintainer-9877FF11433117A3.asc (fingerprint pinned
    in pinned-maintainer-fpr.txt); when it is absent the release

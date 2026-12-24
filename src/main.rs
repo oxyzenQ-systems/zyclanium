@@ -6,6 +6,7 @@
 //! dispatch surface.
 
 mod cli;
+mod ebpf;
 mod error;
 mod util;
 

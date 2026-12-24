@@ -185,6 +185,10 @@ fn build_ebpf_objects() {
     let dst = out_dir.join("zyclanium-ebpf.o");
     std::fs::write(&dst, &data)
         .unwrap_or_else(|e| panic!("failed to stage {} into OUT_DIR: {e}", dst.display()));
+    // The absolute staged path, for the loader's include-by-env
+    // contract (OUT_DIR is not knowable at compile time; the env
+    // stamp carries it).
+    println!("cargo:rustc-env=ZYCLANIUM_EBPF_OBJECT={}", dst.display());
 
     println!("cargo:rustc-env=ZYCLANIUM_EBPF_LANE=source-built");
 }

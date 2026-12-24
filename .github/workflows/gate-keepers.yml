@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Checkout (manual: this repository is sha256 object format)
+      - name: "Checkout (manual: this repository is sha256 object format)"
         # actions/checkout inits a sha1 repository and git refuses the
         # cross-algorithm fetch ("mismatched algorithms: client sha1;
         # server sha256"). A plain clone auto-negotiates the object

@@ -43,10 +43,11 @@ is owner-owned (no agent bumps versions or tags).
   run (the event-stream lane) instead of answering as itself; the
   emergency lane is now an early return with the real 5-layer
   recovery
-- every CI workflow file (8) carried an unquoted colon in the
-  manual-checkout step name, invalidating the whole YAML file, so
-  no lane ever ran on GitHub; all quoted, the yaml gate now proves
-  the parse on every commit
+- every CI workflow file (seven) carried an unquoted colon in the
+  manual-checkout step name (nine occurrences: ci.yml's three
+  lanes plus one in each other file), invalidating the whole
+  YAML file, so no lane ever ran on GitHub; all quoted, the yaml
+  gate now proves the parse on every commit
 
 ### not yet (honest)
 

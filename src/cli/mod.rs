@@ -15,7 +15,7 @@
 //! family spelling: `zyclanium status --print-json`):
 //!   -v/--verbose, --realtime <1..30>, --depth <1..6>,
 //!   --no-color, --force-color <rgb256|oklab|legacy>,
-//!   --reset-terminal, --print-json,
+//!   --reset-terminal, --print-json, --expect-b3 <64-hex> (sig only),
 //!   --theme-colors <name>, --theme-framework <name>
 //!
 //! One command per invocation; a second word is a usage error.
@@ -46,6 +46,9 @@ pub struct Cli {
     pub reset_terminal: bool,
     /// --print-json
     pub print_json: bool,
+    /// --expect-b3: the published release hash the sig command's D3
+    /// row compares the running image against (lowercase hex).
+    pub expect_b3: Option<String>,
     /// --theme-colors (default spaceship).
     pub theme_colors: String,
     /// --theme-framework (default deepsea).
@@ -136,6 +139,7 @@ impl Default for Cli {
             color_mode: ColorMode::default(),
             reset_terminal: false,
             print_json: false,
+            expect_b3: None,
             theme_colors: "spaceship".to_string(),
             theme_framework: "deepsea".to_string(),
             help_requested: false,
@@ -198,6 +202,17 @@ impl Cli {
                 "--no-color" => cli.no_color = true,
                 "--reset-terminal" => cli.reset_terminal = true,
                 "--print-json" => cli.print_json = true,
+                "--expect-b3" => {
+                    let (value, next) = value_of("--expect-b3", idx)?;
+                    idx = next;
+                    let lower = value.to_ascii_lowercase();
+                    if lower.len() != 64 || !lower.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        return Err(Error::usage(
+                            "--expect-b3: the value is not a 64-hex-digit BLAKE3 digest",
+                        ));
+                    }
+                    cli.expect_b3 = Some(lower);
+                }
                 "--realtime" => {
                     let (value, next) = value_of("--realtime", idx)?;
                     cli.realtime = crate::util::parse_bounded(&value, "--realtime", 1, 30)
@@ -264,6 +279,10 @@ impl Cli {
                 }
             }
             idx += 1;
+        }
+
+        if cli.expect_b3.is_some() && cli.command != Some(Command::Sig) {
+            return Err(Error::usage("--expect-b3 rides the sig command"));
         }
 
         Ok(cli)
@@ -524,6 +543,18 @@ mod tests {
         assert_eq!(cli.command, Some(Command::ShowCgroup { cgroup_id: 7 }));
         // A flag value never doubles as the positional.
         assert!(Cli::parse(["show-process", "--depth", "3"]).is_err());
+    }
+
+    /// The published-hash witness: 64 hex digits of either case,
+    /// lowercased; anything else is a usage error, and the flag rides
+    /// the sig command only.
+    #[test]
+    fn expect_b3_is_a_digest_on_sig() {
+        let cli = Cli::parse(["sig", "--expect-b3", &"AB".repeat(32)]).unwrap();
+        assert_eq!(cli.expect_b3.as_deref(), Some("ab".repeat(32).as_str()));
+        assert!(Cli::parse(["sig", "--expect-b3", "abc"]).is_err());
+        assert!(Cli::parse(["--expect-b3", &"0".repeat(64)]).is_err());
+        assert!(Cli::parse(["status", "--expect-b3", &"0".repeat(64)]).is_err());
     }
 
     /// The help doors: `help <topic>` and `<topic> -h` name the same

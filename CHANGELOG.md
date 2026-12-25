@@ -139,6 +139,21 @@ version, one tag, when the owner cuts it)
   docs/CONTRIBUTING.md's gate, CI and release paragraphs are rewritten
   to this tree's real inventory (they described sibling gates and
   lanes that do not exist here) (night-focus-6).
+- the D3 binary-self-hash depth was a fingerprint without a
+  comparison: `sig` printed the hash of the running image, and the
+  one-byte tamper sweep over the release binary proved the gap (168
+  probes: 3 caught by the D4 object digest, 165 flipped images still
+  reported every integrity depth green, 2 crashed at startup). `sig
+  --expect-b3 <64-hex>` names the published release hash; the D3
+  row then compares the running image against it and a mismatch
+  answers `SIGNATURE: TAMPERED (D3 binary-self-hash ...)`, exit 1,
+  while an expectation over an unreadable image fails closed. The
+  package recipe publishes the hash as `binary_b3` in
+  proof/package-manifest.toml (read from the packaged binary itself)
+  and its self-verification runs `sig --expect-b3` on the extracted
+  binary. The integration battery flips one byte of the built
+  binary: the flipped copy is refused with D3 named, the pristine
+  binary answers `= the published hash` (night-focus-6).
 - the dirty-state law (`.gitignore`): three compiled python modules
   (`__pycache__/*.pyc` under scripts/dev and scripts/supermassive)
   were tracked tree members; they are untracked, and the rule now

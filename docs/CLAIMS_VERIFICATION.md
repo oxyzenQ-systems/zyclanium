@@ -30,6 +30,7 @@ the capability does not exist yet and the binary says so.
 | lowercase law in renders | -V/--help output greps (test: version_report_never_capitalizes_the_name) | sandbox + CI |
 | both lanes clippy -D warnings clean | `cargo clippy --all-targets --all-features/-no-default-features` | sandbox + CI |
 | CI workflows parse as valid YAML | `scripts/gate-keepers.sh` (yaml gate) | sandbox + CI |
+| a patched binary is refused by name (the published-hash witness) | `zyclanium sig --expect-b3 <binary_b3>`: the D3 row compares the running image against the hash the package manifest publishes; the integration battery flips one byte of the built binary and the flipped copy answers `SIGNATURE: TAMPERED (D3 binary-self-hash ...)`, exit 1, while the pristine binary answers `= the published hash`; the unit suite pins every arm of the pure D3 row | sandbox, live + CI (cargo test) |
 | the package lane ships end to end | `./scripts/release/package-release.sh` -> dist tarball + sha512/shake256 + proof pack, extraction self-verified | sandbox, live |
 | the release package is the amd64-v3 shape its name claims | `cargo build -v --target x86_64-unknown-linux-musl` carries `target-cpu=x86-64-v3`; the shipped manifest's `platform_flags` row; `file` says static-pie | sandbox, live |
 | the owner's pro-* aliases build | `cargo pro-linux-amd64-v3-musl` -> `target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium`, static-pie | sandbox, live |

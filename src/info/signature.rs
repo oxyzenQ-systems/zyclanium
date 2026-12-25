@@ -24,8 +24,10 @@
 //!   chain and the verdict refuses by name.
 //! - **D3 binary self-hash** - BLAKE3 over the running image
 //!   (`/proc/self/exe`), b3sum-verifiable outside the binary: the
-//!   owner pins one hash per release and any hacked or rebuilt
-//!   artifact answers for the bytes it actually carries.
+//!   owner pins one hash per release and `sig --expect-b3 <hash>`
+//!   compares the running bytes against it (a mismatch refuses the
+//!   row, TAMPERED, exit 1); without an expectation the row only
+//!   reports the fingerprint.
 //! - **D4 object integrity** - BLAKE3 over the embedded eBPF probe
 //!   object, the one artifact that executes at ring 0, compared
 //!   against the digest the build stamped over the same bytes as it
@@ -134,6 +136,9 @@ pub(crate) struct SigMatrix {
     /// The D3 self-hash of the running image (`None` when the image
     /// lane is unavailable).
     pub binary_self_hash: Option<String>,
+    /// The published release hash the D3 row was told to compare
+    /// against (`sig --expect-b3`); None = the row only reports.
+    pub expected_b3: Option<String>,
     /// The first refused depth (the Tampered verdict names it in the
     /// line and the JSON); None on the authentic and unsigned
     /// classes' render paths.
@@ -172,8 +177,10 @@ fn read_self_image() -> Result<Vec<u8>, &'static str> {
 /// (inside the provenance view) feeds D0, D1, and D2; one image read
 /// feeds D3; the build-time object stamp and the embedded probe
 /// object feed D4; the build-time commit-signature stamp feeds D5.
+/// Given the published release hash, the D3 row compares the running
+/// image against it.
 #[must_use]
-pub(crate) fn collect() -> SigMatrix {
+pub(crate) fn collect_with(expected: Option<&str>) -> SigMatrix {
     let view = provenance::provenance_view();
     let commit = super::build_hash();
     let build_time = super::build_time();
@@ -237,18 +244,12 @@ pub(crate) fn collect() -> SigMatrix {
     };
     let rows = push_row(rows, "D2", "anchor-integrity", d2);
 
-    // D3 - the binary self-hash. The fact a verifier pins: the same
-    // BLAKE3 family as the release checksum files, over the exact
-    // bytes this process runs from.
-    let mut binary_self_hash = None;
-    let d3 = match read_self_image() {
-        Err(reason) => (DepthStatus::Unavailable, reason.to_owned()),
-        Ok(bytes) => {
-            let hash = blake3::blake3_hex(&bytes);
-            binary_self_hash = Some(hash.clone());
-            (DepthStatus::Pass, format!("b3:{hash}"))
-        }
-    };
+    // D3 - the binary self-hash: the same BLAKE3 family as the
+    // release checksum files, over the exact bytes this process runs
+    // from. Given the published hash the row is a real comparison.
+    let image = read_self_image().map(|bytes| blake3::blake3_hex(&bytes));
+    let binary_self_hash = image.as_ref().ok().cloned();
+    let d3 = self_hash_row(image.as_deref().map_err(|e| *e), expected);
     let rows = push_row(rows, "D3", "binary-self-hash", d3);
 
     // D4 - the object integrity. The seam takes the stamped digest
@@ -322,10 +323,30 @@ pub(crate) fn collect() -> SigMatrix {
         build_time: build_time.to_owned(),
         anchor: view.anchor_hex,
         binary_self_hash,
+        expected_b3: expected.map(str::to_owned),
         refused,
         verdict,
         unavailable_ids,
         verified,
+    }
+}
+
+/// The D3 row over (computed self-hash, published hash) is pure, so
+/// every arm is pinnable without patching a real artifact. No
+/// expectation: the row reports the fingerprint; an expectation: the
+/// bytes must hash to it (an unreadable image fails closed).
+pub(crate) fn self_hash_row(got: Result<&str, &str>, want: Option<&str>) -> (DepthStatus, String) {
+    match (got, want) {
+        (Ok(hash), None) => (DepthStatus::Pass, format!("b3:{hash}")),
+        (Ok(hash), Some(pinned)) if hash == pinned => {
+            (DepthStatus::Pass, format!("b3:{hash} = the published hash"))
+        }
+        (Ok(hash), Some(pinned)) => (
+            DepthStatus::Refused,
+            format!("b3:{hash} is not the published hash b3:{pinned} - not the published build"),
+        ),
+        (Err(reason), None) => (DepthStatus::Unavailable, reason.to_owned()),
+        (Err(reason), Some(_)) => (DepthStatus::Refused, format!("{reason}; fail-closed")),
     }
 }
 
@@ -502,8 +523,10 @@ pub(crate) fn matrix_report(matrix: &SigMatrix) -> String {
              still bind to signed commits/tags.\n",
         );
     }
-    out.push_str("note: the self-hash is a fingerprint to compare against a\n");
-    out.push_str("published release hash; it cannot embed its own digest.\n");
+    if matrix.expected_b3.is_none() {
+        out.push_str("note: the self-hash is a fingerprint to compare against a\n");
+        out.push_str("published release hash; `sig --expect-b3 <hash>` does the comparison.\n");
+    }
     let trimmed = out.trim_end_matches('\n');
     trimmed.to_owned()
 }
@@ -547,6 +570,7 @@ pub(crate) fn matrix_json(matrix: &SigMatrix) -> String {
         "fingerprint" => fingerprint,
         "anchor" => matrix.anchor.as_str(),
         "binary_self_hash" => matrix.binary_self_hash.clone().map(Json::Str).unwrap_or(Json::Null),
+        "expected_b3" => matrix.expected_b3.clone().map(Json::Str).unwrap_or(Json::Null),
         "depths" => depths,
         "verdict" => match matrix.verdict {
             SigVerdict::Authentic => "AUTHENTIC",

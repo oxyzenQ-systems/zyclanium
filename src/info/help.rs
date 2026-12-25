@@ -240,6 +240,7 @@ const SYSTEM_BLOCKS: &[Block] = &[
         synopsis: "zyclanium sig",
         lines: &[
             "Render the six-depth provenance signature (runtime-identity, embedded-marker, anchor-integrity, binary-self-hash, object-integrity, commit-signature) - exits 1 on any failed depth.",
+            "--expect-b3 <64-hex> names the published release hash: the binary-self-hash row then compares the running image against it (a mismatch is TAMPERED, exit 1); without it the row only reports the fingerprint.",
         ],
         examples: &[],
     },
@@ -295,6 +296,11 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
         "--print-json",
         "One sorted-key JSON object for status, doctor, show-process,",
         Some("show-cgroup, list-available-cgroups, and a one-shot snapshot of the default run"),
+    ),
+    (
+        "--expect-b3 <64-hex>",
+        "sig only: compare the running image against the published",
+        Some("release hash (a mismatch is TAMPERED, exit 1)"),
     ),
     ("--no-color", "Disable color", None),
     (

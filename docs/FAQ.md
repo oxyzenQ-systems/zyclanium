@@ -99,8 +99,17 @@ consumed by the TUI render lane that arrives with M0b.
 the BLAKE3 anchor, the binary self-hash, the embedded object's
 digest, and the commit-signature verdict. AUTHENTIC exits 0; an
 unsigned research HEAD honestly reads UNSIGNED (5/6 depths) and
-exits 1 - a missing provenance link, not a modification. The full
-verifier's recipe, including the out-of-band key verification, is
+exits 1 - a missing provenance link, not a modification.
+
+To check a downloaded or installed binary against the release, take
+`binary_b3` from the package's `proof/package-manifest.toml` and run
+`zyclanium sig --expect-b3 <that hash>`: the binary hashes its own
+image and compares it against the published hash, so a rebuilt or
+patched binary answers `SIGNATURE: TAMPERED (D3 binary-self-hash
+...)` and exits 1. Without `--expect-b3` the self-hash row only
+reports the fingerprint - a binary cannot embed its own digest, so
+the comparison needs the hash from outside. The full verifier's
+recipe, including the out-of-band key verification, is
 [VERIFY_RELEASE.md](VERIFY_RELEASE.md).
 
 ## Privacy and telemetry

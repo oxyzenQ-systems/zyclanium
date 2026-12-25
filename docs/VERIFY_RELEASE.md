@@ -22,7 +22,9 @@ the lane proves, before the tarball may exist:
   tripwire: the binary, LICENSE, README.md, proof/ - nothing
   else)
 - the extracted binary runs `-V` from inside a fresh extraction,
-  and the tarball passes its own sha512 check
+  the tarball passes its own sha512 check, and the extracted binary
+  answers `sig --expect-b3 <binary_b3>` with the D3 row passing -
+  the packaged image is the bytes the manifest hashes
 
 ## the verification recipe (when a release exists)
 
@@ -36,7 +38,8 @@ the lane proves, before the tarball may exist:
    silent skip - the release notes say so)
 4. extract; read proof/package-manifest.toml: the git sha, the
    source date epoch, the toolchain pins, the binary sha512, the
-   ebpf object sha256 - every field must match the release notes
+   binary's BLAKE3 self-hash (`binary_b3`), the ebpf object sha256 -
+   every field must match the release notes
 5. run the binary: `-V` must report the exact version, the canonical
    build label, the `Signature: Pure eBPF builtin — ...` line, a
    `Depth-matrix: ... status=verified` line (fingerprint
@@ -44,6 +47,15 @@ the lane proves, before the tarball may exist:
    manifest; `sig` must answer `SIGNATURE: AUTHENTIC (6/6 depths
    verified)` when the build commit carries the pinned maintainer
    signature
+5b. the published-hash witness, on the installed binary: it hashes
+   its own image and compares it against the hash the release
+   published, so a rebuilt or patched binary is refused by name:
+   `b3=$(sed -n 's/^binary_b3 = "\(.*\)"$/\1/p' proof/package-manifest.toml)`
+   then `zyclanium sig --expect-b3 "$b3"` - the D3 row must read
+   `b3:... = the published hash`; `SIGNATURE: TAMPERED (D3
+   binary-self-hash ...)` (exit 1) means the running file is not the
+   published build. Without `--expect-b3` the row only reports the
+   fingerprint, which matches `b3sum $(command -v zyclanium)`
 6. `doctor` on your host: every verdict must be evidence-named
 7. attach/stream/detach on a test host: the lifecycle must be
    idempotent and the sweep clean

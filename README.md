@@ -252,6 +252,7 @@ sudo zyclanium detach         # sweep every pin, verify clean
 zyclanium status              # tap state, counter, loss certificate
 zyclanium doctor              # can this host run the tap? evidence-named
 zyclanium sig                 # the depth-matrix self-check (six depths)
+zyclanium sig --expect-b3 <hash>  # against the release's published hash
 zyclanium --print-json status # the one-shot commands speak JSON
 zyclanium -V                  # the version report: build, signature, depth-matrix
 zyclanium --reset-terminal    # the 5-layer emergency rescue
@@ -495,6 +496,9 @@ command.
 sha512sum -c zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz.sha512sum
 # the provenance: git sha, SOURCE_DATE_EPOCH, toolchain pins, digests
 tar -xOf zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz proof/package-manifest.toml
+# the published-hash witness: the binary compares its own image
+# against the manifest's binary_b3 (a patched binary: TAMPERED, exit 1)
+zyclanium sig --expect-b3 "$(sed -n 's/^binary_b3 = "\(.*\)"$/\1/p' proof/package-manifest.toml)"
 # the detached GPG signature (when the signing key is configured)
 gpg --verify zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz.asc
 ```

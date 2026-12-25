@@ -16,7 +16,7 @@ use super::*;
 /// class - never a silent pass).
 #[test]
 fn the_pristine_matrix_collects_six_rows() {
-    let matrix = collect();
+    let matrix = collect_with(None);
     assert_eq!(matrix.rows.len(), 6, "six depths, always");
     let ids: Vec<&str> = matrix.rows.iter().map(|r| r.id).collect();
     assert_eq!(ids, ["D0", "D1", "D2", "D3", "D4", "D5"]);
@@ -67,7 +67,7 @@ fn the_object_row_names_every_arm() {
 /// tool renders.
 #[test]
 fn the_report_renders_the_estate_shape() {
-    let matrix = collect();
+    let matrix = collect_with(None);
     let report = matrix_report(&matrix);
     assert!(
         report.starts_with("━━━ zyclanium signature — depth matrix ━━━"),
@@ -110,8 +110,68 @@ fn the_report_renders_the_estate_shape() {
     assert!(report.contains(&format!("anchor      b3:{}", matrix.anchor)));
     assert!(report.contains("verdict: SIGNATURE:"), "{report}");
     assert!(
-        report.ends_with("it cannot embed its own digest."),
+        report.ends_with("`sig --expect-b3 <hash>` does the comparison."),
         "the self-hash note closes the report: {report}"
+    );
+}
+
+/// The published-hash witness, every arm of the pure D3 row: the
+/// fingerprint alone passes and reports; the published hash equal to
+/// the bytes passes; a foreign published hash refuses; an expectation
+/// over an unreadable image fails closed instead of answering
+/// `unavailable`.
+#[test]
+fn the_self_hash_row_compares_against_the_published_hash() {
+    let pinned = "ab".repeat(32);
+    let (status, detail) = self_hash_row(Ok(&pinned), None);
+    assert_eq!(status, DepthStatus::Pass);
+    assert_eq!(detail, format!("b3:{pinned}"));
+    let (status, detail) = self_hash_row(Ok(&pinned), Some(&pinned));
+    assert_eq!(status, DepthStatus::Pass);
+    assert_eq!(detail, format!("b3:{pinned} = the published hash"));
+    let (status, detail) = self_hash_row(Ok("0000"), Some(pinned.as_str()));
+    assert_eq!(status, DepthStatus::Refused);
+    assert_eq!(
+        detail,
+        format!("b3:0000 is not the published hash b3:{pinned} - not the published build")
+    );
+    let (status, _) = self_hash_row(Err("unreadable"), None);
+    assert_eq!(status, DepthStatus::Unavailable);
+    let (status, detail) = self_hash_row(Err("unreadable"), Some(&pinned));
+    assert_eq!(status, DepthStatus::Refused);
+    assert_eq!(detail, "unreadable; fail-closed");
+}
+
+/// The witness over this test binary's own image: its own hash answers
+/// a passing D3 row and carries the expectation into both renderers;
+/// a foreign published hash refuses the row, the verdict turns
+/// TAMPERED, and D3 is the named contradicting depth.
+#[test]
+fn a_foreign_published_hash_refuses_the_matrix() {
+    let own = collect_with(None)
+        .binary_self_hash
+        .expect("the self-image lane reads");
+    let matrix = collect_with(Some(own.as_str()));
+    assert_eq!(matrix.expected_b3.as_deref(), Some(own.as_str()));
+    assert!(
+        matrix
+            .rows
+            .iter()
+            .any(|r| r.id == "D3" && r.status == DepthStatus::Pass)
+    );
+    assert!(
+        !matrix_report(&matrix).contains("cannot embed"),
+        "{matrix:?}"
+    );
+    let foreign = "00".repeat(32);
+    let matrix = collect_with(Some(foreign.as_str()));
+    assert_eq!(matrix.verdict, SigVerdict::Tampered);
+    assert_eq!(matrix.refused.as_ref().map(|(id, _)| *id), Some("D3"));
+    assert!(matrix_report(&matrix).contains("D3 binary-self-hash"));
+    let json = matrix_json(&matrix);
+    assert!(
+        json.contains(&format!("\"expected_b3\":\"{foreign}\"")),
+        "{json}"
     );
 }
 
@@ -119,7 +179,7 @@ fn the_report_renders_the_estate_shape() {
 /// one typed line - absent facts ride null.
 #[test]
 fn the_json_lane_carries_the_facts() {
-    let matrix = collect();
+    let matrix = collect_with(None);
     let json = matrix_json(&matrix);
     // Sorted keys: the anchor rides first, identity further in.
     assert!(json.starts_with("{\"anchor\":"));
@@ -135,7 +195,7 @@ fn the_json_lane_carries_the_facts() {
 /// exact grammar the exit code consumes.
 #[test]
 fn the_verdict_text_grammar() {
-    let matrix = collect();
+    let matrix = collect_with(None);
     let text = matrix.verdict_text();
     assert!(
         text.starts_with("SIGNATURE: AUTHENTIC (")

@@ -65,6 +65,69 @@ fn version_reports_the_estate_contract() {
     );
 }
 
+/// The published-hash witness over real bytes (the tamper detection a
+/// bare fingerprint cannot give): a one-byte flip of the image is
+/// invisible while no hash is expected, and the moment the published
+/// hash is named the flipped copy answers TAMPERED with D3 named,
+/// exit 1. The pristine image against its own hash keeps D3 green;
+/// against a foreign hash it is refused too.
+#[test]
+fn sig_expect_b3_refuses_a_flipped_byte() {
+    use std::os::unix::fs::PermissionsExt;
+    let text = String::from_utf8_lossy(&run(&["sig", "--print-json"]).stdout).to_string();
+    let (_, start) = text
+        .split_once("\"binary_self_hash\":\"")
+        .expect("the JSON lane names the self-hash");
+    let pristine = start[..64].to_string();
+    assert!(
+        pristine.bytes().all(|b| b.is_ascii_hexdigit()),
+        "{pristine}"
+    );
+
+    let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let root = std::path::Path::new(&manifest);
+    let mut tampered = std::fs::read(root.join("target/debug/zyclanium")).unwrap();
+    let last = tampered.len() - 1;
+    tampered[last] ^= 0x01;
+    let dir = std::env::temp_dir().join(format!("zyclanium-expect-b3-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let flipped = dir.join("zyclanium");
+    std::fs::write(&flipped, &tampered).unwrap();
+    std::fs::set_permissions(&flipped, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let run_flipped = |args: &[&str]| Command::new(&flipped).args(args).output().unwrap();
+
+    let out = run_flipped(&["sig", "--expect-b3", &pristine]);
+    let report = String::from_utf8_lossy(&out.stdout).to_string();
+    assert_eq!(out.status.code(), Some(1), "{report}");
+    assert!(
+        report.contains("TAMPERED (D3"),
+        "D3 is the named depth: {report}"
+    );
+    // The documented limit: without an expectation the flipped image
+    // only reports its (different) fingerprint - no verdict on it.
+    let bare = String::from_utf8_lossy(&run_flipped(&["sig"]).stdout).to_string();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(
+        !bare.contains(&format!("b3:{pristine}")),
+        "the flipped image hashes differently: {bare}"
+    );
+    assert!(!bare.contains("TAMPERED (D3"), "{bare}");
+
+    let out = run(&["sig", "--expect-b3", &pristine]);
+    let report = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(report.contains("= the published hash"), "{report}");
+    let out = run(&["sig", "--expect-b3", &"00".repeat(32)]);
+    let report = String::from_utf8_lossy(&out.stdout).to_string();
+    assert_eq!(out.status.code(), Some(1), "{report}");
+    assert!(report.contains("TAMPERED (D3"), "{report}");
+    // The flag rides sig alone, and the value must be a digest.
+    assert_eq!(
+        run(&["status", "--expect-b3", &pristine]).status.code(),
+        Some(2)
+    );
+    assert_eq!(run(&["sig", "--expect-b3", "abc"]).status.code(), Some(2));
+}
+
 #[test]
 fn help_answers() {
     let out = run(&["--help"]);

@@ -24,7 +24,7 @@ use crate::error::Result;
 
 /// The sig command.
 pub fn sig(cli: &Cli) -> Result<i32> {
-    let matrix = crate::info::signature::collect();
+    let matrix = crate::info::signature::collect_with(cli.expect_b3.as_deref());
     if cli.print_json {
         println!("{}", crate::info::signature::matrix_json(&matrix));
     } else {
@@ -49,7 +49,7 @@ mod tests {
             print_json: false,
             ..crate::cli::Cli::default()
         };
-        let matrix = crate::info::signature::collect();
+        let matrix = crate::info::signature::collect_with(None);
         let want = i32::from(!matrix.is_authentic());
         assert_eq!(sig(&cli).unwrap(), want);
     }

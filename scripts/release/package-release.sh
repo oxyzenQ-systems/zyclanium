@@ -29,16 +29,18 @@
 #      binary + LICENSE + README.md + proof/ at archive root, the
 #      member list pinned by a tripwire
 #   7. proof/: the package manifest (provenance: version, git hash,
-#      epoch, toolchain pins, digests), the claims ledger, the
-#      byte-identity record
+#      epoch, toolchain pins, digests - binary_b3 is the binary's own
+#      D3 self-hash, the value `sig --expect-b3` compares on an
+#      installed binary), the claims ledger, the byte-identity record
 #   8. checksums: SHA-512 + SHAKE256 always; BLAKE3 (b3sum) when the
 #      tool is present, named as skipped when not
 #   9. detached GPG signature when key material is configured; a
 #      release is NEVER blocked on signing configuration - the
 #      checksums-only shape is the documented fallback, loud
 #  10. self-verification: the tarball is extracted to a temp dir,
-#      every checksum is re-verified, and the packaged binary's -V
-#      runs from inside the extracted tree
+#      every checksum is re-verified, the packaged binary's -V runs
+#      from inside the extracted tree, and its `sig --expect-b3`
+#      accepts the hash the manifest publishes
 #
 # Usage:
 #   ./scripts/release/package-release.sh          # the full lane
@@ -121,6 +123,11 @@ mkdir -p "${STAGE}/proof"
 install -m 755 "${BINARY}" "${STAGE}/zyclanium"
 cp LICENSE README.md "${STAGE}/"
 BIN_SHA512="$(sha512sum "${STAGE}/zyclanium" | cut -d' ' -f1)"
+# the published release hash: the binary's own D3 self-hash (BLAKE3
+# over its image, read from the binary itself). A verifier runs
+# `zyclanium sig --expect-b3 <binary_b3>` on an installed binary.
+BIN_B3="$("${STAGE}/zyclanium" sig --print-json | sed -n 's/^.*"binary_self_hash":"\([0-9a-f]\{64\}\)".*/\1/p')"
+[ "${#BIN_B3}" = 64 ] || die "the packaged binary did not report its self-hash"
 
 # the package manifest: the provenance record
 cat >"${STAGE}/proof/package-manifest.toml" <<MANIFEST
@@ -142,6 +149,7 @@ bpf_linker = "0.11.1"
 
 [digests]
 binary_sha512 = "${BIN_SHA512}"
+binary_b3 = "${BIN_B3}"
 ebpf_object_sha256 = "${OBJ_SHA256}"
 MANIFEST
 
@@ -219,6 +227,8 @@ sha512sum -c "${PKG}.tar.gz.sha512sum" >/dev/null || die "the tarball failed its
 verify_tmp="$(mktemp -d)"
 tar -xzf "${PKG}.tar.gz" -C "${verify_tmp}"
 "${verify_tmp}/zyclanium" -V | grep -q "zyclanium: v${VERSION}" || die "the packaged binary's -V failed the estate header check"
+"${verify_tmp}/zyclanium" sig --expect-b3 "${BIN_B3}" | grep -q "D3 binary-self-hash.* = the published hash" \
+	|| die "the packaged binary refused its own published hash (binary_b3)"
 rm -rf "${verify_tmp}" stage
 
 step "done - ${PKG}.tar.gz (${SIGNED})"

@@ -18,10 +18,14 @@ pub fn render_table(rows: &[StatRow], interval_ms: u64) -> String {
     for row in rows.iter().take(20) {
         let rt_ms = row.runtime_ns / 1_000_000;
         let wait_ms = row.wait_ns / 1_000_000;
+        // CPU% is capped at 100.0 (one core): the FIRST tick's
+        // delta spans everything since attach, which can dwarf one
+        // interval - the raw RUNTIME(ms) column carries the truth,
+        // the percentage column stays physically meaningful.
         let pct = if interval_ms == 0 {
             0.0
         } else {
-            (row.runtime_ns as f64 / 1_000_000.0) / (interval_ms as f64) * 100.0
+            ((row.runtime_ns as f64 / 1_000_000.0) / (interval_ms as f64) * 100.0).min(100.0)
         };
         let comm = row.comm.clone().unwrap_or_else(|| "-".to_string());
         out.push_str(&format!(
@@ -197,6 +201,30 @@ mod tests {
         assert!(table.contains("p0"));
         assert!(table.contains("  -"), "a dead pid renders a dash");
         assert_eq!(table.lines().count(), 21, "header + 20 rows");
+    }
+
+    /// The cap law: a first-tick backlog (30s of runtime in a 1s
+    /// interval = 3000%) renders as 100.0 - one core, never a
+    /// physically impossible percentage - while RUNTIME(ms)
+    /// carries the raw truth.
+    #[test]
+    fn cpu_percent_caps_at_one_core() {
+        let rows = vec![StatRow {
+            pid: 1,
+            runtime_ns: 30_000_000_000,
+            wait_ns: 0,
+            comm: Some("backlog".to_string()),
+        }];
+        let table = render_table(&rows, 1000);
+        assert!(
+            table.contains(" 100.0 "),
+            "the capped percentage: {}",
+            table
+        );
+        assert!(
+            table.contains("30000"),
+            "the raw ms survives the cap: {table}"
+        );
     }
 
     /// The footer's every verdict shape: both live, both silent

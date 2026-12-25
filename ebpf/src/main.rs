@@ -58,7 +58,7 @@ use aya_ebpf::{
 #[path = "../../src/ebpf/event.rs"]
 mod event;
 
-use event::{TaskEvent, fork_offsets, loss_slots, stat_offsets, task_kinds};
+use event::{TaskEvent, fork_offsets, loss_slots, page_offsets, stat_offsets, task_kinds};
 
 // The static names ARE the userspace contract (the loader opens
 // each map by name; event::map_names spells the same strings), so
@@ -87,6 +87,53 @@ static loss_stats: Array<AtomicU64> = Array::pinned(loss_slots::SLOTS, 0);
 #[allow(non_upper_case_globals)]
 #[map]
 static runtime_ns: LruPerCpuHashMap<u32, u64> = LruPerCpuHashMap::pinned(16_384, 0);
+
+/// The page-allocation accumulator (ZX8): per-cgroup allocated
+/// PAGES (2^order summed as pages, not events) in an LRU PERCPU
+/// hash. mm_page_alloc fires in the allocating task's own context,
+/// so bpf_get_current_cgroup_id() is the exact attribution - a
+/// RATE (pages/s), not the /proc RSS snapshot. The LRU bounds the
+/// cgroup count (4096 distinct cgroups).
+#[allow(non_upper_case_globals)]
+#[map]
+static page_alloc: LruPerCpuHashMap<u64, u64> = LruPerCpuHashMap::pinned(4096, 0);
+
+/// The ZX8 tap: kmem:mm_page_alloc. The record is `pfn u64@0,
+/// order u32@8` - only `order` is read (stable across 5.15..7.4;
+/// the gfp field that follows widened in 7.4 and is never
+/// touched). The event counts 2^order PAGES per hit, the unit the
+/// "page_alloc/s" rate renders.
+#[tracepoint(name = "mm_page_alloc", category = "kmem")]
+pub fn mm_page_alloc(ctx: TracePointContext) -> u32 {
+    // SAFETY: one bounded record read; the cgroup helper reads the
+    // current task (the allocator itself); the map update is the
+    // per-CPU LRU shape documented on the map above.
+    unsafe {
+        let Ok(order) = ctx.read_at::<u32>(page_offsets::ORDER) else {
+            return 0;
+        };
+        let cgroup_id = bpf_get_current_cgroup_id();
+        if let Some(counter) = loss_stats.get(loss_slots::PAGE_OFFERS) {
+            counter.fetch_add(1, Ordering::Relaxed);
+        }
+        // 2^order pages; order is 0..=10 in practice, the shift is
+        // bounded by u32 so the value cannot exceed u64.
+        let pages: u64 = 1u64 << (order & 31);
+        match page_alloc.get_ptr_mut(&cgroup_id) {
+            Some(slot) => {
+                slot.write_volatile(slot.read_volatile().wrapping_add(pages));
+            }
+            None => {
+                if page_alloc.insert(&cgroup_id, &pages, 0).is_err() {
+                    if let Some(counter) = loss_stats.get(loss_slots::PAGE_OVERFLOW) {
+                        counter.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            }
+        }
+        0
+    }
+}
 
 /// The wait accumulator (ZX6): per-pid runqueue-wait nanoseconds,
 /// the same shape and discipline as `runtime_ns`.

@@ -21,7 +21,15 @@
 //! kernel.sched_schedstats=0 where the static key gates it) — the
 //! footer then says so instead of rendering a silent zero column.
 
+use crate::ebpf::page::{aggregate_u64, read_page_map};
 use crate::error::Result;
+
+// The page-rate renderer is page.rs's public face; re-exported so
+// the run command has one import surface. The dormant lane never
+// renders (its run arm refuses), so the re-export rides the full
+// lane only.
+#[cfg(feature = "ebpf")]
+pub use crate::ebpf::page::render_pages;
 
 // The dormant lane compiles this module without the loader: the
 // map/counter readers below are feature-gated, so the PIN_DIR and
@@ -64,6 +72,13 @@ pub struct Tick {
     pub wait_offers: u64,
     /// Wait map inserts that could not land.
     pub wait_overflow: u64,
+    /// mm_page_alloc events the kernel offered since attach.
+    pub page_offers: u64,
+    /// Page map inserts that could not land.
+    pub page_overflow: u64,
+    /// Pages allocated in this interval, per cgroup (the RATE
+    /// lane: pages/s rendered against the tick length).
+    pub pages: Vec<(u64, u64)>,
 }
 
 /// The per-pid map snapshot the pure core consumes: pid -> one u64
@@ -105,6 +120,8 @@ pub struct StatAggregator {
     previous_runtime: Totals,
     /// Last interval's per-pid wait totals.
     previous_wait: Totals,
+    /// Last interval's per-cgroup page totals.
+    previous_pages: Vec<(u64, u64)>,
     /// The comm cache: pid -> name, filled from /proc, kept for
     /// pids that exit mid-session (their last name renders).
     comms: std::collections::HashMap<u32, String>,
@@ -132,6 +149,11 @@ impl StatAggregator {
             crate::ebpf::event::loss_slots::WAIT_OFFERS,
             crate::ebpf::event::loss_slots::WAIT_OVERFLOW,
         );
+        let (page_offers, page_overflow) = read_stat_counters(
+            crate::ebpf::event::loss_slots::PAGE_OFFERS,
+            crate::ebpf::event::loss_slots::PAGE_OVERFLOW,
+        );
+        let page_cpu = read_page_map()?;
 
         let runtime_deltas = aggregate(&runtime_cpu, &self.previous_runtime);
         let wait_deltas = aggregate(&wait_cpu, &self.previous_wait);
@@ -191,12 +213,23 @@ impl StatAggregator {
         self.previous_runtime = sum_rows(&runtime_cpu);
         self.previous_wait = sum_rows(&wait_cpu);
 
+        // The page lane: per-cgroup interval deltas (pages), the
+        // same aggregate law, keyed by cgroup id.
+        let pages = aggregate_u64(&page_cpu, &self.previous_pages);
+        self.previous_pages = page_cpu
+            .iter()
+            .map(|(key, cpus)| (*key, cpus.iter().fold(0u64, |acc, v| acc.wrapping_add(*v))))
+            .collect();
+
         Ok(Tick {
             rows,
             runtime_offers,
             runtime_overflow,
             wait_offers,
             wait_overflow,
+            page_offers,
+            page_overflow,
+            pages,
         })
     }
 }
@@ -320,13 +353,26 @@ pub fn render_footer(tick: &Tick) -> String {
     } else {
         lines.push(format!("wait: {} events counted, 0 lost", tick.wait_offers));
     }
+    // The page lane's verdict (ZX8).
+    if tick.page_offers == 0 {
+        lines.push("page: the kernel fired no mm_page_alloc events".to_string());
+    } else if tick.page_overflow > 0 {
+        lines.push(format!(
+            "page: {} map inserts overflowed the LRU capacity - rows undercount",
+            tick.page_overflow
+        ));
+    } else {
+        lines.push(format!("page: {} events counted, 0 lost", tick.page_offers));
+    }
     lines.join("\n")
 }
 
-/// The JSON lane for one tick: an array of row objects plus both
-/// lanes' honesty counters. Hand-rolled (the estate's no-serde
-/// law); the comm escaping goes through the same util the exec
-/// lane uses.
+/// The JSON lane for one tick: an array of row objects plus every
+/// lane's honesty counters. Hand-rolled (the estate's no-serde
+/// law, and the repo's own rule: built by push_str concatenation,
+/// never by brace-escaping a format string — a mismatched `}`
+/// here once cost a whole session); the comm escaping goes through
+/// the same util the exec lane uses.
 pub fn render_json(tick: &Tick) -> String {
     let items: Vec<String> = tick
         .rows
@@ -343,14 +389,31 @@ pub fn render_json(tick: &Tick) -> String {
             )
         })
         .collect();
-    format!(
-        "{{\"stats\":{{\"rows\":[{}],\"runtime\":{{\"events_offered\":{},\"map_overflow\":{}}},\"wait\":{{\"events_offered\":{},\"map_overflow\":{}}}}}}}",
-        items.join(","),
-        tick.runtime_offers,
-        tick.runtime_overflow,
-        tick.wait_offers,
-        tick.wait_overflow
-    )
+    let page_rows: Vec<String> = tick
+        .pages
+        .iter()
+        .take(10)
+        .map(|(cg, p)| format!("{{\"cgroup\":{cg},\"pages\":{p}}}"))
+        .collect();
+    let mut out = String::with_capacity(256 + items.len() * 48);
+    out.push_str("{\"stats\":{\"rows\":[");
+    out.push_str(&items.join(","));
+    out.push_str("],\"runtime\":{\"events_offered\":");
+    out.push_str(&tick.runtime_offers.to_string());
+    out.push_str(",\"map_overflow\":");
+    out.push_str(&tick.runtime_overflow.to_string());
+    out.push_str("},\"wait\":{\"events_offered\":");
+    out.push_str(&tick.wait_offers.to_string());
+    out.push_str(",\"map_overflow\":");
+    out.push_str(&tick.wait_overflow.to_string());
+    out.push_str("},\"page\":{\"events_offered\":");
+    out.push_str(&tick.page_offers.to_string());
+    out.push_str(",\"map_overflow\":");
+    out.push_str(&tick.page_overflow.to_string());
+    out.push_str(",\"rows\":[");
+    out.push_str(&page_rows.join(","));
+    out.push_str("]}}}");
+    out
 }
 
 #[cfg(test)]
@@ -430,6 +493,9 @@ mod tests {
             runtime_overflow: 0,
             wait_offers: 80,
             wait_overflow: 0,
+            page_offers: 60,
+            page_overflow: 0,
+            pages: vec![(7, 1200)],
         };
         let footer = render_footer(&both_live);
         assert!(footer.contains("runtime: 100 events counted, 0 lost"));
@@ -446,10 +512,17 @@ mod tests {
             runtime_overflow: 5,
             wait_offers: 80,
             wait_overflow: 2,
+            page_offers: 60,
+            page_overflow: 1,
+            pages: vec![],
         };
         let footer = render_footer(&overflowing);
         assert!(footer.contains("runtime: 5 map inserts overflowed"));
         assert!(footer.contains("wait: 2 map inserts overflowed"));
+        let live_footer = render_footer(&both_live);
+        assert!(live_footer.contains("page: 60 events counted"));
+        assert!(crate::ebpf::page::render_pages(&[(7, 1200)], 1000).contains("cgroup 7: 1200/s"));
+        assert!(crate::ebpf::page::render_pages(&[], 1000).contains("none this interval"));
     }
 
     /// The JSON lane: the exact shape (rows array with both lanes,
@@ -475,6 +548,9 @@ mod tests {
             runtime_overflow: 1,
             wait_offers: 40,
             wait_overflow: 0,
+            page_offers: 30,
+            page_overflow: 0,
+            pages: vec![(7, 500)],
         };
         let json = render_json(&tick);
         assert!(
@@ -489,6 +565,7 @@ mod tests {
             "a dead pid's comm is empty: {json}"
         );
         assert!(json.contains("\"runtime\":{\"events_offered\":99,\"map_overflow\":1}"));
+        assert!(json.contains("\"page\":{\"events_offered\":30,\"map_overflow\":0,\"rows\":[{\"cgroup\":7,\"pages\":500}]}"));
         assert!(json.contains("\"wait\":{\"events_offered\":40,\"map_overflow\":0}"));
     }
 }

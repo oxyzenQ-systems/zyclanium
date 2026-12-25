@@ -55,7 +55,7 @@ both.
 | sched_stat_wait | ZX6 (shipped) | runqueue wait (the WAIT column) |
 | sched_process_fork | ZX7 (shipped) | the tree's edges (parent->child) |
 | sched_process_exit | ZX7 (shipped) | post-mortem rows |
-| mm_page_alloc | later | page allocation pressure |
+| mm_page_alloc | ZX8 (shipped) | page-allocation rate per cgroup (pages/s) |
 | block I/O | later | block I/O per cgroup (block_bio_queue lane) |
 
 every probe lands with the same discipline: one tracepoint,
@@ -83,6 +83,21 @@ kernel.sched_schedstats=0 where the static key gates it) and
 RUNTIME_OVERFLOW (map inserts that could not land; the rows
 undercount by exactly that count). both surface in `status` (text
 and --print-json) and the table's footer.
+
+## the ZX8 page lane (shipped)
+
+mm_page_alloc fires in the allocating task's own context, so
+bpf_get_current_cgroup_id() is the exact attribution. the probe
+reads ONLY order@8 from the record (pfn u64@0 precedes it; gfp
+follows and WIDENED from gfp_t/u32 to unsigned long/u64 in v7.4 -
+nothing after `order` is ever touched, which is why the ABI holds
+from 5.15 through 7.4). each hit adds 2^order PAGES into
+`page_alloc`, a pinned Lru per-CPU hash keyed by cgroup id (4096
+rows): a rate (pages/s per cgroup), not the /proc RSS snapshot.
+the honesty pair (PAGE_OFFERS / PAGE_OVERFLOW) rides the loss
+array; the default run prints the page_alloc line (top cgroups,
+pages/s); status + --print-json carry the pair and the per-cgroup
+rows.
 
 the attribution scope, honestly: the runtime map is keyed by pid
 (the task id), not tgid — the kernel tracepoint record carries pid

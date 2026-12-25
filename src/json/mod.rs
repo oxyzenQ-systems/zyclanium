@@ -56,6 +56,8 @@ pub fn status_json(
     runtime_overflow: u64,
     wait_offers: u64,
     wait_overflow: u64,
+    page_offers: u64,
+    page_overflow: u64,
 ) -> String {
     let state_str = match state {
         PinState::Complete => "attached",
@@ -71,7 +73,8 @@ pub fn status_json(
         ",\"offered\":{offered},\"dropped\":{dropped},\"submitted\":{submitted},\
          \"invariant_holds\":{invariant},\
          \"runtime\":{{\"offers\":{runtime_offers},\"overflow\":{runtime_overflow}}},\
-         \"wait\":{{\"offers\":{wait_offers},\"overflow\":{wait_overflow}}}}}}}"
+         \"wait\":{{\"offers\":{wait_offers},\"overflow\":{wait_overflow}}},\
+         \"page\":{{\"offers\":{page_offers},\"overflow\":{page_overflow}}}}}}}"
     ));
     out
 }
@@ -113,7 +116,7 @@ mod tests {
 
     #[test]
     fn status_shapes() {
-        let attached = status_json(10, 1, 9, true, PinState::Complete, 500, 0, 300, 2);
+        let attached = status_json(10, 1, 9, true, PinState::Complete, 500, 0, 300, 2, 900, 0);
         assert!(attached.contains("\"tap\":\"attached\""));
         assert!(attached.contains("\"offered\":10"));
         assert!(attached.contains("\"dropped\":1"));
@@ -125,6 +128,10 @@ mod tests {
         assert!(
             attached.contains("\"wait\":{\"offers\":300,\"overflow\":2}"),
             "the wait honesty pair rides the status JSON: {attached}"
+        );
+        assert!(
+            attached.contains("\"page\":{\"offers\":900,\"overflow\":0}"),
+            "the page honesty pair rides the status JSON: {attached}"
         );
         let detached = status_json_detached();
         assert_eq!(detached, "{\"status\":{\"tap\":\"detached\"}}");

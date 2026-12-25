@@ -80,10 +80,16 @@ pub mod loss_slots {
     /// The wait map's failed inserts (ZX6); same law as
     /// RUNTIME_OVERFLOW.
     pub const WAIT_OVERFLOW: u32 = 6;
+    /// The page-alloc probe's offers (ZX8): mm_page_alloc events
+    /// the kernel handed the tap. Fires in the allocating task's
+    /// own context, so the cgroup attribution is exact.
+    pub const PAGE_OFFERS: u32 = 7;
+    /// The page-alloc map's failed inserts (ZX8).
+    pub const PAGE_OVERFLOW: u32 = 8;
     /// The array's total length (kernel-lane constant: the tap's
     /// Array::with_max_entries reads it; userspace tests assert it).
     #[allow(dead_code)]
-    pub const SLOTS: u32 = 7;
+    pub const SLOTS: u32 = 9;
 }
 
 /// The tagged lifecycle record (ZX7): one ring, three kinds. The
@@ -158,6 +164,18 @@ pub mod fork_offsets {
     pub const EXIT_PID: usize = 16;
 }
 
+/// The mm_page_alloc record offsets (verified against v5.15,
+/// v6.12 and v7.4 sources): pfn u64@0, order u32@8 — only `order`
+/// is read; gfp_flags widened from gfp_t(u32) to unsigned
+/// long(u64) in v7.4, which is why nothing after `order` is ever
+/// touched. The cgroup comes from the current-task helper (the
+/// tracepoint fires in the allocating task's own context).
+#[allow(dead_code)]
+pub mod page_offsets {
+    /// `order` in the mm_page_alloc record (after pfn u64).
+    pub const ORDER: usize = 8;
+}
+
 /// The map names — the pin-name contract with the loader. The
 /// statics in the kernel tap and the `take_map` calls in the
 /// userspace loader both spell exactly these strings. The kernel
@@ -175,6 +193,8 @@ pub mod map_names {
     pub const RUNTIME: &str = "runtime_ns";
     /// The wait nanoseconds per-CPU hash (ZX6).
     pub const WAIT: &str = "wait_ns";
+    /// The page-allocation per-cgroup per-CPU hash (ZX8).
+    pub const PAGE: &str = "page_alloc";
 }
 
 /// The tracepoint record offsets the probes read (the ABI contract
@@ -264,7 +284,7 @@ mod tests {
         // The runtime arm of the slot law (the ebpf crate's build
         // carries the kernel-side Array bound; this test pins the
         // userspace mirror).
-        assert_eq!(loss_slots::SLOTS, 7);
+        assert_eq!(loss_slots::SLOTS, 9);
         assert_ne!(loss_slots::OFFERED, loss_slots::DROPPED);
         assert_ne!(loss_slots::OFFERED, loss_slots::SUBMITTED);
         assert_ne!(loss_slots::DROPPED, loss_slots::SUBMITTED);
@@ -277,6 +297,11 @@ mod tests {
             loss_slots::WAIT_OFFERS,
             loss_slots::WAIT_OVERFLOW,
             "the wait pair must be distinct slots"
+        );
+        assert_ne!(
+            loss_slots::PAGE_OFFERS,
+            loss_slots::PAGE_OVERFLOW,
+            "the page pair must be distinct slots"
         );
         // The bound law rides the ebpf crate's Array definition
         // (SLOTS is the max_entries); the userspace mirror checks
@@ -292,8 +317,11 @@ mod tests {
             loss_slots::RUNTIME_OVERFLOW,
             loss_slots::WAIT_OFFERS,
             loss_slots::WAIT_OVERFLOW,
+            loss_slots::PAGE_OFFERS,
+            loss_slots::PAGE_OVERFLOW,
         ];
         assert!(slots.iter().all(|s| *s < loss_slots::SLOTS));
+        assert_eq!(page_offsets::ORDER, 8);
         // The stat-offset contract: comm[16] leads every sched
         // record, pid rides 16, the u64 stat value 24 (pinned
         // against the kernel sources; see stat_offsets' doc).

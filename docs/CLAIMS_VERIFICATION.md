@@ -53,6 +53,9 @@ the capability does not exist yet and the binary says so.
 | the wait lane shows real wait under contention | the witness battery: 16 CPU burners on the VM's 4 cores -> total WAIT > 100ms across the table, status wait offers > 0; the offers==0 row reports the gated-off kernel honestly instead of faking | CI (the kernel-witnesses lane) |
 | the lifecycle lane (fork/exit) is source-verified and ABI-pinned | the fork record (parent_pid@16, child_comm@20, child_pid@36) and exit record (comm@0, pid@16) byte-compared across v5.15/v6.8/v6.12/v7.4; the 48-byte TaskEvent ring record layout is unit-pinned (kind@0, ts@8, cgroup@16, tgid@24, pid@28, comm@32) | sandbox, live (the sources) + CI |
 | the lifecycle stream shows real forks and exits | the witness battery: a `bash -c 'a & b & wait'` session yields >= 2 fork and >= 2 exit events on the -v stream | CI (the kernel-witnesses lane) |
+| the page lane's ABI is source-verified | mm_page_alloc's order field sits at offset 8 across v5.15/v6.12/v7.4 (pfn u64@0 first; the gfp field after order WIDENED u32->u64 in v7.4 and is never read); the probe counts 2^order pages per hit | sandbox, live (the sources) |
+| the page map is the honest shape | `cargo test` (aya-obj parse lane): page_alloc is BPF_MAP_TYPE_LRU_PERCPU_HASH (10) with ByName pinning; 6 programs in the object | sandbox + CI |
+| the page lane shows real allocation under load | the witness battery: a 64MiB dd moves the page offers counter (offers > 0); the footer's silent/overflow verdicts unit-pinned | CI (the kernel-witnesses lane) |
 | the stat aggregator's laws hold (both lanes) | `cargo test ebpf::runtime`: per-CPU sum, interval diff, vanished-pid, wrap-safety, both-lane join, footer verdicts (live/silent/overflow), render + JSON shapes | sandbox + CI |
 
 ## pending (design exists, capability does not; the binary refuses honestly)

@@ -16,6 +16,9 @@ pub mod loader;
 // every lane still compiles and runs the unit tests.
 #[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 pub mod runtime;
+// The page lane rides the runtime module's Tick; same dormant note.
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
+pub mod page;
 
 /// The public pin-state triage (filesystem-only: no aya needed, so
 /// it lives outside the feature gate — doctor/status must work in
@@ -45,6 +48,7 @@ pub fn pin_state() -> PinState {
         pins::WAIT,
         pins::FORK_PROGRAM,
         pins::EXIT_PROGRAM,
+        pins::PAGE,
     ];
     let present = names.iter().filter(|n| pin_dir.join(n).exists()).count();
     match present {
@@ -111,6 +115,15 @@ pub mod pins {
     /// The exit probe's link pin (ZX7); same dormant-lane note.
     #[allow(dead_code)]
     pub const EXIT_LINK: &str = "exit_tap_link";
+    /// The page-alloc probe's program pin (ZX8); same note.
+    #[allow(dead_code)]
+    pub const PAGE_PROGRAM: &str = "page_tap";
+    /// The page-alloc probe's link pin (ZX8); same note.
+    #[allow(dead_code)]
+    pub const PAGE_LINK: &str = "page_tap_link";
+    /// The page-alloc per-cgroup hash pin (ZX8); same note.
+    #[allow(dead_code)]
+    pub const PAGE: &str = "page_alloc";
 }
 
 /// Which eBPF lane this binary carries.
@@ -175,6 +188,7 @@ pub fn attach_pair(prog_name: &str) -> (&'static str, &'static str) {
         "sched_stat_wait" => ("sched", "sched_stat_wait"),
         "sched_process_fork" => ("sched", "sched_process_fork"),
         "sched_process_exit" => ("sched", "sched_process_exit"),
+        "mm_page_alloc" => ("kmem", "mm_page_alloc"),
         other => panic!("attach_pair: no tracepoint pair for program {other:?}"),
     }
 }
@@ -275,5 +289,8 @@ mod tests {
         assert_eq!(pins::FORK_LINK, "fork_tap_link");
         assert_eq!(pins::EXIT_PROGRAM, "exit_tap");
         assert_eq!(pins::EXIT_LINK, "exit_tap_link");
+        assert_eq!(pins::PAGE_PROGRAM, "page_tap");
+        assert_eq!(pins::PAGE_LINK, "page_tap_link");
+        assert_eq!(pins::PAGE, "page_alloc");
     }
 }

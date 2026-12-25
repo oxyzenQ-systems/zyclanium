@@ -24,7 +24,7 @@ one.
 
 | command | what it does | M0a |
 |---|---|---|
-| (none) | the stat table (ZX5+ZX6): per-task CPU time AND runqueue wait (PID, CPU%, RUNTIME(ms), WAIT(ms), COMM) aggregated from sched_stat_runtime + sched_stat_wait, refreshed every --realtime seconds; -v adds the exec-event stream after each tick | live |
+| (none) | the stat table (ZX5-ZX8): per-task CPU time AND runqueue wait (PID, CPU%, RUNTIME(ms), WAIT(ms), COMM) plus the per-cgroup page_alloc rate line, refreshed every --realtime seconds; -v adds the lifecycle event stream (exec/fork/exit) after each tick | live |
 | attach | plant the tap (root) | live |
 | detach | sweep the tap (root) | live |
 | status | pin estate, counters, loss certificate | live |

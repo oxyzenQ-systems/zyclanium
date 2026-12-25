@@ -44,6 +44,10 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
                 crate::ebpf::runtime::render_table(&tick.rows, interval_ms)
             );
             println!("{}", crate::ebpf::runtime::render_footer(&tick));
+            println!(
+                "{}",
+                crate::ebpf::runtime::render_pages(&tick.pages, interval_ms)
+            );
         }
         if verbose {
             drain_exec_events();

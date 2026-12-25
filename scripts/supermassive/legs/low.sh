@@ -78,20 +78,37 @@ fi
 
 # -- the live lifecycle (the point of the lane) -------------------------
 
-check_contains "attach plants the tap" "attached: sched tap (exec + fork + exit + runtime + wait) pinned" 0 "$BIN" attach
+check_contains "attach plants the tap" "attached: sched+kmem tap (exec, fork, exit, runtime, wait, page-alloc) pinned" 0 "$BIN" attach
 
 # the nine pins landed under the pin dir (ZX5+ZX6: 3 programs, 3
 # links, 4 maps... plus the events ring and loss array named by
 # their map pins - the count is programs+links+maps: 3+3+4 = 10
 # files, but tap/tap_link count once; the enumeration IS the law)
 PINS=0
-for pin in tap tap_link runtime_tap runtime_tap_link wait_tap wait_tap_link fork_tap fork_tap_link exit_tap exit_tap_link exec_events loss_stats runtime_ns wait_ns; do
+for pin in tap tap_link runtime_tap runtime_tap_link wait_tap wait_tap_link fork_tap fork_tap_link exit_tap exit_tap_link page_tap page_tap_link exec_events loss_stats runtime_ns wait_ns page_alloc; do
 	[ -e "/sys/fs/bpf/zyclanium/$pin" ] && PINS=$((PINS + 1))
 done
-if [ "$PINS" -eq 14 ]; then
-	row "all fourteen pins landed under /sys/fs/bpf/zyclanium" PASS
+if [ "$PINS" -eq 17 ]; then
+	row "all seventeen pins landed under /sys/fs/bpf/zyclanium" PASS
 else
-	row "all fourteen pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 14"
+	row "all seventeen pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 17"
+fi
+
+# ZX8 page-alloc evidence: an allocation-heavy workload must move
+# the page map; the status must show page offers > 0.
+rm -f /tmp/witness-page.log
+(timeout 5 "$BIN" > /tmp/witness-page.log 2>&1) &
+PAGE_READER=$!
+sleep 1
+dd if=/dev/zero of=/tmp/witness-page.bin bs=1M count=64 oflag=direct 2>/dev/null ||
+	dd if=/dev/zero of=/tmp/witness-page.bin bs=1M count=64 2>/dev/null || true
+rm -f /tmp/witness-page.bin
+sleep 2
+wait "$PAGE_READER" || true
+if "$BIN" status | grep -qE 'page: offers=[1-9]'; then
+	row "the page-alloc tracepoint fired on this kernel (mm_page_alloc offers > 0)" PASS
+else
+	row "the page-alloc tracepoint fired on this kernel (mm_page_alloc offers > 0)" FAIL "offers stayed zero"
 fi
 
 # ZX7 fork/exit evidence: a `bash -c 'a & b & wait'` session must

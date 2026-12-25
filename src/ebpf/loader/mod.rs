@@ -111,6 +111,7 @@ pub fn attach(verbose: bool) -> Result<String> {
         ("sched_stat_wait", pins::WAIT_PROGRAM, pins::WAIT_LINK),
         ("sched_process_fork", pins::FORK_PROGRAM, pins::FORK_LINK),
         ("sched_process_exit", pins::EXIT_PROGRAM, pins::EXIT_LINK),
+        ("mm_page_alloc", pins::PAGE_PROGRAM, pins::PAGE_LINK),
     ];
     for (prog_name, prog_pin, link_pin) in probes {
         attach_one(&mut ebpf, prog_name, pin_dir, prog_pin, link_pin)?;
@@ -123,6 +124,7 @@ pub fn attach(verbose: bool) -> Result<String> {
         (event::map_names::LOSS, pins::LOSS),
         (event::map_names::RUNTIME, pins::RUNTIME),
         (event::map_names::WAIT, pins::WAIT),
+        (event::map_names::PAGE, pins::PAGE),
     ] {
         if !pin_dir.join(pin).exists() {
             fail(pin_dir);
@@ -139,7 +141,7 @@ pub fn attach(verbose: bool) -> Result<String> {
     chown_pins_to_invoking_user(pin_dir);
 
     Ok(
-        "attached: sched tap (exec + fork + exit + runtime + wait) pinned under {PIN_DIR} (5 programs, 5 links, 4 maps)"
+        "attached: sched+kmem tap (exec, fork, exit, runtime, wait, page-alloc) pinned under {PIN_DIR} (6 programs, 6 links, 5 maps)"
             .to_string(),
     )
 }

@@ -21,9 +21,10 @@ pub fn escape(s: &str) -> String {
             // The terminal-safety control set: C0 (U+0000..U+001F),
             // DEL (U+007F), and ALL of C1 (U+0080..U+009F - the
             // single-byte CSI/OSC class, the sharpest end of the
-            // CWE-150 stick). The family contract
-            // (comm_to_json_string escapes 0x7f and every non-ASCII
-            // byte explicitly) and the fuzz lane agree. Found by the
+            // CWE-150 stick). Every other character rides raw (valid
+            // UTF-8 is valid JSON); the kernel-byte display lane
+            // has its own gate (util::comm_to_display). The fuzz
+            // lane agrees. Found by the
             // fuzz lane, night-masterzen-1: first `|\t\x7f"\t"\t|`
             // leaked DEL raw (the < 0x20 arm missed it), then
             // `\t\u{9b}` leaked C1 CSI raw (the same arm missed

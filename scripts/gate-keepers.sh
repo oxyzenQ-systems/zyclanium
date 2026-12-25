@@ -31,6 +31,9 @@
 #  16. Doc links (check-doc-links.sh: every relative Markdown link
 run_gate "scale claims" bash scripts/gates/check-scale-claims.sh
 #      resolves to a tracked file or directory)
+#  17b. Harness references (check-harness-refs.py: every item the
+#      proofs and fuzz harnesses reach through an included module is
+#      still a pub item of the included file)
 #  17. Evidence manifest (check-evidence-manifest.sh: the manifest
 #      covers the tree and the generator reproduces it)
 
@@ -68,6 +71,7 @@ run_gate "fuzz-includes" bash scripts/gates/check-fuzz-includes.sh
 run_gate "prebuilt-parity" bash scripts/gates/check-prebuilt-parity.sh
 run_gate "branding-law" bash scripts/gates/check-branding-law.sh
 run_gate "doc-links" bash scripts/gates/check-doc-links.sh
+run_gate "harness-refs" python3 scripts/gates/check-harness-refs.py
 run_gate "evidence-manifest" bash scripts/gates/check-evidence-manifest.sh
 
 echo "--- gate: sh-syntax"

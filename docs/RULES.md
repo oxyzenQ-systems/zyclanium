@@ -114,7 +114,11 @@ the crate sources are restricted (deny.toml's sources section).
 every fuzz target reaches the code it protects through `#[path]`
 includes of REAL tracked src/ files - the same bytes the binary
 ships (check-fuzz-includes.sh holds it). a harness that copies
-grammar proves nothing about the binary. the pure cores must stay
+grammar proves nothing about the binary. the proofs and fuzz
+harnesses are compiled only in their own CI lanes, so
+`scripts/gates/check-harness-refs.py` holds the reference law before
+every commit: an item a harness reaches through an included module
+must still be a pub item of the included file. the pure cores must stay
 std-only and crate-import-free; extracting a pure core
 (src/json/escape.rs) is the pattern, inventing a lib target is
 not. the grown corpus stays untracked (a seed is a contract, a

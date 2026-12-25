@@ -4,7 +4,8 @@
 //! Fuzz target: the JSON string escaper (night-masterzen-1).
 //!
 //! [`escape::escape`] is the one writer every string rides when it
-//! enters a zyclanium JSON lane (status, sig, doctor). Its contract,
+//! enters a zyclanium JSON lane (status, doctor, the focused views,
+//! the snapshot). Its contract,
 //! asserted on every input the fuzzer invents:
 //!
 //! 1. The output is one JSON string literal: quoted at both ends,
@@ -65,7 +66,7 @@ fuzz_target!(|data: &str| {
 
     // Property 1: the literal shape (quoted, no raw control byte;
     // non-ASCII rides raw, which is valid JSON - the kernel-byte
-    // lane escapes it separately, in comm_to_json_string).
+    // lane never reaches the writer: it reads as UTF-8 text first).
     assert!(
         escaped.starts_with('"') && escaped.ends_with('"') && escaped.len() >= 2,
         "escape lost its quoting: {escaped:?} (input {data:?})",

@@ -17,7 +17,7 @@
 
 use proptest::prelude::*;
 
-use crate::{blake3_core, util_core};
+use crate::{blake3_core, escape_core, util_core};
 
 /// The exhaustion budget: 4096 cases per law per run (the owner's
 /// night-focus-1 ask, the zejtron lane's own number).
@@ -76,18 +76,24 @@ proptest! {
     }
 }
 
-// -- The comm sanitizer's JSON law ------------------------------------------
+// -- The JSON writer's string law -------------------------------------------
+//
+// The binary's JSON lane reads a comm as UTF-8 text (/proc/<pid>/comm;
+// bytes that are not UTF-8 never reach the writer) and every string
+// rides `escape`. The laws below drive that exact gate with hostile
+// input: the raw bytes read the way a lossy read hands them over.
 
 proptest! {
     #![proptest_config(config())]
 
-    /// The JSON arm: the value between its quotes never carries a
-    /// raw metacharacter - every quote and backslash is escaped,
-    /// every control byte rides its \\u form. A hostile comm cannot
-    /// break out of the JSON document.
+    /// The value between its quotes never carries a raw control
+    /// character (C0, DEL, or the C1 escape class), a raw quote, or
+    /// a stray backslash. A hostile name cannot break out of the
+    /// JSON document or smuggle a terminal escape through it.
     #[test]
     fn json_value_never_carries_a_raw_metachar(bytes in comm()) {
-        let out = util_core::comm_to_json_string(&bytes);
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        let out = escape_core::escape(&text);
         assert!(out.starts_with('"') && out.ends_with('"'), "the quotes: {out:?}");
         let inner = &out[1..out.len() - 1];
         let mut chars = inner.chars();
@@ -95,29 +101,28 @@ proptest! {
             match ch {
                 '"' => panic!("a raw quote rode the JSON value: {out:?}"),
                 '\\' => match chars.next() {
-                    Some('"' | '\\' | 'u') => {}
+                    Some('"' | '\\' | 'n' | 'r' | 't' | 'u') => {},
                     other => panic!("a stray backslash: {other:?} in {out:?}"),
                 },
-                ch if (ch as u32) < 0x20 || ch as u32 == 0x7f => {
-                    panic!("a raw control byte {ch:?} rode the value: {out:?}")
+                ch if ch.is_control() => {
+                    panic!("a raw control character {ch:?} rode the value: {out:?}")
                 }
                 _ => {}
             }
         }
     }
 
-    /// A printable, metacharacter-free comm is the identity between
-    /// the quotes (the clean path the reader sees).
+    /// Printable, metacharacter-free text is the identity between
+    /// the quotes (the clean path a reader sees).
     #[test]
-    fn json_keeps_clean_comms(
+    fn json_keeps_clean_text(
         clean in proptest::collection::vec(
             (0x20u8..=0x7e).prop_filter("no metacharacters", |&b| b != b'"' && b != b'\\'),
             0..=util_core::TASK_COMM_LEN
         )
     ) {
-        let want = String::from_utf8(clean.clone()).expect("printable ASCII is UTF-8");
-        let out = util_core::comm_to_json_string(&clean);
-        assert_eq!(&out[1..out.len() - 1], want);
+        let want = String::from_utf8(clean).expect("printable ASCII is UTF-8");
+        assert_eq!(escape_core::escape(&want), format!("\"{want}\""));
     }
 }
 

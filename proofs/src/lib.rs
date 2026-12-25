@@ -23,8 +23,8 @@
 // The harness modules consume these, never their own copies.
 
 /// The userspace tree's shared helpers: the comm-bytes sanitizer
-/// (every kernel string that crosses into the terminal or a JSON
-/// line goes through it) and the bounded integer parser.
+/// (every kernel string that crosses into the terminal goes
+/// through it) and the bounded integer parser.
 #[path = "../../src/util/mod.rs"]
 pub mod util_core;
 
@@ -32,6 +32,11 @@ pub mod util_core;
 /// provenance module include - one implementation, three binaries).
 #[path = "../../build/blake3.rs"]
 pub mod blake3_core;
+
+/// The JSON string escaper (the writer's one gate for every
+/// string that enters a JSON lane).
+#[path = "../../src/json/escape.rs"]
+pub mod escape_core;
 
 #[cfg(test)]
 mod property_tests;

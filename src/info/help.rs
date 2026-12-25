@@ -221,8 +221,10 @@ const SYSTEM_BLOCKS: &[Block] = &[
         topic: Some("--check-update"),
         synopsis: "zyclanium --check-update",
         lines: &[
-            "Check for a newer release.",
-            "M0a: refuses honestly today - the network lane is a later milestone.",
+            "One plain-HTTP exchange with the release host; says in words",
+            "whether a newer release exists. Refuses as root (retry without",
+            "sudo), and exits 1 when it cannot read the version - the",
+            "release host requires TLS, which this build does not carry.",
         ],
         examples: &[],
     },
@@ -251,7 +253,7 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
     ),
     (
         "--check-update",
-        "Check for a newer release (M0a: honest refusal)",
+        "Check for a newer release (plain HTTP; refuses as root)",
         None,
     ),
     ("-v, --verbose", "Verbose traces", None),

@@ -411,7 +411,16 @@ if [ "${STATUS_JSON:0:19}" = '{"status":{"block":' ]; then
 else
 	row "status --print-json writes its keys in sorted order" FAIL "${STATUS_JSON:0:60}"
 fi
-check_contains "--check-update refuses honestly" "not implemented in M0a" 1 "$BIN" --check-update
+# --check-update runs a real plain-HTTP exchange, and refuses as
+# root BEFORE any socket opens (this battery runs as root: the
+# refusal is the row; the loopback 200 / redirect / TLS paths ride
+# the unit suite, the live-host TLS refusal rides test.py rootless).
+check_contains "--check-update refuses as root with the reason" "running as root" 1 "$BIN" --check-update
+check_jq "the root refusal under --print-json is a JSON error object" '.error | (.exit_code == 1) and (.message | contains("running as root"))' 1 \
+	"$BIN" --check-update --print-json
+# --reset-terminal: exit 0, the cursor-restore and clear layers on
+# stdout, nothing else on stdout after them.
+check_contains "--reset-terminal exits 0 with the cursor restored" "$(printf '\033[?25h')" 0 "$BIN" --reset-terminal
 check_contains "a bad flag is a usage error (exit 2)" "not one of rgb256|oklab|legacy" 2 "$BIN" --force-color nope
 check_contains "an out-of-range value is a usage error" "out of range" 2 "$BIN" --realtime 0
 

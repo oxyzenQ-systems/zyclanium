@@ -18,7 +18,7 @@ the capability does not exist yet and the binary says so.
 | range enforcement (realtime 1..30, depth 1..6) | `zyclanium --realtime 0` -> exit 2 | sandbox, live |
 | theme names validated against the locked sets | `zyclanium --theme-colors nope status` -> exit 2 | sandbox, live |
 | honest refusal: show-process/show-cgroup/list | `zyclanium show-process 1` -> exit 1, refusal text | sandbox, live |
-| honest refusal: --check-update | `zyclanium --check-update` -> exit 1 | sandbox, live |
+| --check-update is a real, honest release check | `zyclanium --check-update` as root -> exit 1, "running as root" (the witness battery, root); unprivileged against the live host -> exit 1, "requires TLS" (GitHub answers plain HTTP with a 301 to https; `git ls-remote --tags` shows no release tags yet); the unit suite drives the whole lane against a loopback listener: a 200 release body, a same-scheme redirect, the https redirect, a 404, an unreadable body, a closed port, and the root law as a pure function | sandbox + CI |
 | doctor names kernel floor violations | `zyclanium doctor` on a 5.10 host -> the kernel row names the 5.15 minimum, `eBPF: NOT SUPPORTED`, a kernel warning, exit 1 | sandbox, live |
 | status reports detached honestly | `zyclanium status` -> "detached", exit 0 | sandbox, live |
 | --print-json emits valid, sorted-key JSON (status, doctor, show-process, show-cgroup, the default run's one-shot snapshot) | the writer's unit laws (keys sorted whatever the insertion order; byte-exact pins of every shape); the integration battery parses each rootless surface with Python's json and asserts sorted keys at every depth; the witness battery runs jq filters on the live-tap surfaces (snapshot, show-process subtree, the JSON error object) | sandbox + CI |

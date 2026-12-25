@@ -109,8 +109,12 @@ end-to-end with one probe:
 - `zyclanium status` - attach/pin state, event counter, loss
   certificate (ringbuf reserve failures), all read from the pinned
   maps.
-- `zyclanium -V`, `--help`, `sig`, `--check-update` (honest stub),
-  `--print-json` on the one-shot commands above.
+- `zyclanium -V`, `--help`, `sig`, `--print-json` on the one-shot
+  commands above.
+- `zyclanium --check-update` - one plain-HTTP exchange with the
+  release host, refused as root. GitHub redirects plain HTTP to
+  https and this build carries no TLS stack, so today the command
+  exits 1 and names that limit rather than guessing a version.
 - `zyclanium --reset-terminal` - the emergency 5-layer terminal
   recovery for a terminal a dead TUI left broken.
 - `./scripts/build.sh package` - the release package lane: build

@@ -192,3 +192,123 @@ fn the_json_lane_is_one_sorted_object_per_surface() {
     assert!(out.stdout.is_empty());
     assert!(!out.stderr.is_empty());
 }
+
+/// The capability ladder in the BUILT binary (ZX23): `--help` is
+/// the inked surface, so the bytes a pipe receives under each
+/// environment name the rung the binary picked. Without a force
+/// promise a piped stdout carries zero escape bytes whatever TERM
+/// and COLORTERM say; NO_COLOR and CLICOLOR=0 silence even the
+/// promise; the promise then renders the rung the environment
+/// names - 24-bit RGB, the 256 cube, or the classic 16 slots.
+#[test]
+fn the_color_ladder_in_the_built_binary() {
+    let esc = "\x1b";
+    /// One environment row: the variables, the label, the rung the
+    /// bytes must show ("plain" = zero escapes).
+    struct Row {
+        envs: &'static [(&'static str, &'static str)],
+        label: &'static str,
+        rung: &'static str,
+    }
+    let cases: &[Row] = &[
+        Row {
+            envs: &[],
+            label: "unset",
+            rung: "plain",
+        },
+        Row {
+            envs: &[("TERM", "xterm-256color")],
+            label: "xterm-256color",
+            rung: "plain",
+        },
+        Row {
+            envs: &[("TERM", "xterm"), ("COLORTERM", "truecolor")],
+            label: "truecolor",
+            rung: "plain",
+        },
+        Row {
+            envs: &[("TERM", "dumb")],
+            label: "dumb",
+            rung: "plain",
+        },
+        Row {
+            envs: &[
+                ("TERM", "xterm"),
+                ("COLORTERM", "truecolor"),
+                ("NO_COLOR", "1"),
+            ],
+            label: "truecolor + NO_COLOR=1",
+            rung: "plain",
+        },
+        Row {
+            envs: &[
+                ("TERM", "xterm"),
+                ("COLORTERM", "truecolor"),
+                ("CLICOLOR", "0"),
+            ],
+            label: "truecolor + CLICOLOR=0",
+            rung: "plain",
+        },
+        Row {
+            envs: &[
+                ("TERM", "xterm"),
+                ("COLORTERM", "truecolor"),
+                ("CLICOLOR_FORCE", "1"),
+            ],
+            label: "truecolor + CLICOLOR_FORCE=1",
+            rung: "truecolor",
+        },
+        Row {
+            envs: &[("TERM", "xterm-256color"), ("CLICOLOR_FORCE", "1")],
+            label: "256color + CLICOLOR_FORCE=1",
+            rung: "256",
+        },
+        Row {
+            envs: &[("TERM", "dumb"), ("CLICOLOR_FORCE", "1")],
+            label: "dumb + CLICOLOR_FORCE=1",
+            rung: "16",
+        },
+    ];
+    for case in cases {
+        let mut cmd = binary();
+        cmd.args(["--help"]).env_clear();
+        for (key, value) in case.envs {
+            cmd.env(key, value);
+        }
+        let out = cmd.output().expect("the binary must launch");
+        let text = String::from_utf8_lossy(&out.stdout).to_string();
+        let label = format!(
+            "TERM={} ({} escapes)",
+            case.label,
+            text.matches(esc).count()
+        );
+        assert!(out.status.success(), "--help exits 0: {label}");
+        assert!(
+            text.contains("Usage:"),
+            "the text itself never changes: {label}"
+        );
+        if case.rung == "plain" {
+            assert!(
+                !text.contains(esc),
+                "a pipe with no promise carries zero escapes ({label})"
+            );
+            continue;
+        }
+        assert!(text.contains(esc), "the promise paints ({label})");
+        match case.rung {
+            "truecolor" => assert!(text.contains(&format!("{esc}[38;2;")), "{label}"),
+            "256" => assert!(text.contains(&format!("{esc}[38;5;")), "{label}"),
+            "16" => {
+                assert!(
+                    !text.contains(&format!("{esc}[38;")),
+                    "no cube on the 16 rung: {label}"
+                );
+                assert!(
+                    text.contains(&format!("{esc}[3")) || text.contains(&format!("{esc}[9")),
+                    "the classic slots: {label}"
+                );
+            }
+            other => panic!("unknown rung {other}"),
+        }
+    }
+}

@@ -81,7 +81,11 @@ def main() -> int:
             # None (either-exit) contract; a dead pid always
             # refuses (1).
             (["show-process", "4000000"], 1, "is not live"),
-            (["--check-update"], 1, "not implemented in M0a"),
+            # ZX23 shipped the real plain-HTTP lane: unprivileged, the
+            # live release host answers 301 -> https and the lane (no
+            # TLS stack by design) refuses with that reason - exit 1.
+            # Never a silent success, never a crash.
+            (["--check-update"], 1, "--check-update:"),
             (["--realtime", "0"], 2, "out of range"),
         ]
         battery_ok = True

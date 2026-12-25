@@ -31,7 +31,7 @@ one.
 | ZYCLANIUM_PROC_FLOOR=<cpus> | the ZX11 test seam: override the CPU count the map sizing sees (simulates huge machines; production never sets it) | env |
 | doctor | the diagnostics report: the BUILD block, the kernel/BTF/BPF fs/root/tap rows, the eBPF verdict, the warnings | live |
 | sig | the depth-matrix self-check: six depths, the provenance report. The report is the verdict surface (the zyntralium shape): it prints once and the exit code carries the class - AUTHENTIC exits 0, UNSIGNED and TAMPERED exit 1, no second error line | live |
-| --check-update | release check | honest refusal |
+| --check-update | release check: one plain-HTTP exchange with the release host (refuses as root, exit 1) | live, with one honest limit: GitHub answers plain HTTP with a redirect to https, and the build carries no TLS stack, so against today's release host the command exits 1 and names that reason instead of guessing |
 | show-process PID | focused process view: the pid's subtree from /proc's parent map, runtime-annotated, tree-rendered (dead pid = loud refusal) | live |
 | show-cgroup ID | focused cgroup view: the id's page-alloc activity + hot rows (dead id names the fix) | live |
 | list-available-cgroups | cgroup listing | refusal (pending) |

@@ -275,6 +275,95 @@ mod tests {
         );
     }
 
+    /// The whole matrix (ZX23): every combination of the three
+    /// flags, five COLORTERM values, nine TERM values and both
+    /// stream states - 1,440 rows - against an oracle written as
+    /// plain precedence rules, plus the four invariants that make
+    /// the ladder a ladder. A change to `classify` that breaks any
+    /// row of the environment table above fails here by row.
+    #[test]
+    fn the_full_environment_matrix_matches_the_ladder() {
+        let flags = [false, true];
+        let colorterms = [
+            None,
+            Some("truecolor"),
+            Some("24bit"),
+            Some("TRUECOLOR"),
+            Some("maybe"),
+        ];
+        let terms = [
+            None,
+            Some("dumb"),
+            Some(""),
+            Some("xterm-256color"),
+            Some("xterm"),
+            Some("weirdterm"),
+            Some("xterm-direct"),
+            Some("foot"),
+            Some("screen-256color"),
+        ];
+        let mut rows = 0usize;
+        for no_color in flags {
+            for clicolor_zero in flags {
+                for force in flags {
+                    for colorterm in colorterms {
+                        for term in terms {
+                            for tty in flags {
+                                rows += 1;
+                                let got =
+                                    classify(no_color, clicolor_zero, force, colorterm, term, tty);
+                                // The oracle: the ladder read top to bottom.
+                                let term_s = term.unwrap_or("");
+                                let want = if no_color || clicolor_zero || (!tty && !force) {
+                                    ColorCapability::Mono
+                                } else if term_s == "dumb" || term_s.is_empty() {
+                                    if force {
+                                        ColorCapability::Color16
+                                    } else {
+                                        ColorCapability::Mono
+                                    }
+                                } else if matches!(
+                                    colorterm,
+                                    Some("truecolor") | Some("24bit") | Some("TRUECOLOR")
+                                ) || ["-direct", "foot"]
+                                    .iter()
+                                    .any(|m| term_s.contains(m))
+                                {
+                                    ColorCapability::TrueColor
+                                } else if term_s.contains("256color") {
+                                    ColorCapability::Color256
+                                } else if force {
+                                    ColorCapability::Color16
+                                } else {
+                                    ColorCapability::Mono
+                                };
+                                assert_eq!(
+                                    got, want,
+                                    "NO_COLOR={no_color} CLICOLOR=0={clicolor_zero} FORCE={force} \
+                                     COLORTERM={colorterm:?} TERM={term:?} TTY={tty}"
+                                );
+                                // Invariants 1 and 2: NO_COLOR and CLICOLOR=0
+                                // each win over every other input.
+                                if no_color || clicolor_zero {
+                                    assert_eq!(got, ColorCapability::Mono);
+                                }
+                                // Invariant 3: a pipe without a promise is plain.
+                                if !tty && !force && !no_color && !clicolor_zero {
+                                    assert_eq!(got, ColorCapability::Mono);
+                                }
+                                // Invariant 4: the probe alone never guesses 16 colors.
+                                if !force {
+                                    assert_ne!(got, ColorCapability::Color16);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(rows, 2 * 2 * 2 * 5 * 9 * 2, "the matrix is exhaustive");
+    }
+
     /// The mono override beats a detected capability (the flag is a
     /// promise to the pipe).
     #[test]

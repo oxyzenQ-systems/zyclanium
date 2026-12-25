@@ -21,6 +21,7 @@
 /// the anchor the oklab/rgb256/legacy pipelines blend from (M0b's
 /// renderer derives the full ramp from it; M0a pins the anchors).
 pub mod colors;
+pub mod framework;
 
 pub struct Palette {
     pub name: &'static str,

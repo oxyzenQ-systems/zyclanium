@@ -162,6 +162,16 @@ impl DiffGrid {
         self.last_emit_bytes
     }
 
+    /// The grid's row count (the frame painter's layout input).
+    pub fn row_count(&self) -> usize {
+        self.rows
+    }
+
+    /// The grid's column count.
+    pub fn col_count(&self) -> usize {
+        self.cols
+    }
+
     /// The painted row as a string (the CONTENT assertion
     /// surface): what the terminal would show on row `r` after
     /// the last flush, ignoring jump/span mechanics. Test-facing;

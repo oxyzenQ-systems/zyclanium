@@ -262,16 +262,11 @@ impl StatAggregator {
         let mut rows: Vec<StatRow> = Vec::with_capacity(runtime_deltas.len());
         for (pid, runtime_ns) in &runtime_deltas {
             let wait_ns = wait_map.get(pid).copied().unwrap_or(0);
-            let comm = self
-                .comms
-                .entry(*pid)
-                .or_insert_with(|| read_proc_comm(*pid))
-                .clone();
             rows.push(StatRow {
                 pid: *pid,
                 runtime_ns: *runtime_ns,
                 wait_ns,
-                comm: if comm.is_empty() { None } else { Some(comm) },
+                comm: None,
             });
         }
         // Pids that ONLY waited (no runtime in the interval — a
@@ -281,16 +276,11 @@ impl StatAggregator {
             if rows.iter().any(|r| r.pid == *pid) {
                 continue;
             }
-            let comm = self
-                .comms
-                .entry(*pid)
-                .or_insert_with(|| read_proc_comm(*pid))
-                .clone();
             rows.push(StatRow {
                 pid: *pid,
                 runtime_ns: 0,
                 wait_ns: *wait_ns,
-                comm: if comm.is_empty() { None } else { Some(comm) },
+                comm: None,
             });
         }
         rows.sort_by(|a, b| {
@@ -299,6 +289,22 @@ impl StatAggregator {
                 .then(b.wait_ns.cmp(&a.wait_ns))
                 .then(a.pid.cmp(&b.pid))
         });
+        // The comm law (the ZX12 scale lesson): /proc/<pid>/comm
+        // is a DISPLAY field, and hydrating it for every moved row
+        // is O(rows) procfs opens - at 5,832 starved tasks the
+        // guest's linear dentry scans made the first tick blow a
+        // 10s budget. The table renders the top 20 rows; ONLY
+        // those get their comm read (through the persistent cache
+        // - a pid that stays hot never re-opens). The JSON lane's
+        // rows carry the same top-20 shape.
+        for row in rows.iter_mut().take(20) {
+            let comm = self
+                .comms
+                .entry(row.pid)
+                .or_insert_with(|| read_proc_comm(row.pid))
+                .clone();
+            row.comm = if comm.is_empty() { None } else { Some(comm) };
+        }
 
         // The new baselines: the CURRENT totals, not the deltas.
         let sum_rows = |per: &PerPidCpus| -> Totals {

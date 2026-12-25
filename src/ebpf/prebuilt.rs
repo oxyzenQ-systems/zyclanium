@@ -213,6 +213,10 @@ pub(crate) mod tests {
     use super::*;
 
     /// The manifest parses and names exactly this crate's object.
+    #[cfg_attr(
+        miri,
+        ignore = "reads the tracked ebpf-prebuilt/manifest.toml from disk"
+    )]
     #[test]
     fn the_manifest_is_a_lane() {
         let text = tracked_manifest().expect("ebpf-prebuilt/manifest.toml is tracked");
@@ -228,6 +232,7 @@ pub(crate) mod tests {
     /// The object on disk matches its manifest row (size + BLAKE3)
     /// and is a structurally sane ELF - a tampered or partially
     /// refreshed lane fails here instead of shipping.
+    #[cfg_attr(miri, ignore = "reads the tracked object and manifest from disk")]
     #[test]
     fn the_object_matches_its_manifest_row() {
         let manifest = parse_manifest(&tracked_manifest().expect("the manifest")).unwrap();
@@ -245,6 +250,7 @@ pub(crate) mod tests {
 
     /// The lane pins the live ebpf/ tree: any change under ebpf/
     /// stales the pin until the lane is refreshed.
+    #[cfg_attr(miri, ignore = "runs git and reads the tracked ebpf/ tree from disk")]
     #[test]
     fn the_lane_pins_the_live_ebpf_tree() {
         let manifest = parse_manifest(&tracked_manifest().expect("the manifest")).unwrap();

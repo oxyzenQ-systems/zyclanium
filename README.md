@@ -127,9 +127,10 @@ vision-tree renderer, the table view, the diff renderer (zero
 I/O on idle frames), the color engine (oklab/rgb256/legacy),
 and the five framework layouts all render and are unit-pinned;
 `show-process <PID>` and `show-cgroup <ID>` run their focused
-passes (dead targets refuse loudly). still pending: the
-interactive terminal loop (raw mode + keys + per-tick paint),
-and `list-available-cgroups` (still an honest refusal).
+passes (dead targets refuse loudly). the interactive terminal loop is LIVE on a TTY (raw mode, t /
+arrows / q, per-tick delta painting; a pipe keeps the byte-clean
+default). still pending: `list-available-cgroups` (still an
+honest refusal).
 
 ### What makes zyclanium sharp
 

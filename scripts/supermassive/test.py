@@ -74,7 +74,7 @@ def main() -> int:
             (["--help"], 0, "attach"),
             (["doctor"], None, "5.15"),          # exit 0 or 1 (env verdict), never 2; the kernel row names the floor
             (["status"], 0, "tap:"),
-            (["sig"], None, "depth matrix"),        # exit 0 (authentic) or 1 (unsigned/tampered), never 2
+            (["sig"], None, "D4 object-integrity"),  # exit 0 (authentic) or 1 (unsigned/tampered), never 2; the depth row renders
             (["show-process", "1"], 1, "not implemented in M0a"),
             (["--check-update"], 1, "not implemented in M0a"),
             (["--realtime", "0"], 2, "out of range"),

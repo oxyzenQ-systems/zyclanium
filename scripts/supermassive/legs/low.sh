@@ -133,9 +133,11 @@ fi
 # the depth matrix in the VM: D4 (the object integrity) must pass -
 # the embedded object re-verifies on THIS boot; the verdict class
 # follows the build commit's signature state (an unsigned CI HEAD is
-# the honest UNSIGNED class, never TAMPERED).
+# the honest UNSIGNED class, never TAMPERED). The row pin is the
+# zyntralium geometry (night-focus-1): the name pads to column 21,
+# the status word rides column 23.
 SIG_OUT="$("$BIN" sig 2>&1)" || SIG_RC=$? || SIG_RC=0
-if grep -qF "D4 object-integrity  pass" <<<"$SIG_OUT" &&
+if grep -qF "D4 object-integrity   pass" <<<"$SIG_OUT" &&
 	grep -qE 'verdict: SIGNATURE: (AUTHENTIC|UNSIGNED) \([56]/6 depths verified\)' <<<"$SIG_OUT"; then
 	row "sig renders the six depths with D4 verified on this boot" PASS
 else

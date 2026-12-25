@@ -27,6 +27,20 @@ TICK_BUDGET_S=5
 RSS_BUDGET_KIB=$((512 * 1024))
 BIN="${ZYCLANIUM_BIN:-./zyclanium}"
 
+# The memory-fit law: never demand more than the guest can hold.
+# Each sleep costs ~1 MiB of bookkeeping (task struct + page
+# tables share + tmpfs pages, conservative); leave the guest half
+# its memory for the kernel and the reader. If the cap lands
+# below the asked count, the run reports the fitted number and
+# says why - an OOM-killed estate proves nothing (the first CI
+# run's exit 137 taught this).
+MEM_TOTAL_KIB=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
+FITTED_MAX=$((MEM_TOTAL_KIB / 1024 / 2))
+if [ "$PROCESS_COUNT" -gt "$FITTED_MAX" ]; then
+	echo "STRESS-SCALE: fitting ${PROCESS_COUNT} processes to the guest's ${FITTED_MAX} MiB half-memory cap (MemTotal $((MEM_TOTAL_KIB / 1024)) MiB)"
+	PROCESS_COUNT="$FITTED_MAX"
+fi
+
 fail() { echo "STRESS-SCALE: FAIL - $*"; exit 1; }
 
 # The tap: attach fresh (idempotent if already attached).

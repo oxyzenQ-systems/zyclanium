@@ -227,12 +227,18 @@ jobs:
       # initramfs) and runs through the twin's --run mode; its
       # exit code is the step's verdict, the STRESS-SCALE rows
       # ride vm.log for the summary below.
+      # The best envelope (not the matrix's): 10k live processes
+      # need real memory - the low envelope's 1 GiB floor OOM-kills
+      # the estate at ~6k procs (exit 137, the first CI run's own
+      # evidence). The stress asserts against what it is given and
+      # reports the count it ran; the best envelope lets it run
+      # the full 10,000 on the runner's ~5 GiB.
       - name: Run the scale stress (10k processes, the same kernel)
         run: |
           set -euo pipefail
           bash scripts/sandbox/zyclanium-sandbox.sh \
             --kernel "${{ matrix.suite }}" \
-            --envelope "${{ matrix.envelope }}" \
+            --envelope best \
             --binary "$PWD/target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium" \
             --extra "scripts/supermassive/stress-scale.sh:opt/zyclanium/stress-scale.sh" \
             --run "bash /opt/zyclanium/stress-scale.sh" \

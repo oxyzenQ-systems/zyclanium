@@ -515,10 +515,14 @@ else
 	fi
 	# the guest is ephemeral; the child is still swept like every
 	# other fixture the battery plants.
-	kill "$CGPID" 2>/dev/null
-	wait "$CGPID" 2>/dev/null
-	rm -f /tmp/cg-pages
-	rmdir "$CG/$CG_NAME" 2>/dev/null
+	# Every step tolerates its own failure: this leg runs under
+	# set -e, and a sweep (a killed wait returns 143, a busy cgroup
+	# refuses rmdir) must never end the battery before the rows
+	# that follow it.
+	kill "$CGPID" 2>/dev/null || true
+	wait "$CGPID" 2>/dev/null || true
+	rm -f /tmp/cg-pages || true
+	rmdir "$CG/$CG_NAME" 2>/dev/null || true
 fi
 # the listing's verbose trace rides stderr: stdout is the table alone
 # (or, on a host with no v2 tree, the refusal's empty stdout).

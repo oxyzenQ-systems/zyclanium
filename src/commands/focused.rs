@@ -366,6 +366,7 @@ mod tests {
     /// The focused refusal: a cgroup id with no activity is LOUD
     /// (and names the fix); a detached tap or a dormant build
     /// refuses with its own distinct, equally honest text.
+    #[cfg(not(miri))]
     #[test]
     fn a_dead_cgroup_id_is_refused_loudly() {
         let err = show_cgroup(u64::MAX, 6, false).unwrap_err();

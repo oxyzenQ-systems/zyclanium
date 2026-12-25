@@ -19,6 +19,9 @@ pub mod runtime;
 // The page lane rides the runtime module's Tick; same dormant note.
 #[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 pub mod page;
+// The stat-lane renderers; same dormant note.
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
+pub mod render;
 
 /// The public pin-state triage (filesystem-only: no aya needed, so
 /// it lives outside the feature gate — doctor/status must work in

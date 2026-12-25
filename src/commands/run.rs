@@ -166,10 +166,10 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
             }
         }
         tick_no += 1;
-        if let Some(max) = max_ticks {
-            if tick_no >= max {
-                break;
-            }
+        if let Some(max) = max_ticks
+            && tick_no >= max
+        {
+            break;
         }
         std::thread::sleep(std::time::Duration::from_secs(realtime));
     }

@@ -3,13 +3,24 @@
 ---
 name: zyclanium - reproducible
 
-# SCAFFOLDED, HONESTLY INERT: the byte-identity proof needs the
-# release build + proof pack (a later milestone, per
-# docs/VERIFY_RELEASE.md). This workflow builds the binary twice
-# under the same SOURCE_DATE_EPOCH and compares the eBPF object
-# bytes (the one artifact whose identity the build already
-# controls end-to-end). Full-binary reproducibility stays pending
-# and is never claimed here.
+# The reproducibility proof (night-focus-6). The release recipe runs
+# TWICE on the runner: leg alpha in the checkout, leg beta in a copy
+# of the tree at another path with empty build directories. The
+# verdict compares the eBPF object, the musl binary and the whole
+# release tarball byte for byte.
+#
+# What a green run proves: the recipe is deterministic - no clock, no
+# user, no checkout path reaches the artifact (the tarball is built
+# from sorted members with the commit's mtime and normalized owners
+# and modes, through gzip -n).
+#
+# What it does NOT prove: identity across machines with different
+# toolchain install paths. The root binary still carries the cargo
+# registry path of the machine that builds it (panic-location
+# strings; cargo's trim-paths profile is unstable on the pinned
+# stable 1.98.1). The eBPF object is trimmed and IS path-independent
+# - both legs share one cargo home here, so the two-checkout proof of
+# that lives in docs/CLAIMS_VERIFICATION.md. Named, never claimed.
 "on":
   push:
     branches: [main]
@@ -19,10 +30,10 @@ permissions:
   contents: read
 
 jobs:
-  object-identity:
-    name: eBPF object byte-identity (two builds)
+  two-paths:
+    name: release recipe twice, two paths, cmp
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - name: "Checkout (manual: this repository is sha256 object format)"
         # actions/checkout inits a sha1 repository and git refuses the
@@ -48,13 +59,32 @@ jobs:
         run: |
           ./scripts/dev/bootstrap-ebpf.sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Build twice, compare the object bytes
+      - name: "Leg alpha: the release recipe in the checkout"
+        run: ./scripts/release/package-release.sh
+      - name: "Leg beta: the same recipe from a copy of the tree at another path"
         run: |
           set -euo pipefail
-          export SOURCE_DATE_EPOCH=1700000000
-          cargo build --locked --target x86_64-unknown-linux-musl >/dev/null 2>&1 || cargo build --locked
-          cp ebpf/target/bpfel-unknown-none/release/zyclanium-ebpf /tmp/object-one
-          rm -rf ebpf/target/bpfel-unknown-none/release
-          (cd ebpf && cargo build --release --locked)
-          cmp /tmp/object-one ebpf/target/bpfel-unknown-none/release/zyclanium-ebpf
-          echo "object byte-identity: PROVEN (two builds, identical bytes)"
+          rm -rf /tmp/zyclanium-beta
+          cp -a "${GITHUB_WORKSPACE}" /tmp/zyclanium-beta
+          # empty build directories: nothing of leg alpha may be reused
+          rm -rf /tmp/zyclanium-beta/target /tmp/zyclanium-beta/ebpf/target /tmp/zyclanium-beta/dist
+          cd /tmp/zyclanium-beta
+          ./scripts/release/package-release.sh
+      - name: "Verdict: compare the object, the binary and the tarball"
+        run: |
+          set -euo pipefail
+          alpha="${GITHUB_WORKSPACE}"
+          beta="/tmp/zyclanium-beta"
+          for rel in \
+            ebpf/target/bpfel-unknown-none/release/zyclanium-ebpf \
+            target/x86_64-unknown-linux-musl/release/zyclanium; do
+            cmp "${alpha}/${rel}" "${beta}/${rel}"
+            echo "identical: ${rel}  sha256 $(sha256sum "${alpha}/${rel}" | cut -c1-64)"
+          done
+          name="$(cd "${alpha}/dist" && ls zyclanium-v*-linux-amd64-v3-musl.tar.gz)"
+          for suffix in "" .sha512sum .shake256; do
+            cmp "${alpha}/dist/${name}${suffix}" "${beta}/dist/${name}${suffix}"
+          done
+          (cd "${beta}/dist" && sha512sum -c "${name}.sha512sum")
+          sha256sum "${alpha}/dist/${name}"
+          echo "REPRO-VERDICT: PASS (two package runs, two checkout paths, identical object, binary and tarball bytes)"

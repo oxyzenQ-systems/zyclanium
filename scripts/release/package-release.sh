@@ -27,7 +27,13 @@
 #      or the package refuses to ship
 #   6. the flat tarball (the zyntralium release invariant): the
 #      binary + LICENSE + README.md + proof/ at archive root, the
-#      member list pinned by a tripwire
+#      member list pinned by a tripwire. The archive is built from
+#      sorted members, one fixed mtime (the commit's epoch), no
+#      owner names and normalized modes, through gzip -n (no
+#      timestamp, no file name): two builds of one commit on one
+#      machine produce the same tarball bytes - the reproducible
+#      lane's tarball verdict (night-focus-6; before it, gzip
+#      stamped the build time into every archive)
 #   7. proof/: the package manifest (provenance: version, git hash,
 #      epoch, toolchain pins, digests - binary_b3 is the binary's own
 #      D3 self-hash, the value `sig --expect-b3` compares on an
@@ -126,7 +132,10 @@ BIN_SHA512="$(sha512sum "${STAGE}/zyclanium" | cut -d' ' -f1)"
 # the published release hash: the binary's own D3 self-hash (BLAKE3
 # over its image, read from the binary itself). A verifier runs
 # `zyclanium sig --expect-b3 <binary_b3>` on an installed binary.
-BIN_B3="$("${STAGE}/zyclanium" sig --print-json | sed -n 's/^.*"binary_self_hash":"\([0-9a-f]\{64\}\)".*/\1/p')"
+# `sig` exits 1 on any failed depth (an unsigned research tree answers
+# UNSIGNED), so the hash is read from the report and the exit code
+# is not the check - the length assertion below is.
+BIN_B3="$("${STAGE}/zyclanium" sig --print-json | sed -n 's/^.*"binary_self_hash":"\([0-9a-f]\{64\}\)".*/\1/p' || true)"
 [ "${#BIN_B3}" = 64 ] || die "the packaged binary did not report its self-hash"
 
 # the package manifest: the provenance record
@@ -173,7 +182,12 @@ git: ${GIT_SHA} (${GIT_HASH})
 source date epoch: ${SOURCE_DATE_EPOCH}
 IDENTITY
 
-tar -czf "${DIST}/${PKG}.tar.gz" -C "${STAGE}" zyclanium LICENSE README.md proof
+# The deterministic archive: member order, mtime, owner and modes
+# are functions of the commit, never of the clock or the user running
+# the recipe; gzip -n drops its own header timestamp and file name.
+tar --sort=name --mtime="@${SOURCE_DATE_EPOCH}" --owner=0 --group=0 --numeric-owner \
+	--mode='u+rwX,go=rX,a-s' -cf - -C "${STAGE}" zyclanium LICENSE README.md proof \
+	| gzip -n -9 >"${DIST}/${PKG}.tar.gz"
 
 # the member tripwire (the zyntralium release invariant): the exact
 # flat list, no more, no less
@@ -227,8 +241,11 @@ sha512sum -c "${PKG}.tar.gz.sha512sum" >/dev/null || die "the tarball failed its
 verify_tmp="$(mktemp -d)"
 tar -xzf "${PKG}.tar.gz" -C "${verify_tmp}"
 "${verify_tmp}/zyclanium" -V | grep -q "zyclanium: v${VERSION}" || die "the packaged binary's -V failed the estate header check"
-"${verify_tmp}/zyclanium" sig --expect-b3 "${BIN_B3}" | grep -q "D3 binary-self-hash.* = the published hash" \
-	|| die "the packaged binary refused its own published hash (binary_b3)"
+# The D3 row is the check; the command's own exit code is not (an
+# unsigned tree still exits 1 with D3 green).
+SIG_OUT="$("${verify_tmp}/zyclanium" sig --expect-b3 "${BIN_B3}" || true)"
+grep -q "D3 binary-self-hash.* = the published hash" <<<"${SIG_OUT}" \
+	|| die "the packaged binary refused its own published hash (binary_b3): ${SIG_OUT}"
 rm -rf "${verify_tmp}" stage
 
 step "done - ${PKG}.tar.gz (${SIGNED})"

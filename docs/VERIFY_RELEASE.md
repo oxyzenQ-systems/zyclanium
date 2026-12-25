@@ -64,11 +64,27 @@ the lane proves, before the tarball may exist:
 
 ## the reproducibility contract
 
-the eBPF object's byte-identity between the two build routes is
-PROVEN by every package run (and by the reproducible CI lane's
-cmp); the full-binary reproducibility (two independent end-to-end
-builds producing identical tarball bytes) is still pending - the
-tarball embeds gzip timestamps today. until that lands, no
-release notes may claim full-binary reproducibility; the object
-claim is claimable now and rides CLAIMS_VERIFICATION.md as
-verified.
+three tiers, each claimed exactly as far as it is proven:
+
+1. the eBPF object is the same bytes on any machine. its identity
+   between the two build routes is proven by every package run, and
+   the object carries no host path (night-focus-6), so a checkout
+   at another path builds the same bytes.
+2. the release tarball is deterministic: two package runs of one
+   commit at two checkout paths produce identical archive bytes.
+   the recipe sorts the members, stamps them with the commit's
+   mtime, normalizes owner and modes, and compresses through
+   `gzip -n` (no header timestamp, no file name). the reproducible
+   lane runs the recipe twice on every push and `cmp`s the object,
+   the binary, the tarball and its checksum sidecars.
+3. NOT claimed: identity across machines with different toolchain
+   install paths. the root binary embeds the cargo registry path of
+   the machine that builds it (panic-location strings of the
+   dependency sources under CARGO_HOME); cargo's `trim-paths`
+   profile removes it and is unstable on the pinned stable 1.98.1.
+   when it stabilizes and the pin moves, this tier closes.
+
+to reproduce a release tarball yourself today: build on a machine
+whose cargo home matches the release builder's, with the same
+toolchain pins, through the one recipe (`./scripts/release/
+package-release.sh` at the tagged commit), and `cmp` the archives.

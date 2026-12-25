@@ -96,7 +96,10 @@ bytes; the tracked `ebpf-prebuilt/` object equals a source build
 from another path; and the package lane's two-route byte-identity
 (nested build.rs route vs direct `cd ebpf && cargo build`, `cmp`
 clean, a mismatch refuses the package) still rides every package
-run. The reproducible lane repeats the comparison on every push.
+run. The reproducible lane goes further on every push: the release
+recipe runs twice, the second time in a copy of the tree at another
+path with empty build directories, and `cmp` judges the eBPF
+object, the musl binary and the whole release tarball.
 
 ## Q8 - What does zyclanium NOT do (yet), honestly?
 

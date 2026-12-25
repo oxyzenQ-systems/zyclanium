@@ -297,9 +297,15 @@ there.
   7.4.0-070400 in
   [docs/CROSS_DISTRO_RESULTS.md](docs/CROSS_DISTRO_RESULTS.md);
   other kernels are untested until a run lands there.
-- **full-binary reproducibility is pending** - the eBPF object's
-  two-route byte-identity is proven per build; the tarball still
-  embeds gzip timestamps.
+- **reproducibility, exactly as proven** - the release tarball
+  builds byte-identical from two clean package runs of one commit
+  at two checkout paths (the reproducible lane, every push: object,
+  binary and tarball `cmp` clean). Not claimed: identity across
+  machines with different toolchain install paths - the binary
+  still carries the cargo registry path of the machine that built
+  it (panic-location strings; cargo's `trim-paths` profile is
+  unstable on the pinned 1.98.1). The eBPF object is trimmed and is
+  path-independent.
 - **no enforcement, ever** - see the never-be charter. if you need
   a limiter today, that is zyntralium's job, not this tool's.
 
@@ -470,8 +476,9 @@ the monitor core):
 The M0a proof set, all green on every push (the 19 CI lanes):
 fmt + clippy `-D warnings` on both feature lanes, 40+6 unit and
 integration tests, the musl release build, the eBPF object
-byte-identity between the two build routes (the reproducible
-lane's cmp), the wholesale gate family, and the rootless
+byte-identity between the two build routes, the reproducible
+lane's two-path proof (object, binary and release tarball `cmp`
+clean), the wholesale gate family, and the rootless
 supermassive harness (5 checks). The deeper proof lanes ride the
 same estate: Miri UB verification of the pure families (40 tests
 under the interpreter), the fuzz regression net over the three
@@ -548,10 +555,19 @@ sources, the checkout) in the object's debug info and BTF, so one
 source built objects of different sizes on two machines; the ebpf
 crate trims them now, the integration suite refuses a surviving
 host path, and two checkouts at different paths build the same
-bytes. What is
-deliberately NOT claimed yet: full-binary tarball reproducibility
-(the gzip timestamps ride along) - pending, named, and absent from
-every claim surface until it is true.
+bytes. The release tarball is the next tier, proven since the same
+pass: the recipe builds the archive from sorted members with the
+commit's mtime and normalized owners and modes through `gzip -n`, so
+two package runs of one commit at two checkout paths produce the
+same tarball bytes (rehearsed end to end on one tree: both legs one
+sha256; the reproducible lane repeats it on every push, comparing
+object, binary and tarball). What is deliberately NOT claimed: identity across
+machines with different toolchain install paths. The root binary
+still carries the cargo registry path of the machine that built it
+(panic-location strings from the dependency sources); cargo's
+`trim-paths` profile fixes it and is unstable on the pinned stable
+1.98.1 - named here, and absent from every claim surface until it
+is true.
 
 ## Support
 

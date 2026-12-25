@@ -123,6 +123,27 @@ version, one tag, when the owner cuts it)
 
 ### fixed
 
+- the release tarball was not reproducible: `tar -czf` embedded the
+  clock twice (the members' mtimes and the gzip header timestamp),
+  so two package runs of one commit never produced the same bytes
+  while the docs called full-binary reproducibility pending. The
+  archive is now built from sorted members with the commit's
+  SOURCE_DATE_EPOCH as their mtime, owner 0/0, normalized modes,
+  through `gzip -n`. The reproducible workflow (inert until now: it
+  compared the eBPF object only) runs the release recipe twice on
+  every push - leg alpha in the checkout, leg beta in a copy of the
+  tree at another path with empty build directories - and `cmp`s the
+  object, the binary, the tarball and its checksum sidecars.
+  Measured locally, the workflow's steps rehearsed verbatim: two
+  package runs at two paths, one tarball sha256 on both legs. Claimed exactly that far: identity across
+  machines with different toolchain install paths is NOT claimed
+  (the binary embeds its build machine's cargo registry path;
+  cargo's `trim-paths` profile is unstable on the pinned 1.98.1).
+  The same run caught a defect in the `binary_b3` staging added
+  above: `sig` exits 1 on an unsigned tree, and under `pipefail`
+  that ended the recipe at staging with no message - the hash and
+  the self-verification now read the D3 row, not the exit code
+  (night-focus-6).
 - the commit-message gate works at commit time: it rode the
   `pre-commit` hook, which git runs BEFORE the message of a `-m`/`-F`
   commit exists, so in a fresh clone every commit was refused ("no

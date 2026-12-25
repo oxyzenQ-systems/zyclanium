@@ -183,9 +183,12 @@ does not hold:
    is rebuilt through the direct route and cmp'd - identical
    bytes or the package refuses to ship
 6. the flat tarball: the binary, LICENSE, README.md, proof/ (the
-   package manifest with provenance + digests, the claims
-   ledger, the byte-identity record) - the member list pinned by
-   a tripwire
+   package manifest with provenance + digests incl. the binary's
+   BLAKE3 self-hash `binary_b3`, the claims ledger, the
+   byte-identity record) - the member list pinned by a tripwire;
+   the archive is deterministic (sorted members, the commit's
+   mtime, owner 0/0, `gzip -n`), so two package runs of one
+   commit build the same tarball
 7. checksums: SHA-512 + SHAKE256 always, BLAKE3 (b3sum) when
    installed
 8. the detached GPG signature when key material is configured
@@ -193,8 +196,9 @@ does not hold:
    locally); otherwise checksums-only - a release is never
    blocked on signing configuration, and the fallback is loud
 9. self-verification: the tarball is extracted to a temp dir, the
-   sha512 is re-checked, and the packaged binary's `-V` runs
-   from inside the extraction
+   sha512 is re-checked, the packaged binary's `-V` runs from
+   inside the extraction, and its `sig --expect-b3` accepts the
+   manifest's published hash
 
 the release workflow calls the SAME script (the one-writer law:
 one recipe, two entry points), after wait-for-ci.sh serializes

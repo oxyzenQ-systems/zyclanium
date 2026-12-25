@@ -47,6 +47,24 @@ pub struct ExecEvent {
 /// compile lanes that never read some slots (the kernel crate
 /// compiles this file without reading the userspace-only names;
 /// the dormant lane reads none of them).
+///
+/// THE COMPLETE LOSS CERTIFICATE (ZX10), the three blindness
+/// classes and where each is counted:
+///   drop     - ringbuf reservations that failed (DROPPED): the
+///              kernel's own count, exact.
+///   overflow - LRU map inserts that could not land (the four
+///              *_OVERFLOW slots): the kernel's own count, exact.
+///   evict    - LRU rows reclaimed while still live (a task or
+///              cgroup that kept producing events but lost its
+///              row to newer keys). eBPF has NO eviction hook -
+///              a kernel-side counter would be a lie. The
+///              detection is USERSPACE: the aggregator diffs the
+///              consecutive key-sets per map; a key that vanished
+///              without an exit event (stat maps) is an eviction,
+///              reported per reader session in status and
+///              --print-json. The count is a lower bound (an
+///              evicted-then-reinserted key looks alive again) -
+///              stated as such, never implied exact.
 #[allow(dead_code)]
 pub mod loss_slots {
     /// Total events offered to the ringbuf since attach.

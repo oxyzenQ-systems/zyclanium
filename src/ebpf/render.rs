@@ -96,6 +96,17 @@ pub fn render_footer(tick: &Tick) -> String {
             tick.block_offers
         ));
     }
+    // The complete loss certificate (ZX10), the live reader line:
+    // drop (the ring), evict (this session's lower bound),
+    // overflow (this interval's map inserts that could not land).
+    let overflow_now =
+        tick.runtime_overflow + tick.wait_overflow + tick.page_overflow + tick.block_overflow;
+    lines.push(format!(
+        "loss: drop={} evict={} overflow={} (evict is a lower bound - an evicted-then-reinserted key looks alive)",
+        if tick.drop_count > 0 { tick.drop_count } else { 0 },
+        tick.evictions,
+        overflow_now
+    ));
     lines.join("\n")
 }
 
@@ -204,6 +215,8 @@ mod tests {
             block_offers: 25,
             block_overflow: 0,
             block: vec![],
+            evictions: 2,
+            drop_count: 0,
         };
         let footer = render_footer(&both_live);
         assert!(footer.contains("runtime: 100 events counted, 0 lost"));
@@ -226,6 +239,8 @@ mod tests {
             block_offers: 25,
             block_overflow: 3,
             block: vec![],
+            evictions: 5,
+            drop_count: 7,
         };
         let footer = render_footer(&overflowing);
         assert!(footer.contains("runtime: 5 map inserts overflowed"));
@@ -237,6 +252,15 @@ mod tests {
         assert!(live_footer.contains("block: 25 events counted"));
         assert!(crate::ebpf::page::render_pages(&[(7, 1200)], 1000).contains("cgroup 7: 1200/s"));
         assert!(crate::ebpf::page::render_pages(&[], 1000).contains("none this interval"));
+        // The complete loss certificate line (ZX10): live session.
+        assert!(
+            live_footer.contains("loss: drop=0 evict=2 overflow=0"),
+            "the live certificate renders all three classes: {live_footer}"
+        );
+        assert!(
+            overflow_footer.contains("loss: drop=7 evict=5 overflow=11 (evict is a lower bound"),
+            "the overloaded certificate renders drop+evict+overflow: {overflow_footer}"
+        );
     }
 
     /// The JSON lane: the exact shape (rows array with both lanes,
@@ -274,6 +298,8 @@ mod tests {
                     write: 2048,
                 },
             )],
+            evictions: 0,
+            drop_count: 0,
         };
         let json = render_json(&tick);
         assert!(

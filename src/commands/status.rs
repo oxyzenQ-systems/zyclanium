@@ -55,6 +55,9 @@ pub fn status(cli: &Cli) -> Result<i32> {
     let (page_offers, page_overflow) = read_page_counters();
     let (block_offers, block_overflow) = read_block_counters();
 
+    // The consolidated overflow sum (the four map lanes).
+    let overflow_total = rt_overflow + wait_overflow + page_overflow + block_overflow;
+
     if cli.print_json {
         let json = crate::json::status_json(
             offered,
@@ -70,6 +73,7 @@ pub fn status(cli: &Cli) -> Result<i32> {
             page_overflow,
             block_offers,
             block_overflow,
+            overflow_total,
         );
         println!("{json}");
     } else {
@@ -79,6 +83,15 @@ pub fn status(cli: &Cli) -> Result<i32> {
         println!("wait: offers={wait_offers} overflow={wait_overflow}");
         println!("page: offers={page_offers} overflow={page_overflow}");
         println!("block: offers={block_offers} overflow={block_overflow}");
+        // The complete loss certificate (ZX10): one line, all
+        // three blindness classes. `evict` is the reader-session
+        // detection's lower bound (status cannot see the running
+        // reader's session count - the default run's footer and
+        // --print-json carry the live number; here it is the map
+        // evidence: 0 until a reader reports otherwise).
+        println!(
+            "loss: drop={dropped} evict=<reader-session> overflow={overflow_total} (evict is the running reader's lower-bound count; the tick footer reports it live)"
+        );
         if dropped > 0 {
             println!(
                 "loss certificate: {dropped} events were dropped (the reader lagged the kernel); \

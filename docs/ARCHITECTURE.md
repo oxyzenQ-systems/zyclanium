@@ -124,6 +124,36 @@ userspace aggregator runs is exact. the default run prints the
 block_io line (top 5 cgroups, r/w KiB/s); status + --print-json
 carry the honesty pair and the per-cgroup rows.
 
+## the complete loss certificate (ZX10, shipped)
+
+the certificate counts every way the tap can go blind, and every
+number is reported:
+
+  drop     the ring's failed reservations (DROPPED): kernel-side,
+           exact. rendered in the tick footer's `loss:` line and
+           status.
+  overflow the four rate maps' failed inserts (the *_OVERFLOW
+           slots): kernel-side, exact, summed in the `loss:` line.
+  evict    LRU rows reclaimed while live. eBPF has NO eviction
+           hook - a kernel counter would be a lie. the detection
+           is userspace: the aggregator diffs consecutive key-sets;
+           a stat-map pid that vanished without an exit event (the
+           lifecycle ring supplies the exclusion set) is an
+           eviction. the count is a LOWER BOUND (an
+           evicted-then-reinserted key looks alive again) - stated
+           in the footer, never implied exact. a vanished
+           cgroup-map key counts as one (destruction and eviction
+           are indistinguishable from the map alone; the
+           certificate names the ambiguity).
+
+status renders `loss: drop=N evict=<reader-session> overflow=K`
+(the status one-shot cannot see a running reader's session count;
+the live number rides the default run's footer and the tick JSON),
+and --print-json carries the loss block. the witness battery
+asserts the line renders and that a drop>0 burst is REPORTED (the
+point is the honesty, not the drop: drop=0 under the burst is
+also a pass - the certificate is exact either way).
+
 the attribution scope, honestly: the runtime map is keyed by pid
 (the task id), not tgid — the kernel tracepoint record carries pid
 only. the table renders one row per task; thread grouping (the

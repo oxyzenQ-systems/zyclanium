@@ -215,6 +215,34 @@ fn attach_one(
     Ok(())
 }
 
+/// Drain the pinned lifecycle ring and return the pids whose EXIT
+/// events arrived (the evict detector's exclusion set, ZX10).
+/// Non-blocking: whatever the kernel queued since the last drain
+/// is consumed now; the consumer position lives in the ring's own
+/// map state, so nothing is lost between reads. A read failure
+/// returns an empty set (the detector then over-counts evictions
+/// for one interval - the conservative direction; the certificate
+/// is a lower bound either way).
+pub fn drain_exit_events() -> std::collections::HashSet<u32> {
+    let mut exited = std::collections::HashSet::new();
+    let Ok(mut ring) = open_events_ring() else {
+        return exited;
+    };
+    while let Some(frame) = ring.next() {
+        // SAFETY: the frame is 48-byte aligned-padded TaskEvent
+        // bytes written by the kernel tap; read_unaligned copies
+        // them without alignment assumptions, and the frame length
+        // (48) is the record contract (the layout test in
+        // event.rs pins it).
+        let record: crate::ebpf::event::TaskEvent =
+            unsafe { core::ptr::read_unaligned(frame.as_ptr() as *const _) };
+        if record.kind == crate::ebpf::event::task_kinds::EXIT {
+            exited.insert(record.pid);
+        }
+    }
+    exited
+}
+
 /// Detach: sweep every pin, link first. Interrupt-safe by ordering:
 /// once the link pin is gone the tap is detached; a re-run finishes
 /// the sweep.

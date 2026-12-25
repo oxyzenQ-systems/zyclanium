@@ -60,6 +60,7 @@ pub fn status_json(
     page_overflow: u64,
     block_offers: u64,
     block_overflow: u64,
+    overflow_total: u64,
 ) -> String {
     let state_str = match state {
         PinState::Complete => "attached",
@@ -79,7 +80,8 @@ pub fn status_json(
          \"runtime\":{{\"offers\":{runtime_offers},\"overflow\":{runtime_overflow}}},\
          \"wait\":{{\"offers\":{wait_offers},\"overflow\":{wait_overflow}}},\
          \"page\":{{\"offers\":{page_offers},\"overflow\":{page_overflow}}},\
-         \"block\":{{\"offers\":{block_offers},\"overflow\":{block_overflow}}}}}}}"
+         \"block\":{{\"offers\":{block_offers},\"overflow\":{block_overflow}}},\
+         \"loss\":{{\"drop\":{dropped},\"overflow\":{overflow_total}}}}}}}"
     ));
     out
 }
@@ -134,7 +136,8 @@ mod tests {
             900,
             0,
             40,
-            0,
+            1,
+            3,
         );
         assert!(attached.contains("\"tap\":\"attached\""));
         assert!(attached.contains("\"offered\":10"));
@@ -153,8 +156,12 @@ mod tests {
             "the page honesty pair rides the status JSON: {attached}"
         );
         assert!(
-            attached.contains("\"block\":{\"offers\":40,\"overflow\":0}"),
+            attached.contains("\"block\":{\"offers\":40,\"overflow\":1}"),
             "the block honesty pair rides the status JSON: {attached}"
+        );
+        assert!(
+            attached.contains("\"loss\":{\"drop\":1,\"overflow\":3}"),
+            "the consolidated loss certificate rides the status JSON: {attached}"
         );
         let detached = status_json_detached();
         assert_eq!(detached, "{\"status\":{\"tap\":\"detached\"}}");

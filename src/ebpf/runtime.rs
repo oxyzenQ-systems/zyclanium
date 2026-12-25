@@ -93,6 +93,12 @@ pub struct Tick {
     /// split (the QUEUED lane: completion-context attribution would
     /// be fabricated - see event::block_offsets' doc).
     pub block: Vec<(u64, crate::ebpf::page::BlockBytes)>,
+    /// Evictions detected this session so far (the LOWER BOUND -
+    /// see event::loss_slots' certificate doc).
+    pub evictions: u64,
+    /// Ring events dropped since attach (the kernel's exact
+    /// DROPPED counter, read at this tick).
+    pub drop_count: u64,
 }
 
 /// The per-pid map snapshot the pure core consumes: pid -> one u64
@@ -138,6 +144,21 @@ pub struct StatAggregator {
     previous_pages: Vec<(u64, u64)>,
     /// Last interval's per-cgroup packed block totals.
     previous_block: Vec<(u64, u64)>,
+    /// The pids seen in the previous stat-map read (the evict
+    /// detector's baseline). Shared by the runtime and wait maps
+    /// (both are pid-keyed; the union is the honest denominator).
+    previous_stat_keys: std::collections::HashSet<u32>,
+    /// The cgroup keys seen in the previous cgroup-map read (the
+    /// evict detector's baseline for page_alloc + block_bytes).
+    previous_cg_keys: std::collections::HashSet<u64>,
+    /// Evictions detected this session (the LOWER BOUND; see
+    /// event::loss_slots' certificate doc): a stat-map pid that
+    /// vanished without an exit event, or a cgroup-map key that
+    /// vanished (cgroup destruction is not observed by the tap -
+    /// a vanished cgroup key may be a true death, counted here as
+    /// an eviction because the map cannot distinguish; the number
+    /// is reported with its meaning, never silently).
+    evictions: u64,
     /// The comm cache: pid -> name, filled from /proc, kept for
     /// pids that exit mid-session (their last name renders).
     comms: std::collections::HashMap<u32, String>,
@@ -157,6 +178,31 @@ impl StatAggregator {
     pub fn tick(&mut self) -> Result<Tick> {
         let runtime_cpu = read_stat_map("runtime_ns")?;
         let wait_cpu = read_stat_map("wait_ns")?;
+
+        // The evict detector (ZX10): diff the union of the stat
+        // maps' key-sets against the previous tick. A vanished pid
+        // with no exit event on the lifecycle ring this interval
+        // is an eviction (the LRU reclaimed a live task's row).
+        // The ring reader rides the full lane; the dormant lane
+        // never ticks (dispatch refuses before run).
+        #[cfg(feature = "ebpf")]
+        let exited: std::collections::HashSet<u32> = crate::ebpf::loader::drain_exit_events();
+        // The dormant arm's placeholder: unreachable in a real run
+        // (dispatch refuses the dormant lane before the first
+        // tick), present only so the pure core compiles.
+        #[cfg(not(feature = "ebpf"))]
+        let exited: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        let mut stat_keys: std::collections::HashSet<u32> = runtime_cpu
+            .iter()
+            .map(|(pid, _)| *pid)
+            .chain(wait_cpu.iter().map(|(pid, _)| *pid))
+            .collect();
+        for gone in self.previous_stat_keys.difference(&stat_keys) {
+            if !exited.contains(gone) {
+                self.evictions += 1;
+            }
+        }
+        std::mem::swap(&mut self.previous_stat_keys, &mut stat_keys);
         let (runtime_offers, runtime_overflow) = read_stat_counters(
             crate::ebpf::event::loss_slots::RUNTIME_OFFERS,
             crate::ebpf::event::loss_slots::RUNTIME_OVERFLOW,
@@ -170,10 +216,30 @@ impl StatAggregator {
             crate::ebpf::event::loss_slots::PAGE_OVERFLOW,
         );
         let page_cpu = read_page_map()?;
+        // The cgroup-map evict detector: same law, keyed by cgroup
+        // id (both cgroup maps share the key space).
+        let block_totals = read_block_map()?;
+        let mut cg_keys: std::collections::HashSet<u64> = page_cpu
+            .iter()
+            .map(|(k, _)| *k)
+            .chain(block_totals.iter().map(|(k, _)| *k))
+            .collect();
+        for _gone in self.previous_cg_keys.difference(&cg_keys) {
+            // A vanished cgroup key: destruction and eviction are
+            // indistinguishable from the map alone - counted, and
+            // the certificate names the ambiguity.
+            self.evictions += 1;
+        }
+        std::mem::swap(&mut self.previous_cg_keys, &mut cg_keys);
         let (block_offers, block_overflow) = read_stat_counters(
             crate::ebpf::event::loss_slots::BLOCK_OFFERS,
             crate::ebpf::event::loss_slots::BLOCK_OVERFLOW,
         );
+        let drop_count = read_stat_counters(
+            crate::ebpf::event::loss_slots::OFFERED,
+            crate::ebpf::event::loss_slots::DROPPED,
+        )
+        .1;
 
         let runtime_deltas = aggregate(&runtime_cpu, &self.previous_runtime);
         let wait_deltas = aggregate(&wait_cpu, &self.previous_wait);
@@ -277,6 +343,8 @@ impl StatAggregator {
             block_offers,
             block_overflow,
             block,
+            evictions: self.evictions,
+            drop_count,
         })
     }
 }
@@ -374,6 +442,35 @@ mod tests {
         let per_cpu = vec![(1, vec![42])];
         let previous = vec![(1, 42), (2, 99)];
         assert!(aggregate(&per_cpu, &previous).is_empty());
+    }
+
+    /// The evict detector's law (ZX10), verified on the pure core:
+    /// a vanished pid with no exit is an eviction; a vanished pid
+    /// WITH an exit event is not; a still-present pid is not.
+    /// (drain_exit_events needs a live ring, so the law is pinned
+    /// on the set arithmetic the tick performs.)
+    #[test]
+    fn evict_set_law() {
+        use std::collections::HashSet;
+        let previous: HashSet<u32> = [1u32, 2, 3].into_iter().collect();
+        let now: HashSet<u32> = [2u32].into_iter().collect();
+        let exited: HashSet<u32> = [3u32].into_iter().collect();
+        // pid 1 vanished with no exit -> evicted. pid 3 vanished
+        // but exited -> not evicted. pid 2 still present.
+        let evictions = previous
+            .difference(&now)
+            .filter(|p| !exited.contains(*p))
+            .count();
+        assert_eq!(evictions, 1);
+        // No exits observed: both vanishings count (the
+        // conservative direction - a missed exit over-counts
+        // evictions, never hides them).
+        let no_exits: HashSet<u32> = HashSet::new();
+        let evictions = previous
+            .difference(&now)
+            .filter(|p| !no_exits.contains(*p))
+            .count();
+        assert_eq!(evictions, 2);
     }
 
     /// The wrap law: a total that wrapped (or a tap restart that

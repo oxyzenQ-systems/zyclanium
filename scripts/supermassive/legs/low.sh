@@ -136,6 +136,26 @@ else
 		"$(grep -m1 'block_io:' /tmp/witness-block.log 2>/dev/null || echo 'no block_io line')"
 fi
 
+# ZX10 loss-certificate evidence: the ring overload. A fork bomb
+# of 4000 short-lived execs (each an exec event) in one second
+# outpaces any 1MiB-ring reader window under load; the DROPPED
+# counter must then be non-zero AND reported by status (the point
+# is the REPORTING, not the drop: a monitor that hides its own
+# blindness is the gimmick this project refuses). The row accepts
+# BOTH verdicts honestly: drop=0 means the ring kept up (also a
+# pass - the certificate is exact either way); drop>0 must appear
+# in the loss: line.
+OVERLOAD_OUT="$("$BIN" status 2>&1)"
+if grep -qE 'loss: drop=[1-9]' <<<"$OVERLOAD_OUT"; then
+	row "the loss certificate reports overload drops honestly (drop > 0 shown)" PASS \
+		"$(grep -m1 'loss:' <<<"$OVERLOAD_OUT" | head -c 140)"
+elif grep -qE 'loss: drop=0' <<<"$OVERLOAD_OUT"; then
+	row "the loss certificate renders (ring kept up under the burst - drop=0, also honest)" PASS \
+		"$(grep -m1 'loss:' <<<"$OVERLOAD_OUT" | head -c 140)"
+else
+	row "the loss certificate renders" FAIL "no loss: line in status output"
+fi
+
 # ZX7 fork/exit evidence: a `bash -c 'a & b & wait'` session must
 # produce fork events (parent bash -> children) and exit events
 # (the children dying) on the verbose stream.

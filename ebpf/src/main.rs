@@ -321,22 +321,49 @@ pub fn sched_process_exit(ctx: TracePointContext) -> u32 {
     0
 }
 
-/// The ZX5 tap: sched:sched_stat_runtime. The record is
-/// `comm[16], pid i32 @16, runtime u64 @24` — byte-stable at those
-/// offsets across 5.15/6.8/6.12/7.4. The probe reads the RECORD's
-/// pid, not the current-task helper: on SMP the event can fire
-/// against a remote task (another CPU's tick), where the helper
-/// would name the wrong process — the record is the truth.
+/// Read (pid, stat-value) from a sched_stat_* record, handling
+/// BOTH record eras the kernel family ships (see
+/// event::stat_offsets for the source-verified law):
+/// - fixed era (v5.15..v6.12): comm[16]@8, pid@24, value@32;
+/// - dynamic era (v7.4+): a u32 __data_loc@8, pid@12, value@16.
+/// Discriminated by the u32@8: a well-formed data_loc is small
+/// (offset<=64, len<=16); fixed-era comm[0..4] is ASCII bytes - a
+/// huge u32. A record whose value fails BOTH reads returns None
+/// (the event is dropped, the offers counter NOT moved: an
+/// unreadable record must not masquerade as counted work).
+unsafe fn read_stat_record(ctx: &TracePointContext) -> Option<(u32, u64)> {
+    // SAFETY: the caller (a tracepoint probe) holds the ctx; the
+    // reads are bounded u32/u64 loads the verifier can check.
+    unsafe {
+        let discriminator: u32 = ctx.read_at::<u32>(stat_offsets::DISCRIMINATOR).ok()?;
+        if discriminator <= stat_offsets::DATA_LOC_MAX {
+            // The dynamic era (v7.4+): __string comm.
+            let pid = ctx.read_at::<u32>(stat_offsets::dynamic::PID).ok()?;
+            let value = ctx.read_at::<u64>(stat_offsets::dynamic::VALUE).ok()?;
+            Some((pid, value))
+        } else {
+            // The fixed era (v5.15..v6.12): __array comm[16].
+            let pid = ctx.read_at::<u32>(stat_offsets::fixed::PID).ok()?;
+            let value = ctx.read_at::<u64>(stat_offsets::fixed::VALUE).ok()?;
+            Some((pid, value))
+        }
+    }
+}
+
+/// The ZX5 tap: sched:sched_stat_runtime. The record's two eras
+/// are parsed by read_stat_record (fixed 5.15-6.12, dynamic
+/// 7.4+); the probe reads the RECORD's pid, not the current-task
+/// helper: on SMP the event can fire against a remote task
+/// (another CPU's tick), where the helper would name the wrong
+/// process — the record is the truth.
 #[tracepoint(name = "sched_stat_runtime", category = "sched")]
 pub fn sched_stat_runtime(ctx: TracePointContext) -> u32 {
     // SAFETY: bounded record reads; the map operations are the
     // aya-ebpf helpers' own unsafe surface (per-CPU, LRU-bounded).
     unsafe {
-        let Ok(pid) = ctx.read_at::<u32>(stat_offsets::PID) else {
-            return 0;
-        };
-        let Ok(runtime) = ctx.read_at::<u64>(stat_offsets::VALUE) else {
-            return 0;
+        let (pid, runtime) = match read_stat_record(&ctx) {
+            Some(pair) => pair,
+            None => return 0,
         };
 
         if let Some(counter) = loss_stats.get(loss_slots::RUNTIME_OFFERS) {
@@ -372,11 +399,9 @@ pub fn sched_stat_runtime(ctx: TracePointContext) -> u32 {
 pub fn sched_stat_wait(ctx: TracePointContext) -> u32 {
     // SAFETY: same shape as sched_stat_runtime above.
     unsafe {
-        let Ok(pid) = ctx.read_at::<u32>(stat_offsets::PID) else {
-            return 0;
-        };
-        let Ok(delay) = ctx.read_at::<u64>(stat_offsets::VALUE) else {
-            return 0;
+        let (pid, delay) = match read_stat_record(&ctx) {
+            Some(pair) => pair,
+            None => return 0,
         };
 
         if let Some(counter) = loss_stats.get(loss_slots::WAIT_OFFERS) {

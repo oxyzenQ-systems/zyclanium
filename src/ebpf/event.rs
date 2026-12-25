@@ -298,16 +298,41 @@ pub mod map_names {
 /// single source both sides pin.
 #[allow(dead_code)]
 pub mod stat_offsets {
-    /// `pid` in every sched_stat_* record. The eBPF tracepoint
-    /// context is the SEQ-packed record the format file prints:
-    /// entry[8] + comm[16] + pid at 24. The raw-struct offsets
-    /// (16/24) read vruntime-as-runtime and ASCII bytes as pids -
-    /// the witness battery's trillion-ms tables caught it; the
-    /// format-file offsets are the ctx's truth.
-    pub const PID: usize = 24;
-    /// `runtime`/`delay` (the u64 the stat family carries; SEQ-
-    /// packed at 32: pid's 4 bytes + 4 of alignment).
-    pub const VALUE: usize = 32;
+    /// The stat family has TWO record eras, both source-verified:
+    ///
+    /// FIXED era (v5.15 .. v6.12): `__array(char, comm, 16)`
+    /// leads: entry[8] + comm[16]@8 + pid@24 + pad + value@32.
+    ///
+    /// DYNAMIC era (v7.4+): `__string(comm, ...)` leads, and a
+    /// __string field compiles to a u32 `__data_loc` (offset<<16 |
+    /// len) in the STATIC part with the string bytes moved to the
+    /// record's END: entry[8] + data_loc@8 + pid@12 + value@16
+    /// (u64 aligned). All fixed offsets - just different ones.
+    ///
+    /// The probe discriminates at runtime: the u32 at offset 8 is
+    /// comm[0..4] in the fixed era (ASCII bytes -> a huge value)
+    /// and a well-formed data_loc in the dynamic era (offset <= 64
+    /// and len <= TASK_COMM_LEN=16 -> a small value). The witness
+    /// battery caught the 7.4 wait lane reading string bytes as
+    /// pid/value (the 1.4e13-ms tables); this law ends that.
+    pub mod fixed {
+        /// entry[8] + comm[16]: pid's home in the fixed era.
+        pub const PID: usize = 24;
+        /// The u64 stat value (after pid + 4 alignment).
+        pub const VALUE: usize = 32;
+    }
+    pub mod dynamic {
+        /// entry[8] + data_loc(u32): pid's home in the dynamic era.
+        pub const PID: usize = 12;
+        /// The u64 stat value right after pid (u64-aligned at 16).
+        pub const VALUE: usize = 16;
+    }
+    /// The word both eras can be discriminated by: offset 8.
+    pub const DISCRIMINATOR: usize = 8;
+    /// The dynamic-era data_loc validity bound: a well-formed
+    /// `__data_loc` carries offset <= 64 and len <= 16; any u32
+    /// above this bound is fixed-era ASCII, not a data_loc.
+    pub const DATA_LOC_MAX: u32 = (64 << 16) | 16;
 }
 
 /// The program name — the ELF symbol the loader looks up
@@ -419,11 +444,14 @@ mod tests {
         assert_eq!(block_offsets::NR_SECTOR, 24);
         assert_eq!(block_offsets::RWBS, 28);
         assert_eq!(page_offsets::ORDER, 16);
-        // The stat-offset contract (SEQ-packed): entry[8] +
-        // comm[16], pid rides 24, the u64 stat value 32 (pinned
-        // to the format file's offsets; see stat_offsets' doc).
-        let offsets = [stat_offsets::PID, stat_offsets::VALUE];
-        assert_eq!(offsets[0], 24);
-        assert_eq!(offsets[1], 32);
+        // The two-era stat-offset contract: fixed era (5.15-6.12,
+        // __array comm) vs dynamic era (7.4+, __string comm); the
+        // u32@8 discriminator separates them (see stat_offsets).
+        assert_eq!(stat_offsets::fixed::PID, 24);
+        assert_eq!(stat_offsets::fixed::VALUE, 32);
+        assert_eq!(stat_offsets::dynamic::PID, 12);
+        assert_eq!(stat_offsets::dynamic::VALUE, 16);
+        assert_eq!(stat_offsets::DISCRIMINATOR, 8);
+        assert_eq!(stat_offsets::DATA_LOC_MAX, (64 << 16) | 16);
     }
 }

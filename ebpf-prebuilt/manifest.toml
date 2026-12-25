@@ -10,11 +10,11 @@
 
 toolchain = "nightly-2026-09-18"
 bpf_linker = "0.11.1"
-generated = "2026-12-25T13:09:59Z"
-ebpf_tree_blake3 = "a80a931f1a8ed4a424567f8122628d778c36e89b8ff8cf847821eb79d4d468c9"
+generated = "2026-12-25T13:51:13Z"
+ebpf_tree_blake3 = "fd2f3c0ffd74aad37089341090795ba6f72dd275622add5796d80d78402acf41"
 built_by = "rezky_nightky (oxyzenQ) <130107241+oxyzenQ@users.noreply.github.com>"
 
 [[object]]
 name = "zyclanium-ebpf"
-blake3 = "6249280109b912dd1a291b227616045b7f94621e2426aa52f533e1e2cd32df26"
-size = 172800
+blake3 = "2079db8a85db081ac9a42617c39e452ba16904f9b6cd3e8f01ba1ff53c517226"
+size = 179616

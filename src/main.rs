@@ -19,6 +19,7 @@ mod json;
 mod output;
 mod terminal;
 mod theme;
+mod tui;
 mod update;
 mod util;
 

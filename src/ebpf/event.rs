@@ -322,13 +322,13 @@ mod tests {
         assert_eq!(core::mem::offset_of!(TaskEvent, comm), 32);
         let kinds = [task_kinds::EXEC, task_kinds::FORK, task_kinds::EXIT];
         assert_eq!(kinds, [0, 1, 2]);
-        let fo = [
+        let fork_layout = [
             fork_offsets::PARENT_PID,
             fork_offsets::CHILD_COMM,
             fork_offsets::CHILD_PID,
             fork_offsets::EXIT_PID,
         ];
-        assert_eq!(fo, [16, 20, 36, 16]);
+        assert_eq!(fork_layout, [16, 20, 36, 16]);
     }
 
     #[test]

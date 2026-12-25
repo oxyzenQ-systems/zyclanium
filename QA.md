@@ -25,12 +25,14 @@ the contract: "Boring and serious."
 
 ## Q2 - Is zyclanium suitable for a crates.io release?
 
-Not yet, by choice: the manifest carries `publish = false` until
-the owner cuts the first landing (the checklist lives in
-[PUBLISH-CHECKLIST.md](PUBLISH-CHECKLIST.md)). The manifest already
-carries the ship-shape metadata (description, repository, keywords,
-categories, MSRV pinned at 1.98), and the registry lane
-(crates-io.yml) is wired — the flip is the owner's hand, always.
+The package is ready, the upload is the owner's hand. The manifest
+carries `publish = true`, an include list (the build and nothing
+else - no scripts, docs or release tarballs ride the crate) and the
+ship-shape metadata (description, repository, keywords, categories,
+MSRV pinned at 1.98). The registry lane (crates-io.yml) is a
+readiness lane: on every `v*` tag it asserts the inventory and runs
+`cargo publish --dry-run --locked` - it never uploads. The manual
+upload steps live in [PUBLISH-CHECKLIST.md](PUBLISH-CHECKLIST.md).
 
 ## Q3 - Why do the commits read "Internal research: ..." instead of
 conventional commits (feat:/fix:)?

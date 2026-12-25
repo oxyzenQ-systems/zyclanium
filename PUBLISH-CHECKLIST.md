@@ -5,66 +5,97 @@
 
 # zyclanium publish checklist
 
-The first landing is the owner's hand, always — the agent does NOT
-publish; crates.io is the owner's manual step. This checklist is
-the publish lane for the day the owner flips `publish = false` in
-Cargo.toml and cuts the landing.
+The upload is the owner's hand, always - no agent and no CI lane
+publishes. This checklist is the release kit for the first registry
+landing, `2.0.0-alpha.1`: an alpha for the owner to test the
+crates.io package and the GitHub release page. `v1.0.0` is not
+released; the owner decides when that lands.
 
-## What the tree must prove before the flip
+## What the tree already proves
 
-- `publish = true` in Cargo.toml (the one-line flip), and the
-  version mirrors across the tree via
-  `./scripts/dev/version-to.sh v<VERSION>` (root manifest + lock
-  + `ebpf/` sibling + the CHANGELOG ledger + README surfaces, in
-  one command).
-- Every gate on the tree's battery is green:
-  `./scripts/build.sh check-all` + `./scripts/gate-keepers.sh`.
-- The registry lane's build recipe compiles with eBPF enabled and
-  no toolchain on the target: today that means the crates-io lane
-  bootstraps the dated nightly + bpf-linker and builds the object
-  from source (the prebuilt-object lane is NOT ported yet — a
-  named gap, never papered over). If the registry build must not
-  need the nightly, port `scripts/dev/regenerate-ebpf-prebuilt.sh`
-  + `ebpf-prebuilt/` FIRST, then flip.
-- `cargo publish --dry-run --locked` passes on the tagged tree,
-  and the packaged size stays inside the gate's cap
-  (`scripts/gates/check-package-size.sh` when ported; until then
-  `cargo package --list` reviewed by eye, size printed).
-- The release lane (release.yml) has produced a signed-or-
-  checksummed `linux-amd64-v3-musl` tarball whose manifest the
-  verifier reads (`docs/VERIFY_RELEASE.md` steps, executed once
-  by hand).
-- CI green on the exact commit the tag points at: ci,
-  gate-keepers, codeql, audit, docs-ci, fuzz, miri, resource-
-  contract, netrunner, supermassive, supermassive-alpine,
-  supermassive-container, reproducible — every lane, no red left.
+- `publish = true` in Cargo.toml and an `include` list: the registry
+  package is the build and nothing else - `src/`, `build.rs` + `build/`,
+  the pinned maintainer fingerprint in `assets/gpg/`, the tracked
+  `ebpf-prebuilt/` object and its manifest, LICENSE and NOTICE.
+  README.md and Cargo.lock ride along by cargo's own rule.
+- The default pack walk was caught and fixed: with no include list the
+  package carried 163 files - scripts, docs, evidence manifests and the
+  gitignored `dist/` release tarball (740 KB). cargo cannot read a
+  sha256-format repository through libgit2, so `.gitignore` is not
+  honored on that walk; the include list is the law, and the crates-io
+  lane refuses `dist/`, `scripts/`, `docs/`, `test/` or `target/` in
+  the inventory.
+- The registry lane needs no eBPF toolchain: a registry tarball has
+  no `ebpf/` tree, so `build.rs` stages the tracked `ebpf-prebuilt/`
+  object and verifies its manifest pins (BLAKE3 + size) before
+  anything is embedded. `cargo install zyclanium` therefore works on
+  a host with stable rust alone.
+- `cargo publish --dry-run --locked` passes in the sandbox on this
+  tree: 55 files, 769.1 KiB unpacked, 218.3 KiB compressed (the
+  number moves with the tree; the lane cap is 5 MiB compressed, half
+  of the crates.io 10 MiB cap).
+- `.github/workflows/crates-io.yml` runs on every `v*` tag and on
+  manual dispatch: it validates the tag against Cargo.toml, asserts
+  the inventory, runs the dry run and asserts the size. It never
+  uploads.
+- `.github/workflows/release.yml` marks a tag with a hyphen
+  (`v2.0.0-alpha.1`) as a GitHub pre-release - an alpha never becomes
+  the page's "Latest" release.
 
 ## The owner runs these commands (in order, on the personal laptop)
 
-1. `cargo login` (paste the crates.io API token; the token is
-   personal, never committed, never shared).
-2. `cd /path/to/zyclanium && git pull`
-3. Tag the release (the release lane triggers on `v*` tags):
-   `git tag -a v<VERSION> -m "v<VERSION>"` then
-   `git push origin v<VERSION>` — CI builds the musl shape and
-   publishes the GitHub release.
-4. `cargo publish --locked`
-   (do NOT pass --allow-dirty here; the tree must be clean.)
-5. Verify: `curl -s https://crates.io/api/v1/crates/zyclanium`
-   returns 200.
-6. In a fresh directory: `cargo install zyclanium --locked` and
-   run `zyclanium doctor`. The kernel/BTF/bpffs rows must name
-   their evidence, and `zyclanium -V` must report the version and
-   the `eBPF lane` line the build actually carried.
+1. `cargo login` - paste a crates.io API token (crates.io, Account
+   Settings, API Tokens). The token is personal: never committed,
+   never pasted into an issue, a log or a chat.
+2. `cd /path/to/zyclanium && git pull && git status` - the tree must
+   be clean, `git log -1` must name the commit to tag, and
+   `grep -m1 '^version = ' Cargo.toml` must read
+   `version = "2.0.0-alpha.1"`. Every version surface was bumped
+   together by `./scripts/dev/version-to.sh`.
+3. Check the branch CI is green on that commit (push `main` first and
+   let the lanes finish; the release lane waits on it).
+4. Tag and push the tag:
+   `git tag -a v2.0.0-alpha.1 -m "v2.0.0-alpha.1"`
+   then `git push origin v2.0.0-alpha.1`. Two lanes start:
+   release.yml (validate, package, GitHub pre-release) and
+   crates-io.yml (the dry run).
+5. Wait until both are green before step 6. The release lane
+   refuses to proceed on a red or cancelled CI run for the tagged
+   commit (scripts/release/wait-for-ci.sh); the dry-run lane fails if
+   the package would not build.
+6. `cargo publish --locked` - do NOT pass `--allow-dirty`; the tree
+   must be clean. This is the only command that uploads.
+7. Verify the registry:
+   `curl -s https://crates.io/api/v1/crates/zyclanium` answers with
+   the version in the JSON; the crate page is
+   `https://crates.io/crates/zyclanium`.
+8. Verify an install in a fresh directory (a pre-release version is
+   not picked up by a bare `cargo install`; name it):
+   `cargo install zyclanium --locked --version 2.0.0-alpha.1`
+   then `zyclanium -V` (the version and the eBPF lane line) and
+   `zyclanium doctor`. No nightly toolchain is needed.
+9. Verify the binary against the GitHub release: the pre-release
+   page carries the tarball, its `.sha512sum`, `.shake256` and the
+   package manifest with `binary_b3`. Run
+   `zyclanium sig --expect-b3 <binary_b3 from the manifest>` on the
+   extracted release binary: the D3 row must read
+   `= the published hash`. The registry build is its own build with
+   its own hash - the `--expect-b3` witness is for the release
+   tarball's binary, not for the `cargo install` binary.
 
 ## What this checklist does NOT do
 
-- It does NOT publish from any agent or CI lane — the registry
-  upload is the owner's manual step, by design.
-- It does NOT promise the prebuilt-eBPF registry lane: until that
-  lane exists, the registry build bootstraps the toolchain from
-  source, and the checklist says so above instead of pretending.
+- It does NOT publish from any agent or CI lane, and it does NOT tag.
+- It does NOT prove the upload: the token, the crate-name claim and
+  any first-publish checks live only on crates.io, and only the
+  owner's step 6 meets them. If crates.io refuses, the refusal text
+  names the reason; nothing in this repository can clear it.
+- A detached `.asc` signature on the tarball needs the
+  `ZYCLANIUM_GPG_SEC` repository secret. Without it the release ships
+  checksums-only (SHA-512 + SHAKE256) and says so in the release log.
+- Semver is one-way: `2.0.0-alpha.1` sorts above `1.0.0`, so after
+  this upload a later stable is `2.0.0`, not `1.0.0`. The owner owns
+  that numbering.
 - It does NOT reopen pricing: the ladder lives in
   [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md) and is aligned
-  with zejtron; pricing rides independently of the release
-  cadence.
+  with zejtron; pricing rides independently of the release cadence.

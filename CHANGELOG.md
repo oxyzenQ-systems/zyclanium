@@ -49,6 +49,19 @@ version, one tag, when the owner cuts it)
   and `warnings` (additive). The exit contract is unchanged: the
   report answers 1 on a failing hard verdict (night-masterzen-3).
 
+### fixed
+
+- the registry package ships the build and nothing else
+  (night-focus-6, ZX29): `publish = true` and an `include` list in
+  Cargo.toml. With no include list `cargo publish` packed 163 files -
+  scripts, docs, evidence manifests and the gitignored `dist/`
+  release tarball. The crates-io lane is a readiness lane now: on
+  every `v*` tag it asserts the inventory, runs
+  `cargo publish --dry-run --locked` and asserts the size; it never
+  uploads (the upload is the owner's manual step,
+  PUBLISH-CHECKLIST.md). release.yml marks a tag with a hyphen as a
+  GitHub pre-release.
+
 ### added
 
 - the proofs lane (`.github/workflows/proofs.yml`) and the

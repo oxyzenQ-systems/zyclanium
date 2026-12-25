@@ -215,7 +215,7 @@ IP-EVIDENCE/           — provenance manifests (hashes only of files
                          supply and is NOT fabricated)
 .github/workflows/     — ci, gate-keepers, codeql, reproducible,
                          release (scaffolded, never auto-tagging),
-                         crates-io (scaffolded, publish blocked),
+                         crates-io (readiness: dry-run only, never uploads),
                          audit, docs-ci, fuzz, miri, lane-janitor,
                          maintenance (the Dragon Guard), netrunner,
                          resource-contract, supermassive-alpine,

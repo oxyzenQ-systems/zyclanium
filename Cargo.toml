@@ -15,7 +15,26 @@ readme = "README.md"
 keywords = ["monitor", "linux", "ebpf", "read-only", "process"]
 categories = ["command-line-utilities", "os::linux-apis"]
 rust-version = "1.98"
-publish = false  # crates.io init is owner-owned; not yet published
+# Owner-flipped for the 2.0.0-alpha.1 registry rehearsal (night-focus-6,
+# ZX29): `publish = true` is what lets `cargo publish --dry-run --locked`
+# run at all - the lane never uploads; the upload is the owner's hand.
+publish = true
+# The registry package carries the build and nothing else (night-focus-6,
+# ZX29). With no include/exclude the packer walked the whole tree and
+# shipped scripts, docs, evidence and even the gitignored dist/ tarball
+# (cargo cannot read a sha256-format repository through libgit2, so
+# .gitignore is not honored on the walk). README.md and Cargo.lock ride
+# along by cargo's own rule; a registry tarball has no ebpf/ tree and
+# stages the tracked ebpf-prebuilt/ object instead.
+include = [
+    "src/**",
+    "build.rs",
+    "build/**",
+    "assets/gpg/**",
+    "ebpf-prebuilt/**",
+    "LICENSE",
+    "NOTICE",
+]
 
 [dependencies]
 # The skinny-diet law (night-init-engine-1): every direct dependency

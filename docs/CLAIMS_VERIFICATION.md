@@ -84,7 +84,8 @@ the capability does not exist yet and the binary says so.
 | multi-kernel KVM witness runs | GREEN, recorded: jammy GA 5.15.0-25, noble GA 6.8.0-31, mainline 7.4.0-070400 - each 23/23 battery rows with the live attach, stream (29 event lines), and detach (run 51636879597 on 522217b; CROSS_DISTRO_RESULTS.md carries the table) |
 | the release tarball is deterministic (two package runs of one commit, two checkout paths, identical bytes) | `./scripts/release/package-release.sh` twice (the second in a copy of the tree at another path with empty build directories), then `cmp` the tarballs and the checksum sidecars: sorted members, the commit's mtime, owner 0/0, normalized modes, `gzip -n` | sandbox, live (the workflow's steps rehearsed verbatim on one tree: REPRO-VERDICT PASS, object 4cf51d0f identical, both legs one tarball sha256 - a new one per commit, the manifest carries the git sha) + CI (the reproducible lane, every push) |
 | release identity across machines with different toolchain paths | NOT claimed - the binary embeds the cargo registry path of its build machine (panic-location strings); cargo's `trim-paths` profile is unstable on the pinned 1.98.1. named in docs/VERIFY_RELEASE.md | - |
-| crates.io publication | owner-owned, after ~10 commits, not yet |
+| the registry package builds (crates.io readiness) | `cargo publish --dry-run --locked`: cargo packs the crate, extracts it as crates.io would and builds it; the crates-io lane asserts the inventory first and runs the dry run on every `v*` tag | sandbox + CI lane on tag | the upload itself: owner's manual step, not claimed |
+| crates.io publication | owner-owned, manual, not yet done | - |
 
 ## explicitly not claimed
 

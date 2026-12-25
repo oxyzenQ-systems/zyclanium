@@ -3,25 +3,35 @@
 ---
 name: zyclanium - crates-io
 
-# SCAFFOLDED, DELIBERATELY DORMANT: the crates.io init is
-# owner-owned ("after ~10 commits" per the owner's instruction).
-# The manifest carries publish = false; this workflow's trigger
-# (a publish-v* tag) never fires until the owner creates one. It
-# exists so the publish lane's shape is reviewed in-tree, not
-# invented under deadline.
+# The crates.io READINESS lane (night-focus-6, ZX29). It never
+# uploads: `cargo publish --dry-run` packs the registry crate, extracts
+# it exactly as crates.io would hand it to `cargo install`, and
+# builds it there. The upload is the owner's manual step
+# (PUBLISH-CHECKLIST.md); this lane answers one question before the
+# owner types the command - does the package build?
+#
+# What a green run proves: the include list ships every file the build
+# reads (a registry tarball has no ebpf/ tree, so the build stages the
+# tracked ebpf-prebuilt/ object), Cargo.lock satisfies --locked, and
+# the crate compiles from the extracted package.
+#
+# What it does NOT prove: that the owner's token, the crate-name claim
+# and the crates.io account checks pass. Those only exist at the real
+# upload, which is why that step stays manual.
 "on":
   push:
     tags:
-      - "publish-v*"
+      - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  publish:
-    name: cargo publish
+  dry-run:
+    name: cargo publish dry-run (never uploads)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: "Checkout (manual: this repository is sha256 object format)"
         # actions/checkout inits a sha1 repository and git refuses the
@@ -38,18 +48,53 @@ jobs:
           git log --oneline -1
       - name: Harden DNS (the poisoned-resolver defense)
         uses: ./.github/actions/harden-dns
+      - name: "Validate: the tag carries the Cargo.toml version"
+        if: github.ref_type == 'tag'
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          CARGO_VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          if [ "${VERSION}" != "${CARGO_VERSION}" ]; then
+            echo "crates.io lane refused: tag says ${VERSION} but Cargo.toml says ${CARGO_VERSION}" >&2
+            exit 1
+          fi
+          echo "tag matches Cargo.toml ${CARGO_VERSION}"
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.98.1"
-          targets: x86_64-unknown-linux-musl
-      - name: Install the eBPF prerequisites
+      - name: "Assert the package inventory (no dist, no scripts, no evidence)"
         run: |
-          ./scripts/dev/bootstrap-ebpf.sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - name: Build the registry tarball shape
-        run: cargo package --locked --allow-dirty --list
-      - name: Publish
-        run: cargo publish --locked
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          set -euo pipefail
+          LIST="$(cargo package --locked --list)"
+          echo "${LIST}"
+          for dir in dist scripts docs test target; do
+            if grep -qE "^${dir}/" <<<"${LIST}"; then
+              echo "crates.io lane refused: ${dir}/ rides the registry package - fix the include list" >&2
+              exit 1
+            fi
+          done
+          for f in ebpf-prebuilt/zyclanium-ebpf.o ebpf-prebuilt/manifest.toml Cargo.lock LICENSE; do
+            grep -qxF "${f}" <<<"${LIST}" || { echo "crates.io lane refused: ${f} is missing from the package" >&2; exit 1; }
+          done
+      - name: "Assert the packaged size (crates.io caps a crate at 10 MiB)"
+        run: |
+          set -euo pipefail
+          # cargo prints "Packaged N files, X KiB (Y KiB compressed)" on the
+          # pack step; the lane fails on anything past 5 MiB, half the
+          # registry cap, so bloat never sneaks in one include edit at a time.
+          cargo publish --dry-run --locked 2>&1 | tee /tmp/crates-dry-run.log
+          grep -q "aborting upload due to dry run" /tmp/crates-dry-run.log
+          line="$(grep -m1 '^ *Packaged ' /tmp/crates-dry-run.log)"
+          echo "packaged: ${line}"
+          # the number and its unit ("218.3KiB", "1.2 MiB"); anything
+          # larger than MiB is past the cap by construction
+          read -r size unit <<<"$(sed -n 's/.*(\([0-9.]*\) *\([KMG]\?[i]\?[B]\) compressed.*/\1 \2/p' <<<"${line}")"
+          [ -n "${size}" ] || { echo "crates.io lane: could not read the compressed size" >&2; exit 1; }
+          case "${unit}" in
+            B | KiB) kib="${size}" ;;
+            MiB) kib="$(awk -v m="${size}" 'BEGIN { printf "%.1f", m * 1024 }')" ;;
+            *) kib=99999 ;;
+          esac
+          awk -v k="${kib}" 'BEGIN { exit !(k < 5120) }' || { echo "crates.io lane refused: ${kib} KiB compressed is past the 5 MiB lane cap" >&2; exit 1; }
+          echo "compressed size: ${kib} KiB (lane cap 5120)"

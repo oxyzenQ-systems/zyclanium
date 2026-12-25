@@ -128,3 +128,8 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
+          # A pre-release tag (v2.0.0-alpha.1, any tag with a hyphen)
+          # must never become the page's "Latest" release: only a
+          # tag without a pre-release label is a full release.
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ contains(github.ref_name, '-') && 'false' || 'true' }}

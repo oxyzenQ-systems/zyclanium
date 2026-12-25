@@ -212,9 +212,20 @@ and the two-route byte-identity record. See
 
 ### Install from crates.io
 
-Not yet - publication is owner-owned and pending (the repo carries
-the `publish = false` law until the owner flips it). This section
-exists so the first publication lands as config, not invention.
+Not yet - publication is owner-owned and manual (the upload step
+lives in [PUBLISH-CHECKLIST.md](PUBLISH-CHECKLIST.md)). The package
+is ready: `publish = true`, an include list that ships the build and
+nothing else, and a readiness lane (`.github/workflows/crates-io.yml`)
+that runs `cargo publish --dry-run --locked` on every `v*` tag and
+never uploads. Once a version is on the registry:
+
+```bash
+cargo install zyclanium --locked --version <the published version>
+```
+
+A registry install carries no eBPF toolchain requirement: the
+build embeds the tracked `ebpf-prebuilt/` object and verifies its
+manifest pins before anything is compiled in.
 
 ### Install from source
 

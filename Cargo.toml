@@ -3,7 +3,7 @@
 
 [package]
 name = "zyclanium"
-version = "1.0.0"
+version = "2.0.0-alpha.1"
 edition = "2024"
 # The owner's LTS description, verbatim (the lowercase law: the name
 # and the sentence stay lowercase everywhere they render).

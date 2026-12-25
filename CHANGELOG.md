@@ -9,6 +9,14 @@ is owner-owned (no agent bumps versions or tags).
 
 ## [Unreleased]
 
+(the next cycle lands here; `v1.0.0` is not released - the owner decides when it ships)
+
+## [Released]
+
+v2.0.0-alpha.1
+
+## [v2.0.0-alpha.1] — the registry rehearsal alpha — 2026-12-25
+
 (the masterzen-1 sections live under [v1.0.0] - the landing is one
 version, one tag, when the owner cuts it)
 
@@ -51,6 +59,13 @@ version, one tag, when the owner cuts it)
 
 ### fixed
 
+- the version moves to `2.0.0-alpha.1` (owner-authorized, the
+  registry rehearsal alpha; every lane mirrored by
+  `./scripts/dev/version-to.sh`, the prebuilt eBPF object regenerated
+  with it). `v1.0.0` is not released (night-focus-6).
+- `--check-update` reads pre-release versions: a `2.0.0-alpha.1` build
+  no longer calls its own version unreadable, and compares by semver
+  order (numeric core, then the label) (night-focus-6).
 - the registry package ships the build and nothing else
   (night-focus-6, ZX29): `publish = true` and an `include` list in
   Cargo.toml. With no include list `cargo publish` packed 163 files -
@@ -270,9 +285,6 @@ version, one tag, when the owner cuts it)
   battery rows on each of the three kernels, 29 event lines
   streamed per boot, the pins planted and swept clean -
   CROSS_DISTRO_RESULTS.md carries the table.
-
-
-## [Released]
 
 ## [v1.0.0] - the M0a landing - pending tag
 

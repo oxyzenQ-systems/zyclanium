@@ -115,7 +115,7 @@ $ zyclanium status --print-json                      # attached (sorted keys)
 
 $ zyclanium doctor --print-json
 {"doctor":{"build":{"built":"...","commit":"...","profile":"...","rustc":"...",
-            "variant":"...","version":"1.0.0"},
+            "variant":"...","version":"2.0.0-alpha.1"},
            "verdicts":[{"check":"kernel","evidence":"...","pass":true},...],
            "warnings":[...]}}
 

@@ -194,8 +194,8 @@ tokio, clap, crossterm, ratatui, ...) is enforced by a gate
 
 ```bash
 # fetch the release tarball + its checksums from the releases page
-sha512sum -c zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz.sha512sum
-tar -xzf zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz
+sha512sum -c zyclanium-v2.0.0-alpha.1-linux-amd64-v3-musl.tar.gz.sha512sum
+tar -xzf zyclanium-v2.0.0-alpha.1-linux-amd64-v3-musl.tar.gz
 ./zyclanium doctor            # every verdict must be evidence-named
 # user install
 install -Dm755 zyclanium ~/.local/bin/zyclanium
@@ -511,14 +511,14 @@ command.
 
 ```bash
 # the checksum contract (SHA-512 + SHAKE256 sidecars)
-sha512sum -c zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz.sha512sum
+sha512sum -c zyclanium-v2.0.0-alpha.1-linux-amd64-v3-musl.tar.gz.sha512sum
 # the provenance: git sha, SOURCE_DATE_EPOCH, toolchain pins, digests
-tar -xOf zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz proof/package-manifest.toml
+tar -xOf zyclanium-v2.0.0-alpha.1-linux-amd64-v3-musl.tar.gz proof/package-manifest.toml
 # the published-hash witness: the binary compares its own image
 # against the manifest's binary_b3 (a patched binary: TAMPERED, exit 1)
 zyclanium sig --expect-b3 "$(sed -n 's/^binary_b3 = "\(.*\)"$/\1/p' proof/package-manifest.toml)"
 # the detached GPG signature (when the signing key is configured)
-gpg --verify zyclanium-v1.0.0-linux-amd64-v3-musl.tar.gz.asc
+gpg --verify zyclanium-v2.0.0-alpha.1-linux-amd64-v3-musl.tar.gz.asc
 ```
 
 The full recipe, including the package lane's own in-band proof

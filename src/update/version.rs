@@ -19,7 +19,8 @@ pub(super) fn is_version(version: &str) -> bool {
     dotted_digits(core)
         && label.is_none_or(|l| {
             !l.is_empty()
-                && l.split('.').all(|p| !p.is_empty() && p.bytes().all(is_label_byte))
+                && l.split('.')
+                    .all(|p| !p.is_empty() && p.bytes().all(is_label_byte))
         })
 }
 
@@ -75,7 +76,9 @@ fn core(version: &str) -> Option<(Vec<u64>, Option<&str>)> {
     }
     let (text, label) = split_version(version);
     Some((
-        text.split('.').map(|p| p.parse().ok()).collect::<Option<Vec<u64>>>()?,
+        text.split('.')
+            .map(|p| p.parse().ok())
+            .collect::<Option<Vec<u64>>>()?,
         label,
     ))
 }

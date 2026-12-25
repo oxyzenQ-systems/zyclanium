@@ -495,15 +495,34 @@ mod tests {
     /// the old comparator answer 'unreadable' for its own version).
     #[test]
     fn pre_release_versions_compare_by_semver_order() {
-        let update = |latest: &str| Verdict::UpdateAvailable { latest: latest.into() };
-        let current = |latest: &str| Verdict::UpToDate { latest: latest.into() };
+        let update = |latest: &str| Verdict::UpdateAvailable {
+            latest: latest.into(),
+        };
+        let current = |latest: &str| Verdict::UpToDate {
+            latest: latest.into(),
+        };
         // the stable release is newer than its pre-releases
         assert_eq!(compare("2.0.0-alpha.1", "2.0.0").unwrap(), update("2.0.0"));
-        assert_eq!(compare("2.0.0", "2.0.0-alpha.1").unwrap(), current("2.0.0-alpha.1"));
-        assert_eq!(compare("2.0.0-alpha.1", "2.0.0-alpha.2").unwrap(), update("2.0.0-alpha.2"));
-        assert_eq!(compare("2.0.0-alpha.1", "2.0.0-alpha.1").unwrap(), current("2.0.0-alpha.1"));
-        assert_eq!(compare("2.0.0-alpha.1", "2.0.0-alpha.10").unwrap(), update("2.0.0-alpha.10"));
-        assert_eq!(compare("2.0.0-alpha", "2.0.0-alpha.1").unwrap(), update("2.0.0-alpha.1"));
+        assert_eq!(
+            compare("2.0.0", "2.0.0-alpha.1").unwrap(),
+            current("2.0.0-alpha.1")
+        );
+        assert_eq!(
+            compare("2.0.0-alpha.1", "2.0.0-alpha.2").unwrap(),
+            update("2.0.0-alpha.2")
+        );
+        assert_eq!(
+            compare("2.0.0-alpha.1", "2.0.0-alpha.1").unwrap(),
+            current("2.0.0-alpha.1")
+        );
+        assert_eq!(
+            compare("2.0.0-alpha.1", "2.0.0-alpha.10").unwrap(),
+            update("2.0.0-alpha.10")
+        );
+        assert_eq!(
+            compare("2.0.0-alpha", "2.0.0-alpha.1").unwrap(),
+            update("2.0.0-alpha.1")
+        );
         assert_eq!(compare("2.0.0-alpha.1", "1.9.9").unwrap(), current("1.9.9"));
         assert!(compare("2.0.0-alpha.1", "2.0.0-alpha..1").is_err());
         assert!(!is_version("not-a-version"));

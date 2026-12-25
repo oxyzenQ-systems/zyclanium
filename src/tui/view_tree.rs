@@ -97,7 +97,7 @@ fn root_visible_rows(root: &TreeNode, state: &TuiState, depth: u8, grid: &mut Di
         // The pan law: clip `pan` columns off the left, pad into
         // the grid from column 0.
         let visible: String = line.chars().skip(state.pan).collect();
-        grid.put_str(painted + 1, 0, &visible, 0);
+        grid.put_str(state.row_base + painted, 0, &visible, 0);
         painted += 1;
     });
 }
@@ -153,12 +153,12 @@ mod tests {
         let mut grid = DiffGrid::new(24, 80);
         paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 6);
         let _ = grid.flush();
+        let row0 = grid.painted_row(0);
         let row1 = grid.painted_row(1);
         let row2 = grid.painted_row(2);
-        let row3 = grid.painted_row(3);
-        assert!(row1.contains("100 root"), "the root row: {row1:?}");
-        assert!(row2.contains("└─ 200 mid"), "the mid row: {row2:?}");
-        assert!(row3.contains("└─ 300"), "the leaf row: {row3:?}");
+        assert!(row0.contains("100 root"), "the root row: {row0:?}");
+        assert!(row1.contains("└─ 200 mid"), "the mid row: {row1:?}");
+        assert!(row2.contains("└─ 300"), "the leaf row: {row2:?}");
     }
 
     /// Depth 1 truncates to the root only.
@@ -168,10 +168,9 @@ mod tests {
         let mut grid = DiffGrid::new(24, 80);
         paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 1);
         let _ = grid.flush();
-        let row1 = grid.painted_row(1);
-        assert!(row1.contains("100 root"));
+        assert!(grid.painted_row(0).contains("100 root"));
         assert!(
-            grid.painted_row(2).trim().is_empty(),
+            grid.painted_row(1).trim().is_empty(),
             "children truncated at depth 1"
         );
     }
@@ -183,9 +182,9 @@ mod tests {
         let mut grid = DiffGrid::new(24, 80);
         paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 2);
         let _ = grid.flush();
-        assert!(grid.painted_row(2).contains("└─ 200 mid"));
+        assert!(grid.painted_row(1).contains("└─ 200 mid"));
         assert!(
-            grid.painted_row(3).trim().is_empty(),
+            grid.painted_row(2).trim().is_empty(),
             "the leaf truncated at depth 2"
         );
     }
@@ -203,11 +202,11 @@ mod tests {
         paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 6);
         let _ = grid.flush();
         assert!(
-            grid.painted_row(2).contains("├─ 2"),
+            grid.painted_row(1).contains("├─ 2"),
             "the first child branches"
         );
         assert!(
-            grid.painted_row(3).contains("└─ 3"),
+            grid.painted_row(2).contains("└─ 3"),
             "the last child corners"
         );
     }
@@ -222,17 +221,17 @@ mod tests {
         let mut grid = DiffGrid::new(24, 80);
         paint_tree(&mut grid, &state, &tree, 6);
         let _ = grid.flush();
-        // pan=4 clips "100 " entirely -> "root" rides row 1 from col 0.
+        // pan=4 clips "100 " entirely -> "root" rides row 0 from col 0.
         assert!(
-            grid.painted_row(1).starts_with("root"),
+            grid.painted_row(0).starts_with("root"),
             "clipped: {:?}",
-            grid.painted_row(1)
+            grid.painted_row(0)
         );
         // And the deep line keeps its tail past the connector.
         assert!(
-            grid.painted_row(2).contains("mid"),
+            grid.painted_row(1).contains("mid"),
             "the name survives the pan: {:?}",
-            grid.painted_row(2)
+            grid.painted_row(1)
         );
     }
 
@@ -276,10 +275,10 @@ mod tests {
         let mut grid = DiffGrid::new(10, 80);
         paint_tree(&mut grid, &state, &tree, 6);
         let _ = grid.flush();
-        let last = grid.painted_row(9);
+        let last = grid.painted_row(8);
         assert!(last.contains("1049"), "the last child visible: {last:?}");
         assert!(
-            grid.painted_row(1).contains("1041"),
+            grid.painted_row(0).contains("1041"),
             "the window starts at the clamp: {:?}",
             grid.painted_row(1)
         );

@@ -73,7 +73,35 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
     if std::env::var("ZYCLANIUM_TRACE_TICK").ok().as_deref() == Some("1") {
         eprintln!("tick-phase reader: booted");
     }
+    // The interactive session rides a TTY (the M0b loop: raw
+    // mode, the locked keys, the tree through the diff renderer);
+    // a pipe keeps the byte-clean default - the witness battery
+    // and the stress scripts ride it. The branch is chosen once.
     let mut aggregator = crate::ebpf::runtime::StatAggregator::new();
+    let interactive = std::io::IsTerminal::is_terminal(&std::io::stdout());
+    if interactive {
+        return crate::tui::session::run_interactive(cli, || {
+            let tick = aggregator.tick().unwrap_or_else(|e| {
+                eprintln!("zyclanium: the tick failed: {e}");
+                std::process::exit(1);
+            });
+            let rows: Vec<crate::tui::view_table::TableRow> = tick
+                .rows
+                .iter()
+                .map(|r| crate::tui::view_table::TableRow {
+                    pid: r.pid,
+                    cgroup: "0".to_string(),
+                    cpu_pct: r.runtime_ns as f64 / 1_000_000.0,
+                    wait_ms: r.wait_ns / 1_000_000,
+                    mem_bytes: 0,
+                    state: "S".to_string(),
+                    name: r.comm.clone().unwrap_or_default(),
+                })
+                .collect();
+            let tree = crate::commands::focused::snapshot_tree_pub(&rows);
+            (rows, tree)
+        });
+    }
     let interval_ms = realtime * 1000;
     if verbose {
         eprintln!(

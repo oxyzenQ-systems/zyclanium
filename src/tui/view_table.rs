@@ -52,7 +52,7 @@ pub fn paint_table(grid: &mut DiffGrid, state: &TuiState, rows: &[TableRow]) {
     let start = state.scroll.min(max_start);
     let end = (start + data_budget).min(rows.len());
 
-    grid.put_str(0, 0, HEADER, 0);
+    grid.put_str(state.row_base, 0, HEADER, 0);
     for (i, row) in rows[start..end].iter().enumerate() {
         let line = format!(
             "{:>5}  {:<7}  {:>5.1}  {:>5}  {:>6}  {:<5}  {}",
@@ -64,7 +64,7 @@ pub fn paint_table(grid: &mut DiffGrid, state: &TuiState, rows: &[TableRow]) {
             row.state,
             row.name
         );
-        grid.put_str(i + 1, 0, &line, 0);
+        grid.put_str(state.row_base + 1 + i, 0, &line, 0);
     }
 }
 

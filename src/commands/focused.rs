@@ -110,6 +110,26 @@ fn build_subtree(rows: &[ProcRow], root_pid: u32, runtime: &PerPidCpus) -> Optio
     Some(node)
 }
 
+/// The full /proc tree (the session's tree input): rooted at the
+/// snapshot's topmost live pid (init's namespace root when
+/// visible), runtime-annotated. Public for the interactive
+/// session's tick.
+#[cfg(feature = "ebpf")]
+pub(crate) fn snapshot_tree_pub(
+    _rows: &[crate::tui::view_table::TableRow],
+) -> crate::tui::view_tree::TreeNode {
+    let procs = snapshot_proc();
+    let runtime = read_stat_map_pub("runtime_ns").unwrap_or_default();
+    // The root: pid 1 when present, else the lowest pid.
+    let root_pid = procs.iter().map(|r| r.pid).min().unwrap_or(1);
+    build_subtree(&procs, root_pid, &runtime).unwrap_or_else(|| crate::tui::view_tree::TreeNode {
+        pid: 0,
+        name: "no tasks".to_string(),
+        cpu_pct: 0.0,
+        children: Vec::new(),
+    })
+}
+
 /// `show-process <PID>`: one focused render pass. Refuses when
 /// the pid is not live (a dead target is a loud refusal, not an
 /// empty success) or the tap is detached (no maps to read).
@@ -208,6 +228,10 @@ fn render_focused(tree: TreeNode, depth: u8, title: &str) -> Result<i32> {
 /// The terminal size (rows, cols) from the ioctl, 24x80 when not
 /// a tty (the non-interactive default; the event loop rides the
 /// resize handler).
+pub(crate) fn term_size_pub() -> (usize, usize) {
+    term_size()
+}
+
 fn term_size() -> (usize, usize) {
     // A safe ioctl wrapper: TIOCGWINSZ on stdout.
     #[repr(C)]

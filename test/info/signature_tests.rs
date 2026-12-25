@@ -148,9 +148,13 @@ fn the_self_hash_row_compares_against_the_published_hash() {
 /// TAMPERED, and D3 is the named contradicting depth.
 #[test]
 fn a_foreign_published_hash_refuses_the_matrix() {
-    let own = collect_with(None)
-        .binary_self_hash
-        .expect("the self-image lane reads");
+    // Miri (and a host whose /proc/self/exe cannot be read) has no image
+    // to hash: the environment half has nothing to witness here. The
+    // row law itself is covered by
+    // the_self_hash_row_compares_against_the_published_hash.
+    let Some(own) = collect_with(None).binary_self_hash else {
+        return;
+    };
     let matrix = collect_with(Some(own.as_str()));
     assert_eq!(matrix.expected_b3.as_deref(), Some(own.as_str()));
     assert!(

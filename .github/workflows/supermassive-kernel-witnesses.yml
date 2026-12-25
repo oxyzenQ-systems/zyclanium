@@ -219,6 +219,25 @@ jobs:
             --battery \
             --timeout 300
 
+      # ZX12 - the scale stress: a SECOND boot of the same VM,
+      # this time running the stress payload (10k live processes
+      # against the tap; the loss certificate, the tick budget,
+      # the RSS bound, and the offer counter all asserted inside
+      # the guest). The script rides --extra (packed into the
+      # initramfs) and runs through the twin's --run mode; its
+      # exit code is the step's verdict, the STRESS-SCALE rows
+      # ride vm.log for the summary below.
+      - name: Run the scale stress (10k processes, the same kernel)
+        run: |
+          set -euo pipefail
+          bash scripts/sandbox/zyclanium-sandbox.sh \
+            --kernel "${{ matrix.suite }}" \
+            --envelope "${{ matrix.envelope }}" \
+            --binary "$PWD/target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium" \
+            --extra "scripts/supermassive/stress-scale.sh:opt/zyclanium/stress-scale.sh" \
+            --run "bash /opt/zyclanium/stress-scale.sh" \
+            --timeout 420
+
       # The sentinel rows for the run's page (the verdict itself is
       # the previous step's exit code; the twin always leaves vm.log
       # at the cache root).
@@ -243,5 +262,11 @@ jobs:
             echo
             echo '```'
             grep -E '^WITNESS:' "$LOG" | tr -d '\r' || true
+            echo '```'
+            echo
+            echo "### the scale stress rows (ZX12)"
+            echo
+            echo '```'
+            grep -E '^STRESS-SCALE:' "$LOG" | tr -d '\r' || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

@@ -63,6 +63,9 @@ the capability does not exist yet and the binary says so.
 | the certificate renders on every surface | the tick footer's `loss: drop=N evict=M overflow=K` line (unit-pinned: live, overloaded, and lower-bound-note shapes); status's `loss:` line; --print-json's loss block | sandbox + CI |
 | a ring overload is reported, never hidden | the witness battery's burst row: the `loss:` line must render; drop>0 shown when the ring lagged, drop=0 also a pass when it kept up - the reporting is the assertion | CI (the kernel-witnesses lane) |
 | the evict set law holds | `cargo test` (evict_set_law): a vanished pid with an exit is NOT an eviction; without an exit it is; no exits observed counts both (the conservative direction - over-count, never hide) | sandbox + CI |
+| the sizing ladder is honest math | `cargo test` (ebpf::sizing): the aim (cpus x 64, floor 1024), the halving ladder under the 64 MiB budget, the hard refusal only when one slot/CPU busts it, the "tracking top N procs/CPU" wording below the comfort floor | sandbox + CI |
+| the sizing simulates huge machines | the ZYCLANIUM_PROC_FLOOR seam: 100000 CPUs resolve to 3 proc slots / 2 cgroup slots at 43 MiB worst-case, the report names it; u32::MAX CPUs refuse loudly | sandbox (live run) + CI |
+| the resolution rides every surface | attach's banner, status's maps: line, doctor's sizing verdict (verified by hand on the debug binary: 2 CPUs -> 1024/1024 slots; JSON carries the same evidence) | sandbox (live run) |
 | the stat aggregator's laws hold (both lanes) | `cargo test ebpf::runtime`: per-CPU sum, interval diff, vanished-pid, wrap-safety, both-lane join, footer verdicts (live/silent/overflow), render + JSON shapes | sandbox + CI |
 
 ## pending (design exists, capability does not; the binary refuses honestly)

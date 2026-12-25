@@ -104,6 +104,19 @@ else
 	row "all twenty pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 20"
 fi
 
+# ZX11 sizing evidence: the attach banner carries the resolution
+# line (slots + budget + CPU count) - re-attach idempotence is
+# checked later, so read it from a fresh attach on the detached
+# estate... the tap is attached now; the resolution line rides
+# STATUS instead (the same resolver, re-run live).
+if "$BIN" status | grep -qE 'maps: proc-keyed [0-9]+ slots, cgroup-keyed [0-9]+ slots, worst-case [0-9]+ MiB of the 64 MiB budget \(sized for [0-9]+ CPUs\)'; then
+	row "the ZX11 sizing resolution rides status (slots + budget + CPUs)" PASS \
+		"$("$BIN" status | grep -m1 'maps:')" 
+else
+	row "the ZX11 sizing resolution rides status (slots + budget + CPUs)" FAIL \
+		"no maps: line in status output"
+fi
+
 # ZX8 page-alloc evidence: an allocation-heavy workload must move
 # the page map; the status must show page offers > 0.
 rm -f /tmp/witness-page.log

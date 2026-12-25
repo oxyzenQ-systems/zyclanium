@@ -87,9 +87,28 @@ pub fn attach(verbose: bool) -> Result<String> {
     std::fs::create_dir_all(pin_dir)
         .map_err(|e| Error::runtime(format!("attach refused: cannot create {PIN_DIR}: {e}")))?;
 
+    // The ZX11 sizing gate: resolve the map capacities from the
+    // machine (or the ZYCLANIUM_PROC_FLOOR test override) under
+    // the 64 MiB budget, BEFORE the load - a sizing refusal
+    // plants nothing. The resolution is returned to the caller so
+    // status/doctor can report what was planted, not what the
+    // object's defaults were.
+    let sizing = super::sizing::effective_cpus()
+        .and_then(super::sizing::resolve)
+        .inspect_err(|_| fail(pin_dir))?;
     let object = embedded_object();
     let mut ebpf = EbpfLoader::new()
         .default_map_pin_directory(pin_dir)
+        // The adaptive capacities override the object's compile-
+        // time defaults (the object ships MAX capacity constants;
+        // the loader sizes down per machine - aya's
+        // map_max_entries replaces the map's max_entries BEFORE
+        // the kernel allocates it, so the footprint is the
+        // resolved one, not the default one).
+        .map_max_entries(event::map_names::RUNTIME, sizing.proc_slots)
+        .map_max_entries(event::map_names::WAIT, sizing.proc_slots)
+        .map_max_entries(event::map_names::PAGE, sizing.cg_slots)
+        .map_max_entries(event::map_names::BLOCK, sizing.cg_slots)
         .load(object)
         .map_err(|e| {
             fail(pin_dir);
@@ -142,10 +161,10 @@ pub fn attach(verbose: bool) -> Result<String> {
     // and the default run never need sudo.
     chown_pins_to_invoking_user(pin_dir);
 
-    Ok(
-        "attached: sched+kmem+block tap (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under {PIN_DIR} (7 programs, 7 links, 6 maps)"
-            .to_string(),
-    )
+    Ok(format!(
+        "attached: sched+kmem+block tap (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under {PIN_DIR} (7 programs, 7 links, 6 maps); {}",
+        sizing.report_line()
+    ))
 }
 
 /// One probe's load-attach-pin chain: take the program by ELF name,

@@ -27,7 +27,8 @@ one.
 | (none) | the stat table (ZX5-ZX9): per-task CPU time AND runqueue wait (PID, CPU%, RUNTIME(ms), WAIT(ms), COMM) plus the per-cgroup page_alloc and block_io (queued r/w bytes) rate lines, refreshed every --realtime seconds; -v adds the lifecycle event stream (exec/fork/exit) after each tick | live |
 | attach | plant the tap (root) | live |
 | detach | sweep the tap (root) | live |
-| status | pin estate, counters, the complete loss certificate (drop/evict/overflow) | live |
+| status | pin estate, counters, the complete loss certificate (drop/evict/overflow), the ZX11 map-sizing resolution line | live |
+| ZYCLANIUM_PROC_FLOOR=<cpus> | the ZX11 test seam: override the CPU count the map sizing sees (simulates huge machines; production never sets it) | env |
 | doctor | the diagnostics report: the BUILD block, the kernel/BTF/BPF fs/root/tap rows, the eBPF verdict, the warnings | live |
 | sig | the depth-matrix self-check: six depths, the provenance report. The report is the verdict surface (the zyntralium shape): it prints once and the exit code carries the class - AUTHENTIC exits 0, UNSIGNED and TAMPERED exit 1, no second error line | live |
 | --check-update | release check | honest refusal |

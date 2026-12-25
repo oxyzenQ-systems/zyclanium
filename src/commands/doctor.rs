@@ -55,6 +55,10 @@ pub(crate) struct Facts {
     pub bpffs: bool,
     pub is_root: bool,
     pub tap: crate::ebpf::PinState,
+    /// The ZX11 sizing verdict: pass when the machine's CPU count
+    /// resolves under the budget (the evidence carries the
+    /// resolution line).
+    pub sizing_ok: bool,
 }
 
 /// Read the live host facts - the one step that touches the host.
@@ -67,6 +71,9 @@ pub(crate) fn facts() -> Facts {
         bpffs: crate::ebpf::bpffs_mounted(),
         is_root: nix::unistd::getuid().is_root(),
         tap: crate::ebpf::pin_state(),
+        sizing_ok: crate::ebpf::sizing::effective_cpus()
+            .and_then(crate::ebpf::sizing::resolve)
+            .is_ok(),
     }
 }
 
@@ -81,6 +88,19 @@ pub fn report() -> Report {
 pub(crate) fn report_from(facts: &Facts) -> Report {
     let mut verdicts = Vec::new();
     let mut warnings = Vec::new();
+    // The ZX11 sizing row: the machine's CPU count must resolve
+    // the four rate maps under the 64 MiB budget; the evidence is
+    // the resolution line (or the refusal text).
+    let sizing_evidence =
+        match crate::ebpf::sizing::effective_cpus().and_then(crate::ebpf::sizing::resolve) {
+            Ok(r) => r.report_line(),
+            Err(e) => format!("{e}"),
+        };
+    verdicts.push(Verdict {
+        check: "map sizing (the 64 MiB budget)",
+        evidence: sizing_evidence,
+        pass: facts.sizing_ok,
+    });
     let floor = format!(
         "{}.{}",
         crate::ebpf::KERNEL_FLOOR.0,
@@ -350,6 +370,7 @@ mod tests {
             bpffs: true,
             is_root: false,
             tap: crate::ebpf::PinState::Empty,
+            sizing_ok: true,
         }
     }
 
@@ -361,7 +382,15 @@ mod tests {
             crate::ebpf::KERNEL_FLOOR.0,
             crate::ebpf::KERNEL_FLOOR.1
         );
-        let row = |meets: bool| report_from(&fixed(meets)).verdicts[0].evidence.clone();
+        let row = |meets: bool| {
+            report_from(&fixed(meets))
+                .verdicts
+                .iter()
+                .find(|v| v.check == "kernel")
+                .expect("the kernel row always exists")
+                .evidence
+                .clone()
+        };
         assert_eq!(row(true), format!("6.8.0-test (floor {floor})"));
         assert!(row(false).contains(&format!("below the {floor} minimum")));
     }

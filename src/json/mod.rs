@@ -105,6 +105,7 @@ mod tests {
             bpffs: true,
             is_root: false,
             tap: crate::ebpf::PinState::Empty,
+            sizing_ok: true,
         });
         report.verdicts = vec![crate::commands::doctor::Verdict {
             check: "kernel",

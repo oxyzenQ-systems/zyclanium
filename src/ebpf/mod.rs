@@ -22,6 +22,11 @@ pub mod page;
 // The stat-lane renderers; same dormant note.
 #[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 pub mod render;
+// The ZX11 sizing law: map capacities from the machine, under the
+// budget. The dormant lane compiles it too (the math is pure and
+// the surfaces report the refusal, not just the plant).
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
+pub mod sizing;
 
 /// The public pin-state triage (filesystem-only: no aya needed, so
 /// it lives outside the feature gate — doctor/status must work in

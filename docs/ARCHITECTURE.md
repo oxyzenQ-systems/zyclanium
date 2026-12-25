@@ -154,6 +154,35 @@ asserts the line renders and that a drop>0 burst is REPORTED (the
 point is the honesty, not the drop: drop=0 under the burst is
 also a pass - the certificate is exact either way).
 
+## the ZX11 sizing law (shipped): the tap knows its limits
+
+"naga tahu batasnya" - the maps are sized from the machine, under
+a budget, and the resolution is reported on every surface. the
+law lives in src/ebpf/sizing.rs:
+
+- the budget: 64 MiB total, worst case, across the four rate
+  maps (runtime_ns, wait_ns, page_alloc, block_bytes). the
+  worst-case form is conservative: entries x possible_cpus x
+  (key + value + 32 bytes of kernel overhead).
+- the aim: cpus x 64 proc-keyed slots (floor 1024 on normal
+  machines), 1024 cgroup-keyed slots.
+- the ladder: if the aim busts the budget, halves until it fits.
+  the budget law WINS over the comfort floor: a 100k-CPU machine
+  gets "proc-keyed 3 slots - tracking top 3 procs/CPU" (43 MiB),
+  and the report line says exactly that. the hard refusal fires
+  only when even one slot per CPU per map busts the budget
+  (u32::MAX CPUs: attach refuses with the numbers).
+- the seam: ZYCLANIUM_PROC_FLOOR overrides the CPU count for
+  tests and simulations (a production machine never sets it);
+  non-numeric or zero values refuse loudly.
+
+attach resolves BEFORE the load (aya's map_max_entries replaces
+the maps' compile-time capacities before the kernel allocates
+them - the footprint is the resolved one); status prints the
+resolution line (or the refusal) whenever the tap is attached;
+doctor carries the sizing verdict with the same evidence; the
+attach banner carries the line too.
+
 the attribution scope, honestly: the runtime map is keyed by pid
 (the task id), not tgid — the kernel tracepoint record carries pid
 only. the table renders one row per task; thread grouping (the

@@ -78,6 +78,14 @@ pub fn status(cli: &Cli) -> Result<i32> {
         println!("{json}");
     } else {
         println!("tap: attached (pins under {})", crate::ebpf::PIN_DIR);
+        // The ZX11 resolution report: what THIS machine's maps were
+        // sized to. Re-resolved live (pure math, no kernel state);
+        // a machine whose nproc cannot fit the budget is named
+        // here too - status never hides a sizing refusal.
+        match crate::ebpf::sizing::effective_cpus().and_then(crate::ebpf::sizing::resolve) {
+            Ok(r) => println!("{}", r.report_line()),
+            Err(e) => println!("maps: sizing refuses on this machine: {e}"),
+        }
         println!("events: offered={offered} submitted={submitted} dropped={dropped}");
         println!("runtime: offers={rt_offers} overflow={rt_overflow}");
         println!("wait: offers={wait_offers} overflow={wait_overflow}");

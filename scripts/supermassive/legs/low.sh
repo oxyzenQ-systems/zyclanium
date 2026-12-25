@@ -357,8 +357,16 @@ else
 	row "sig renders the six depths with D4 verified on this boot" FAIL "${SIG_OUT:0:160}"
 fi
 
-# the refusal family and the exit-code law
-check_contains "show-process refuses honestly" "not implemented in M0a" 1 "$BIN" show-process 1
+# the focused-mode family (ZX19 shipped) and the exit-code law:
+# a live target renders its subtree (exit 0, the tree rows in
+# the output); a DEAD pid refuses loudly (exit 1); the tree
+# connector rides the render.
+check_contains "show-process renders the live target's subtree" "focused view" 0 "$BIN" show-process 1
+check_contains "show-process refuses a dead pid loudly" "is not live" 1 "$BIN" show-process 4000000
+# a dead cgroup id refuses either way (no activity under the
+# tap, or the tap's map read itself refuses) - both exit 1 with
+# an honest text; assert the exit code and the honest-prefix.
+check_contains "show-cgroup refuses a dead id loudly" "zyclanium" 1 "$BIN" show-cgroup 18446744073709551615
 check_contains "--check-update refuses honestly" "not implemented in M0a" 1 "$BIN" --check-update
 check_contains "a bad flag is a usage error (exit 2)" "not one of rgb256|oklab|legacy" 2 "$BIN" --force-color nope
 check_contains "an out-of-range value is a usage error" "out of range" 2 "$BIN" --realtime 0

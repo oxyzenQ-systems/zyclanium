@@ -83,23 +83,30 @@ ZYCLANIUM_TRACE_TICK=1 timeout --signal=TERM --kill-after=2 "$TICK_BUDGET_S" "$B
 RC=$?
 set -e
 # The breakdown rides the verdict lines (whatever the outcome).
-grep '^tick-phase:' /tmp/stress-tick.log 2>/dev/null | while IFS= read -r ph; do
-	echo "STRESS-SCALE: $ph"
-done
+# `|| true`: no phase lines (clean fast run) must not kill the
+# script under set -euo pipefail - that bug silenced the last
+# run's verdict rows.
+if grep '^tick-phase:' /tmp/stress-tick.log 2>/dev/null; then
+	while IFS= read -r ph; do
+		echo "STRESS-SCALE: $ph"
+	done < <(grep '^tick-phase:' /tmp/stress-tick.log)
+fi
 TICK_T1=$(date +%s%N)
 TICK_MS=$(((TICK_T1 - TICK_T0) / 1000000))
 
-# 1. the loss certificate renders.
+# 1. the tick budget FIRST (exit 124 = the timeout killed the
+#    reader; the phase lines in the log say WHERE it was when
+#    the budget ran out - the answer rides the failure).
+if [ "$RC" -eq 124 ]; then
+	fail "the reader did not finish a tick within the ${TICK_BUDGET_S}s budget (see the tick-phase rows above - the last phase named is where it stood)"
+fi
+echo "STRESS-SCALE: one reader tick completed in ${TICK_MS}ms (budget ${TICK_BUDGET_S}s, rc=$RC)"
+
+# 2. the loss certificate renders.
 if ! grep -q '^loss:' /tmp/stress-tick.log; then
 	fail "no loss: line in the tick output - the certificate must render under load"
 fi
 echo "STRESS-SCALE: loss certificate rendered under 10k procs: $(grep -m1 '^loss:' /tmp/stress-tick.log | head -c 160)"
-
-# 2. the tick budget (exit 124 = the timeout killed the reader).
-if [ "$RC" -eq 124 ]; then
-	fail "the reader did not finish a tick within the ${TICK_BUDGET_S}s budget"
-fi
-echo "STRESS-SCALE: one reader tick completed in ${TICK_MS}ms (budget ${TICK_BUDGET_S}s, rc=$RC)"
 
 # 3. the table shows the estate (counted, reported, not asserted
 #    to a number - the LRU keeps what it keeps, the certificate

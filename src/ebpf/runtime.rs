@@ -199,8 +199,9 @@ impl StatAggregator {
             };
         }
         let runtime_cpu = read_stat_map("runtime_ns")?;
+        phase!("stat-map-read:runtime_ns");
         let wait_cpu = read_stat_map("wait_ns")?;
-        phase!("stat-map-reads");
+        phase!("stat-map-read:wait_ns");
 
         // The evict detector (ZX10): diff the union of the stat
         // maps' key-sets against the previous tick. A vanished pid
@@ -394,11 +395,21 @@ fn read_stat_map(map_pin: &str) -> Result<PerPidCpus> {
     use crate::error::Error;
     use aya::maps::Map;
     use aya::maps::PerCpuHashMap;
+    // The tracer (the ZX12 hunt): the same env gate as tick's
+    // phases, split finer here - the open vs the iteration, the
+    // row count, and per-1024 progress - so a slow read names
+    // WHICH half is slow and HOW MANY rows it walked.
+    let tracing = std::env::var("ZYCLANIUM_TRACE_TICK").ok().as_deref() == Some("1");
+    let t0 = std::time::Instant::now();
     let map_data = aya::maps::MapData::from_pin(format!("{PIN_DIR}/{map_pin}")).map_err(|e| {
         Error::runtime(format!(
             "cannot open the pinned {map_pin} map: {e}. is the tap attached? (sudo zyclanium attach)"
         ))
     })?;
+    if tracing {
+        eprintln!("tick-phase {map_pin}: open {}ms", t0.elapsed().as_millis());
+    }
+    let t1 = std::time::Instant::now();
     let map: PerCpuHashMap<_, u32, u64> = PerCpuHashMap::try_from(Map::PerCpuLruHashMap(map_data))
         .map_err(|e| Error::runtime(format!("the {map_pin} pin is not a per-cpu hash: {e}")))?;
     let mut out = Vec::new();
@@ -406,6 +417,20 @@ fn read_stat_map(map_pin: &str) -> Result<PerPidCpus> {
         let (pid, values) =
             item.map_err(|e| Error::runtime(format!("the {map_pin} read failed: {e}")))?;
         out.push((pid, values.to_vec()));
+        if tracing && out.len() % 1024 == 0 {
+            eprintln!(
+                "tick-phase {map_pin}: {} rows in {}ms",
+                out.len(),
+                t1.elapsed().as_millis()
+            );
+        }
+    }
+    if tracing {
+        eprintln!(
+            "tick-phase {map_pin}: read done, {} rows in {}ms",
+            out.len(),
+            t1.elapsed().as_millis()
+        );
     }
     Ok(out)
 }

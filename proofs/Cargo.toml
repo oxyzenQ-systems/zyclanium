@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+# night-focus-1 (the proven datapath, the zejtron night-datapath-1
+# and zyntralium night-frontier-Z6 port, the property tier only):
+# the proof-harness package. A detached nested package - the ebpf/
+# crate's own detachment shape - so the proof instruments never
+# enter the root manifest's dependency graph (the dependency law
+# holds: nothing here ships in any binary, and the root crate's
+# Cargo.lock never sees these crates; proptest rides this file's
+# dev-dependencies only).
+#
+# One instrument, one lane:
+#
+#  * proptest (dev-dependency, pinned): property-based exhaustion of
+#    the pure cores' laws on the pinned stable toolchain - 4096
+#    shrinkable cases per law per run, rootless (no root, no network,
+#    no kernel surface; the cores are pure functions), the sampled-
+#    but-shrinking instrument. .github/workflows/proofs.yml runs it
+#    on every push.
+#
+#  * kani and loom were examined and returned SKIP for this tier
+#    (night-focus-1): the estate's heavier tiers price in at their
+#    own lanes (zejtron's Kani matrix, zyntralium's Z12 rebirths)
+#    and zyclanium's current law surface - the comm sanitizer, the
+#    bounded parser, the std-only BLAKE3 - is exactly what
+#    exhaustive sampling covers at M0a scale. The split stays armed:
+#    a law that outgrows sampling gets its own signed round.
+#
+# The included sources are #[path] wirings of the tree's pure law
+# files - the SAME bytes the binary builds (the fuzz harnesses'
+# include law, one directory over). A law the proofs verify is a
+# law the datapath runs.
+
+[package]
+name = "zyclanium-proofs"
+version = "1.0.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only OR LicenseRef-Commercial"
+repository = "https://github.com/oxyzenQ-systems/zyclanium"
+description = "Proof harnesses for zyclanium's pure cores (proptest exhaustion, 4096 cases per law, stable, rootless)."
+
+[dev-dependencies]
+# The pinned sampled-but-shrinking instrument; dev-only, detached
+# from the root graph (the root crate's skinny-diet law is intact -
+# the banned family never enters this file either).
+proptest = "=1.12.0"
+
+[lints.rust]
+# The wired util core carries the root crate's `feature = "ebpf"`
+# cfg_attrs; this package defines no features, so without the
+# registration the unexpected_cfgs lint fires on every build.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("ebpf"))'] }
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

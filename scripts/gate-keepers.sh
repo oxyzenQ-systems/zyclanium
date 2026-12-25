@@ -30,6 +30,8 @@
 #      palette rows pinned against the code constants)
 #  16. Doc links (check-doc-links.sh: every relative Markdown link
 #      resolves to a tracked file or directory)
+#  17. Evidence manifest (check-evidence-manifest.sh: the manifest
+#      covers the tree and the generator reproduces it)
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -65,6 +67,7 @@ run_gate "fuzz-includes" bash scripts/gates/check-fuzz-includes.sh
 run_gate "prebuilt-parity" bash scripts/gates/check-prebuilt-parity.sh
 run_gate "branding-law" bash scripts/gates/check-branding-law.sh
 run_gate "doc-links" bash scripts/gates/check-doc-links.sh
+run_gate "evidence-manifest" bash scripts/gates/check-evidence-manifest.sh
 
 echo "--- gate: sh-syntax"
 SH_FAIL=0

@@ -45,8 +45,9 @@ minutes, kill it and let CI carry the heavy lifting; that cap is
 the owner's rule, not a suggestion. CI re-runs everything anyway:
 the CI lane (`ci.yml`), gate-keepers, docs (codespell), miri,
 fuzz, audit (cargo-deny advisories), codeql, reproducible, the
-resource contract, netrunner, the supermassive family, and the
-kernel-witnesses matrix.
+resource contract, netrunner, the supermassive family, the
+kernel-witnesses matrix, and the proofs lane (proptest exhaustion
+of the pure cores' laws, 4096 cases per law, rootless).
 
 ## 3. the evidence manifest ritual
 
@@ -54,7 +55,11 @@ The manifest (`IP-EVIDENCE/manifests/SHA256SUMS`) must travel with
 the tree it describes. The ritual with a hard rule: after any tree
 change, run `scripts/dev/generate-evidence-manifests.sh`, verify
 `sha256sum -c IP-EVIDENCE/manifests/SHA256SUMS` answers N/N OK with
-zero FAILED, and commit the manifest together with the tree.
+zero FAILED, and commit the manifest together with the tree. The
+guard (`scripts/gates/check-evidence-manifest.sh`, gate-keepers
+section 17 and its CI lane) regenerates and diffs it on every push -
+a stale manifest or a drifted file fails the lane by name, with the
+heal spelled out in the failure itself.
 
 ## 4. the prebuilt eBPF lane (the one ritual with a hash rule)
 

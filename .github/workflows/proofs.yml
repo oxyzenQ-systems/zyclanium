@@ -1,0 +1,99 @@
+# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+#
+# The proofs lane (night-focus-1, the property tier of the zejtron
+# night-datapath-1 and zyntralium night-frontier-Z6 shapes, ported
+# to zyclanium's own law surface): the per-push verdict vehicle for
+# the decidable instruments the proofs package carries. The included
+# sources are #[path] wirings of the tree's pure law files - the
+# SAME bytes the binary builds - so a law this lane verifies is a
+# law the datapath runs (the fuzz harnesses' include law, one
+# directory over).
+#
+# One instrument, one job:
+#
+#  * property: proptest exhaustion of the pure cores' laws on the
+#    pinned stable toolchain - 4096 shrinkable cases per law per
+#    run, rootless (no root, no network, no kernel surface; the
+#    cores are pure functions). Fast, deterministic setup; a red is
+#    a real counterexample with a shrunk witness. The laws pin the
+#    security-relevant contracts: no escape byte or raw JSON
+#    metacharacter ever crosses the comm sanitizer, the bounded
+#    parser is Ok exactly inside its named range, the digest is
+#    always 64 deterministic lowercase hex and pins the b3sum
+#    reference vectors.
+#
+#  * the manifest guard rides the gate-keepers lane (section 17,
+#    scripts/gates/check-evidence-manifest.sh): the evidence
+#    manifest is regenerated and diffed on every push - a stale
+#    manifest fails the lane by name.
+#
+#  * kani and loom were examined and returned SKIP for this tier
+#    (the proofs/Cargo.toml header carries the record): the estate's
+#    heavier tiers price in at their own lanes, and zyclanium's
+#    current law surface is exactly what exhaustive sampling covers
+#    at M0a scale.
+#
+# Trigger discipline: push and pull_request, no schedule (the
+# estate's per-push budget law). The lane is capped at 15 minutes
+# wall; the measured green is under a minute - the cap is a ceiling,
+# never a runtime.
+#
+# Check-name discipline (the owner's call, the sibling lanes' own
+# law): the check name carries its engine - "Proptest exhaustion
+# (4096 cases per law, stable, rootless)" - a generic tier label
+# hides the instrument a buyer is buying.
+
+name: zyclanium - Proofs
+
+"on":
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# One run per ref: a new push supersedes the previous run's verdict.
+concurrency:
+  group: proofs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  property:
+    name: Proptest exhaustion (4096 cases per law, stable, rootless)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # The compile is warning-gated: registry dependencies stay
+      # capped by cargo's --cap-lints, so only first-party code can
+      # fail.
+      RUSTFLAGS: -D warnings
+    steps:
+      - name: "Checkout (manual: this repository is sha256 object format)"
+        # actions/checkout inits a sha1 repository and git refuses the
+        # cross-algorithm fetch ("mismatched algorithms: client sha1;
+        # server sha256"). A plain clone auto-negotiates the object
+        # format; the follow-up SHA fetch lands the exact event
+        # commit (pull-request merges included). Anonymous read is
+        # enough: every lane runs read-only.
+        run: |
+          set -euo pipefail
+          git clone -q --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch -q --depth=1 origin "${GITHUB_SHA}"
+          git checkout -q "${GITHUB_SHA}"
+          git log --oneline -1
+      - name: Harden DNS (the poisoned-resolver defense)
+        uses: ./.github/actions/harden-dns
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.98.1"
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: proofs
+      - name: Run the proofs
+        run: |
+          set -euo pipefail
+          cargo fmt --manifest-path proofs/Cargo.toml -- --check
+          cargo test --manifest-path proofs/Cargo.toml --locked

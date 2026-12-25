@@ -51,6 +51,26 @@ version, one tag, when the owner cuts it)
 
 ### added
 
+- the proofs lane (`.github/workflows/proofs.yml`) and the
+  detached `proofs/` package (the zejtron night-datapath-1 /
+  zyntralium night-frontier-Z6 shape, the property tier):
+  proptest exhaustion of the pure cores' laws on the pinned
+  stable toolchain - 4096 shrinkable cases per law per run,
+  rootless. The cores are #[path] wirings of the tree's own
+  bytes (src/util/mod.rs, build/blake3.rs), so a law the lane
+  verifies is a law the binary runs: no escape byte or raw JSON
+  metacharacter ever crosses the comm sanitizer, the bounded
+  parser is Ok exactly inside its named range, the digest is
+  always 64 deterministic lowercase hex and pins the b3sum
+  reference vectors (night-focus-1).
+- scripts/gates/check-evidence-manifest.sh (gate-keepers
+  section 17): the evidence manifest is enforced, not advised -
+  the guard verifies the committed manifest covers the tree
+  (sha256sum -c all OK) and that the generator reproduces it
+  byte for byte. Verified against all three drift shapes: a
+  drifted file, a corrupted row, and a stale manifest after a
+  new tracked file each fail by name with the heal spelled out
+  (night-focus-1).
 - docs/FAQ.md (the family shape): the questions a first-time user
   asks - root and privileges, the 5.15 kernel floor, the read-only
   fences, why no GPU, why no serde, FULL-LIFE vs HALF-LIFE, the

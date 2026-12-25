@@ -74,6 +74,20 @@ are the Hinnant civil-from-days algorithm in build.rs, std-only).
 - No crate in either lockfile carries an open RustSec advisory at
   the time of this audit; the audit lane re-checks on every push.
 
+## The proofs package (night-focus-1)
+
+`proofs/` is a detached nested package (the ebpf/ crate's own
+detachment shape) carrying one dev-only instrument: proptest
+(pinned =1.12.0, the sampled-but-shrinking engine behind the
+proofs CI lane). It never enters the root manifest's dependency
+graph - the root Cargo.lock never sees it - and nothing in it
+ships in any binary. The cores it exhausts are #[path] wirings
+of the tree's own pure law files (src/util/mod.rs,
+build/blake3.rs), so a law the lane verifies is a law the
+binary runs. The audit's table above stays the userspace
+binary's own truth; this package's dev instrument rides beside
+it, capped at its own file.
+
 ## policy for adding dependencies
 
 A new direct dependency must: replace real code this repo would

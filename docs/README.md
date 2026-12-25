@@ -21,6 +21,7 @@ the dragon's papers. read in this order for the full picture:
 | [FAQ.md](FAQ.md) | the questions a first-time user asks: root, kernels, read-only, no GPU, no serde, colors, verifying |
 | [LICENSING_FAQ.md](LICENSING_FAQ.md) | the licensing questions: the AGPL path, the tiers, the CLA terms, the payment |
 | [MAINTENANCE.md](MAINTENANCE.md) | the owner's playbook: the two build lanes, the gates and the two-minute cap, the manifest and prebuilt rituals, the wake-up checklist |
+| [PROOFS.md](PROOFS.md) | the decidable instruments: the proptest exhaustion lane over the pure law cores, the same-bytes wirings, the SKIP verdicts |
 
 the audits/ directory carries real audit records only - empty is
 honest, fabricated is not.

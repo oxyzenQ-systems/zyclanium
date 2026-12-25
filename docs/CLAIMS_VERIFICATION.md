@@ -56,6 +56,9 @@ the capability does not exist yet and the binary says so.
 | the page lane's ABI is source-verified | mm_page_alloc's order field sits at offset 8 across v5.15/v6.12/v7.4 (pfn u64@0 first; the gfp field after order WIDENED u32->u64 in v7.4 and is never read); the probe counts 2^order pages per hit | sandbox, live (the sources) |
 | the page map is the honest shape | `cargo test` (aya-obj parse lane): page_alloc is BPF_MAP_TYPE_LRU_PERCPU_HASH (10) with ByName pinning; 6 programs in the object | sandbox + CI |
 | the page lane shows real allocation under load | the witness battery: a 64MiB dd moves the page offers counter (offers > 0); the footer's silent/overflow verdicts unit-pinned | CI (the kernel-witnesses lane) |
+| the block lane's ABI and attribution are source-verified | block_bio_queue's record (nr_sector u32@16, rwbs[8]@20) byte-compared across v5.15/v6.8/v6.12/v7.4; rq_complete REJECTED with both reasons pinned (IRQ-context cgroup = fabricated attribution; ioprio field shifted the layout in v6.12) | sandbox, live (the sources) |
+| the block map is the honest shape | `cargo test` (aya-obj parse lane): block_bytes is BPF_MAP_TYPE_LRU_PERCPU_HASH (10) with ByName pinning; 7 programs in the object | sandbox + CI |
+| the block lane shows real I/O under a dd workload | the witness battery: an 8MiB dd moves the block offers counter and the block_io line shows non-zero w-bytes; the read/write packing law is unit-pinned (lossless unpack, u32 saturation bound) | CI (the kernel-witnesses lane) |
 | the stat aggregator's laws hold (both lanes) | `cargo test ebpf::runtime`: per-CPU sum, interval diff, vanished-pid, wrap-safety, both-lane join, footer verdicts (live/silent/overflow), render + JSON shapes | sandbox + CI |
 
 ## pending (design exists, capability does not; the binary refuses honestly)

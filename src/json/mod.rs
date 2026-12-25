@@ -58,6 +58,8 @@ pub fn status_json(
     wait_overflow: u64,
     page_offers: u64,
     page_overflow: u64,
+    block_offers: u64,
+    block_overflow: u64,
 ) -> String {
     let state_str = match state {
         PinState::Complete => "attached",
@@ -69,12 +71,15 @@ pub fn status_json(
     let mut out = String::with_capacity(192);
     out.push_str("{\"status\":{\"tap\":");
     out.push_str(&escape(state_str));
+    // The lane pairs are appended by concatenation (one brace
+    // mismatch in a format string cost a session; never again).
     out.push_str(&format!(
         ",\"offered\":{offered},\"dropped\":{dropped},\"submitted\":{submitted},\
          \"invariant_holds\":{invariant},\
          \"runtime\":{{\"offers\":{runtime_offers},\"overflow\":{runtime_overflow}}},\
          \"wait\":{{\"offers\":{wait_offers},\"overflow\":{wait_overflow}}},\
-         \"page\":{{\"offers\":{page_offers},\"overflow\":{page_overflow}}}}}}}"
+         \"page\":{{\"offers\":{page_offers},\"overflow\":{page_overflow}}},\
+         \"block\":{{\"offers\":{block_offers},\"overflow\":{block_overflow}}}}}}}"
     ));
     out
 }
@@ -116,7 +121,21 @@ mod tests {
 
     #[test]
     fn status_shapes() {
-        let attached = status_json(10, 1, 9, true, PinState::Complete, 500, 0, 300, 2, 900, 0);
+        let attached = status_json(
+            10,
+            1,
+            9,
+            true,
+            PinState::Complete,
+            500,
+            0,
+            300,
+            2,
+            900,
+            0,
+            40,
+            0,
+        );
         assert!(attached.contains("\"tap\":\"attached\""));
         assert!(attached.contains("\"offered\":10"));
         assert!(attached.contains("\"dropped\":1"));
@@ -132,6 +151,10 @@ mod tests {
         assert!(
             attached.contains("\"page\":{\"offers\":900,\"overflow\":0}"),
             "the page honesty pair rides the status JSON: {attached}"
+        );
+        assert!(
+            attached.contains("\"block\":{\"offers\":40,\"overflow\":0}"),
+            "the block honesty pair rides the status JSON: {attached}"
         );
         let detached = status_json_detached();
         assert_eq!(detached, "{\"status\":{\"tap\":\"detached\"}}");

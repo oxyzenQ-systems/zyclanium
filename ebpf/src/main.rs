@@ -58,7 +58,7 @@ use aya_ebpf::{
 #[path = "../../src/ebpf/event.rs"]
 mod event;
 
-use event::{TaskEvent, fork_offsets, loss_slots, page_offsets, stat_offsets, task_kinds};
+use event::{TaskEvent, block_offsets, fork_offsets, loss_slots, page_offsets, stat_offsets, task_kinds};
 
 // The static names ARE the userspace contract (the loader opens
 // each map by name; event::map_names spells the same strings), so
@@ -97,6 +97,68 @@ static runtime_ns: LruPerCpuHashMap<u32, u64> = LruPerCpuHashMap::pinned(16_384,
 #[allow(non_upper_case_globals)]
 #[map]
 static page_alloc: LruPerCpuHashMap<u64, u64> = LruPerCpuHashMap::pinned(4096, 0);
+
+/// The block-I/O accumulator (ZX9): per-cgroup QUEUED bytes in an
+/// LRU PERCPU hash, split into read and write halves packed in one
+/// u64 key's value pair (read in the low half, write in the high
+/// half - both bounded by the map's u64 and reported separately).
+/// block_bio_queue fires in the submitting task's own context, so
+/// bpf_get_current_cgroup_id() is the exact attribution. The lane
+/// measures QUEUED I/O (documented; rq_complete's IRQ context would
+/// fabricate the attribution - see event::block_offsets' doc).
+#[allow(non_upper_case_globals)]
+#[map]
+static block_bytes: LruPerCpuHashMap<u64, u64> = LruPerCpuHashMap::pinned(4096, 0);
+
+/// The ZX9 tap: block:block_bio_queue. The record is
+/// `dev u32@0, sector u64@8, nr_sector u32@16, rwbs[8]@20,
+/// comm[16]@28` — byte-identical across 5.15/6.8/6.12/7.4
+/// (verified against the kernel sources). Only nr_sector@16 and
+/// rwbs[0]@20 are read. rwbs[0] is 'R' for reads, 'W' for writes
+/// (blk_fill_rwbs' contract); anything else counts as write (the
+/// conservative default for the unknown-op case, never dropped).
+#[tracepoint(name = "block_bio_queue", category = "block")]
+pub fn block_bio_queue(ctx: TracePointContext) -> u32 {
+    // SAFETY: two bounded record reads; the cgroup helper reads
+    // the current task (the submitter); the map update is the
+    // per-CPU LRU shape. The read/write packing: the low 32 bits
+    // carry read bytes, the high 32 carry write bytes - both
+    // halves saturate at 4GiB per interval per cgroup, far above
+    // any real device rate, and wrap safely (wrapping_add).
+    unsafe {
+        let Ok(nr_sector) = ctx.read_at::<u32>(block_offsets::NR_SECTOR) else {
+            return 0;
+        };
+        let Ok(rwbs) = ctx.read_at::<u8>(block_offsets::RWBS) else {
+            return 0;
+        };
+        let cgroup_id = bpf_get_current_cgroup_id();
+        if let Some(counter) = loss_stats.get(loss_slots::BLOCK_OFFERS) {
+            counter.fetch_add(1, Ordering::Relaxed);
+        }
+        let bytes = (nr_sector as u64) * 512;
+        // 'R' (and 'A' read-async in older kernels) is a read; the
+        // rest count as write - the conservative default.
+        let delta: u64 = if rwbs == b'R' || rwbs == b'A' {
+            bytes & 0xFFFF_FFFF
+        } else {
+            bytes << 32
+        };
+        match block_bytes.get_ptr_mut(&cgroup_id) {
+            Some(slot) => {
+                slot.write_volatile(slot.read_volatile().wrapping_add(delta));
+            }
+            None => {
+                if block_bytes.insert(&cgroup_id, &delta, 0).is_err() {
+                    if let Some(counter) = loss_stats.get(loss_slots::BLOCK_OVERFLOW) {
+                        counter.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            }
+        }
+        0
+    }
+}
 
 /// The ZX8 tap: kmem:mm_page_alloc. The record is `pfn u64@0,
 /// order u32@8` - only `order` is read (stable across 5.15..7.4;

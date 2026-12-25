@@ -48,6 +48,10 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
                 "{}",
                 crate::ebpf::runtime::render_pages(&tick.pages, interval_ms)
             );
+            println!(
+                "{}",
+                crate::ebpf::page::render_block(&tick.block, interval_ms)
+            );
         }
         if verbose {
             drain_exec_events();

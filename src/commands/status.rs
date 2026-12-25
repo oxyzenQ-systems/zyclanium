@@ -53,6 +53,7 @@ pub fn status(cli: &Cli) -> Result<i32> {
     let (rt_offers, rt_overflow) = read_stat_counters();
     let (wait_offers, wait_overflow) = read_wait_counters();
     let (page_offers, page_overflow) = read_page_counters();
+    let (block_offers, block_overflow) = read_block_counters();
 
     if cli.print_json {
         let json = crate::json::status_json(
@@ -67,6 +68,8 @@ pub fn status(cli: &Cli) -> Result<i32> {
             wait_overflow,
             page_offers,
             page_overflow,
+            block_offers,
+            block_overflow,
         );
         println!("{json}");
     } else {
@@ -75,6 +78,7 @@ pub fn status(cli: &Cli) -> Result<i32> {
         println!("runtime: offers={rt_offers} overflow={rt_overflow}");
         println!("wait: offers={wait_offers} overflow={wait_overflow}");
         println!("page: offers={page_offers} overflow={page_overflow}");
+        println!("block: offers={block_offers} overflow={block_overflow}");
         if dropped > 0 {
             println!(
                 "loss certificate: {dropped} events were dropped (the reader lagged the kernel); \
@@ -155,4 +159,18 @@ fn read_page_counters() -> (u64, u64) {
 #[cfg(not(feature = "ebpf"))]
 fn read_page_counters() -> (u64, u64) {
     unreachable!("the dormant lane returned before the page counters")
+}
+
+/// The block honesty pair (full lane); same degradation law.
+#[cfg(feature = "ebpf")]
+fn read_block_counters() -> (u64, u64) {
+    (
+        crate::ebpf::loader::read_loss_slot(loss_slots::BLOCK_OFFERS).unwrap_or(0),
+        crate::ebpf::loader::read_loss_slot(loss_slots::BLOCK_OVERFLOW).unwrap_or(0),
+    )
+}
+
+#[cfg(not(feature = "ebpf"))]
+fn read_block_counters() -> (u64, u64) {
+    unreachable!("the dormant lane returned before the block counters")
 }

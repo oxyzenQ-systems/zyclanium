@@ -56,7 +56,7 @@ both.
 | sched_process_fork | ZX7 (shipped) | the tree's edges (parent->child) |
 | sched_process_exit | ZX7 (shipped) | post-mortem rows |
 | mm_page_alloc | ZX8 (shipped) | page-allocation rate per cgroup (pages/s) |
-| block I/O | later | block I/O per cgroup (block_bio_queue lane) |
+| block I/O | ZX9 (shipped) | queued block I/O bytes per cgroup (read/write split) |
 
 every probe lands with the same discipline: one tracepoint,
 end-to-end, verified, before the next.
@@ -98,6 +98,31 @@ the honesty pair (PAGE_OFFERS / PAGE_OVERFLOW) rides the loss
 array; the default run prints the page_alloc line (top cgroups,
 pages/s); status + --print-json carry the pair and the per-cgroup
 rows.
+
+## the ZX9 block lane (shipped, and why NOT block_rq_complete)
+
+the owner's sketch named block_rq_complete; the shipped lane uses
+block_bio_queue instead, for two verified reasons. first,
+rq_complete fires in IRQ/softirq completion context, where
+bpf_get_current_cgroup_id() names the interrupt's cgroup, not the
+I/O owner's - per-cgroup attribution there would be fabricated
+data (the exact gimmick this project refuses to ship). second,
+rq_complete's record layout changed in v6.12 (an ioprio field was
+inserted, shifting rwbs). block_bio_queue fires in the submitting
+task's own context (the cgroup is exact) and its record is
+byte-identical across 5.15/6.8/6.12/7.4: dev u32@0, sector
+u64@8, nr_sector u32@16, rwbs[8]@20, comm[16]@28 - only
+nr_sector@16 and rwbs[0]@20 are read.
+
+the lane measures QUEUED I/O bytes per cgroup (stated in the
+docs and the footer, never implied as completed bytes): each hit
+adds nr_sector*512 bytes into block_bytes, a pinned Lru per-CPU
+hash keyed by cgroup id, the value one packed u64 (low 32 bits
+read bytes - rwbs[0] 'R'/'A' - high 32 write bytes). the halves
+are u32-bounded at the source, so the packed wrapping diff the
+userspace aggregator runs is exact. the default run prints the
+block_io line (top 5 cgroups, r/w KiB/s); status + --print-json
+carry the honesty pair and the per-cgroup rows.
 
 the attribution scope, honestly: the runtime map is keyed by pid
 (the task id), not tgid — the kernel tracepoint record carries pid

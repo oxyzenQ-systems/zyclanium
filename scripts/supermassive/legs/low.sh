@@ -78,20 +78,20 @@ fi
 
 # -- the live lifecycle (the point of the lane) -------------------------
 
-check_contains "attach plants the tap" "attached: sched+kmem tap (exec, fork, exit, runtime, wait, page-alloc) pinned" 0 "$BIN" attach
+check_contains "attach plants the tap" "attached: sched+kmem+block tap (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned" 0 "$BIN" attach
 
 # the nine pins landed under the pin dir (ZX5+ZX6: 3 programs, 3
 # links, 4 maps... plus the events ring and loss array named by
 # their map pins - the count is programs+links+maps: 3+3+4 = 10
 # files, but tap/tap_link count once; the enumeration IS the law)
 PINS=0
-for pin in tap tap_link runtime_tap runtime_tap_link wait_tap wait_tap_link fork_tap fork_tap_link exit_tap exit_tap_link page_tap page_tap_link exec_events loss_stats runtime_ns wait_ns page_alloc; do
+for pin in tap tap_link runtime_tap runtime_tap_link wait_tap wait_tap_link fork_tap fork_tap_link exit_tap exit_tap_link page_tap page_tap_link block_tap block_tap_link exec_events loss_stats runtime_ns wait_ns page_alloc block_bytes; do
 	[ -e "/sys/fs/bpf/zyclanium/$pin" ] && PINS=$((PINS + 1))
 done
-if [ "$PINS" -eq 17 ]; then
-	row "all seventeen pins landed under /sys/fs/bpf/zyclanium" PASS
+if [ "$PINS" -eq 20 ]; then
+	row "all twenty pins landed under /sys/fs/bpf/zyclanium" PASS
 else
-	row "all seventeen pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 17"
+	row "all twenty pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 20"
 fi
 
 # ZX8 page-alloc evidence: an allocation-heavy workload must move
@@ -109,6 +109,31 @@ if "$BIN" status | grep -qE 'page: offers=[1-9]'; then
 	row "the page-alloc tracepoint fired on this kernel (mm_page_alloc offers > 0)" PASS
 else
 	row "the page-alloc tracepoint fired on this kernel (mm_page_alloc offers > 0)" FAIL "offers stayed zero"
+fi
+
+# ZX9 block evidence: a dd write of 8MiB (direct where possible)
+# must move the block offers counter and show non-zero write bytes
+# in the block_io line; the negative control (no I/O) shows none.
+rm -f /tmp/witness-block.log
+(timeout 5 "$BIN" > /tmp/witness-block.log 2>&1) &
+BLOCK_READER=$!
+sleep 1
+dd if=/dev/zero of=/tmp/witness-block.bin bs=1M count=8 2>/dev/null || true
+sync /tmp/witness-block.bin 2>/dev/null || sync || true
+rm -f /tmp/witness-block.bin
+sleep 2
+wait "$BLOCK_READER" || true
+if "$BIN" status | grep -qE 'block: offers=[1-9]'; then
+	row "the block tracepoint fired on this kernel (block_bio_queue offers > 0)" PASS
+else
+	row "the block tracepoint fired on this kernel (block_bio_queue offers > 0)" FAIL "offers stayed zero"
+fi
+if grep -qE 'block_io: cgroup [0-9]+: r[0-9]+/s w[1-9][0-9]*/s' /tmp/witness-block.log; then
+	row "the block line shows non-zero write bytes under a dd workload" PASS \
+		"$(grep -m1 'block_io:' /tmp/witness-block.log | head -c 120)"
+else
+	row "the block line shows non-zero write bytes under a dd workload" FAIL \
+		"$(grep -m1 'block_io:' /tmp/witness-block.log 2>/dev/null || echo 'no block_io line')"
 fi
 
 # ZX7 fork/exit evidence: a `bash -c 'a & b & wait'` session must

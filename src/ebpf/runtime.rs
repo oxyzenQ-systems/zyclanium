@@ -21,7 +21,7 @@
 //! kernel.sched_schedstats=0 where the static key gates it) — the
 //! footer then says so instead of rendering a silent zero column.
 
-use crate::ebpf::page::{aggregate_u64, read_page_map};
+use crate::ebpf::page::{aggregate_u64, read_block_map, read_page_map};
 use crate::error::Result;
 
 // The page-rate renderer is page.rs's public face; re-exported so
@@ -79,6 +79,14 @@ pub struct Tick {
     /// Pages allocated in this interval, per cgroup (the RATE
     /// lane: pages/s rendered against the tick length).
     pub pages: Vec<(u64, u64)>,
+    /// block_bio_queue events the kernel offered since attach.
+    pub block_offers: u64,
+    /// Block map inserts that could not land.
+    pub block_overflow: u64,
+    /// Block I/O queued this interval, per cgroup, read/write
+    /// split (the QUEUED lane: completion-context attribution would
+    /// be fabricated - see event::block_offsets' doc).
+    pub block: Vec<(u64, crate::ebpf::page::BlockBytes)>,
 }
 
 /// The per-pid map snapshot the pure core consumes: pid -> one u64
@@ -122,6 +130,8 @@ pub struct StatAggregator {
     previous_wait: Totals,
     /// Last interval's per-cgroup page totals.
     previous_pages: Vec<(u64, u64)>,
+    /// Last interval's per-cgroup packed block totals.
+    previous_block: Vec<(u64, u64)>,
     /// The comm cache: pid -> name, filled from /proc, kept for
     /// pids that exit mid-session (their last name renders).
     comms: std::collections::HashMap<u32, String>,
@@ -154,6 +164,10 @@ impl StatAggregator {
             crate::ebpf::event::loss_slots::PAGE_OVERFLOW,
         );
         let page_cpu = read_page_map()?;
+        let (block_offers, block_overflow) = read_stat_counters(
+            crate::ebpf::event::loss_slots::BLOCK_OFFERS,
+            crate::ebpf::event::loss_slots::BLOCK_OVERFLOW,
+        );
 
         let runtime_deltas = aggregate(&runtime_cpu, &self.previous_runtime);
         let wait_deltas = aggregate(&wait_cpu, &self.previous_wait);
@@ -221,6 +235,30 @@ impl StatAggregator {
             .map(|(key, cpus)| (*key, cpus.iter().fold(0u64, |acc, v| acc.wrapping_add(*v))))
             .collect();
 
+        // The block lane: diff the packed per-CPU-summed totals
+        // against the previous tick, then unpack for rendering. The
+        // packing halves are u32-bounded at the source, so a
+        // per-interval half-wrap is impossible for any real device
+        // rate; the wrapping diff stays exact.
+        let block = {
+            let totals = read_block_map()?;
+            let prev: std::collections::HashMap<u64, u64> =
+                self.previous_block.iter().copied().collect();
+            let out: Vec<(u64, crate::ebpf::page::BlockBytes)> = totals
+                .iter()
+                .map(|(cg, packed)| {
+                    let before = prev.get(cg).copied().unwrap_or(0);
+                    (
+                        *cg,
+                        crate::ebpf::page::unpack_block(packed.wrapping_sub(before)),
+                    )
+                })
+                .filter(|(_, b)| b.read > 0 || b.write > 0)
+                .collect();
+            self.previous_block = totals;
+            out
+        };
+
         Ok(Tick {
             rows,
             runtime_offers,
@@ -230,6 +268,9 @@ impl StatAggregator {
             page_offers,
             page_overflow,
             pages,
+            block_offers,
+            block_overflow,
+            block,
         })
     }
 }
@@ -364,6 +405,23 @@ pub fn render_footer(tick: &Tick) -> String {
     } else {
         lines.push(format!("page: {} events counted, 0 lost", tick.page_offers));
     }
+    // The block lane's verdict (ZX9).
+    if tick.block_offers == 0 {
+        lines.push(
+            "block: the kernel fired no block_bio_queue events (no I/O queued, or no block device)"
+                .to_string(),
+        );
+    } else if tick.block_overflow > 0 {
+        lines.push(format!(
+            "block: {} map inserts overflowed the LRU capacity - rows undercount",
+            tick.block_overflow
+        ));
+    } else {
+        lines.push(format!(
+            "block: {} events counted, 0 lost",
+            tick.block_offers
+        ));
+    }
     lines.join("\n")
 }
 
@@ -398,6 +456,17 @@ pub fn render_json(tick: &Tick) -> String {
     let mut out = String::with_capacity(256 + items.len() * 48);
     out.push_str("{\"stats\":{\"rows\":[");
     out.push_str(&items.join(","));
+    let block_rows: Vec<String> = tick
+        .block
+        .iter()
+        .take(10)
+        .map(|(cg, b)| {
+            format!(
+                "{{\"cgroup\":{cg},\"read_bytes\":{},\"write_bytes\":{}}}",
+                b.read, b.write
+            )
+        })
+        .collect();
     out.push_str("],\"runtime\":{\"events_offered\":");
     out.push_str(&tick.runtime_offers.to_string());
     out.push_str(",\"map_overflow\":");
@@ -412,6 +481,12 @@ pub fn render_json(tick: &Tick) -> String {
     out.push_str(&tick.page_overflow.to_string());
     out.push_str(",\"rows\":[");
     out.push_str(&page_rows.join(","));
+    out.push_str("]},\"block\":{\"events_offered\":");
+    out.push_str(&tick.block_offers.to_string());
+    out.push_str(",\"map_overflow\":");
+    out.push_str(&tick.block_overflow.to_string());
+    out.push_str(",\"rows\":[");
+    out.push_str(&block_rows.join(","));
     out.push_str("]}}}");
     out
 }
@@ -496,6 +571,9 @@ mod tests {
             page_offers: 60,
             page_overflow: 0,
             pages: vec![(7, 1200)],
+            block_offers: 25,
+            block_overflow: 0,
+            block: vec![],
         };
         let footer = render_footer(&both_live);
         assert!(footer.contains("runtime: 100 events counted, 0 lost"));
@@ -515,12 +593,18 @@ mod tests {
             page_offers: 60,
             page_overflow: 1,
             pages: vec![],
+            block_offers: 25,
+            block_overflow: 3,
+            block: vec![],
         };
         let footer = render_footer(&overflowing);
         assert!(footer.contains("runtime: 5 map inserts overflowed"));
         assert!(footer.contains("wait: 2 map inserts overflowed"));
         let live_footer = render_footer(&both_live);
         assert!(live_footer.contains("page: 60 events counted"));
+        let overflow_footer = render_footer(&overflowing);
+        assert!(overflow_footer.contains("block: 3 map inserts overflowed"));
+        assert!(live_footer.contains("block: 25 events counted"));
         assert!(crate::ebpf::page::render_pages(&[(7, 1200)], 1000).contains("cgroup 7: 1200/s"));
         assert!(crate::ebpf::page::render_pages(&[], 1000).contains("none this interval"));
     }
@@ -551,6 +635,15 @@ mod tests {
             page_offers: 30,
             page_overflow: 0,
             pages: vec![(7, 500)],
+            block_offers: 12,
+            block_overflow: 0,
+            block: vec![(
+                9,
+                crate::ebpf::page::BlockBytes {
+                    read: 1024,
+                    write: 2048,
+                },
+            )],
         };
         let json = render_json(&tick);
         assert!(

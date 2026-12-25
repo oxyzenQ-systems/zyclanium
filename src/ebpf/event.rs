@@ -86,10 +86,16 @@ pub mod loss_slots {
     pub const PAGE_OFFERS: u32 = 7;
     /// The page-alloc map's failed inserts (ZX8).
     pub const PAGE_OVERFLOW: u32 = 8;
+    /// The block probe's offers (ZX9): block_bio_queue events the
+    /// kernel handed the tap. Fires in the submitting task's own
+    /// context, so the cgroup attribution is exact.
+    pub const BLOCK_OFFERS: u32 = 9;
+    /// The block map's failed inserts (ZX9).
+    pub const BLOCK_OVERFLOW: u32 = 10;
     /// The array's total length (kernel-lane constant: the tap's
     /// Array::with_max_entries reads it; userspace tests assert it).
     #[allow(dead_code)]
-    pub const SLOTS: u32 = 9;
+    pub const SLOTS: u32 = 11;
 }
 
 /// The tagged lifecycle record (ZX7): one ring, three kinds. The
@@ -176,6 +182,32 @@ pub mod page_offsets {
     pub const ORDER: usize = 8;
 }
 
+/// The block_bio_queue record offsets (verified against v5.15,
+/// v6.8, v6.12 and v7.4 sources — the layout is byte-identical in
+/// all four): `dev_t dev` u32@0, `sector_t sector` u64@8,
+/// `unsigned int nr_sector` u32@16, `char rwbs[8]`@20,
+/// `char comm[16]`@28. Only `nr_sector`@16 is read (sectors are
+/// 512B units; bytes = nr_sector * 512).
+///
+/// Why block_bio_queue and NOT block_rq_complete (the honest
+/// engineering call, documented): rq_complete fires in IRQ/softirq
+/// completion context, where bpf_get_current_cgroup_id() names the
+/// INTERRUPT's cgroup, not the I/O owner's - per-cgroup attribution
+/// there would be fabricated data; and its record layout changed
+/// in v6.12 (an ioprio field inserted, shifting rwbs). bio_queue
+/// fires in the submitter's own context with a stable record: the
+/// attribution is real, the ABI holds. The lane measures QUEUED
+/// I/O bytes per cgroup - stated, never implied as completed.
+#[allow(dead_code)]
+pub mod block_offsets {
+    /// `nr_sector` in the block_bio_queue record (after dev + pad
+    /// + sector).
+    pub const NR_SECTOR: usize = 16;
+    /// The read/write flag byte in rwbs[8] (offset 0 of the array:
+    /// 'R' read, 'W' write; the lane splits read from write bytes).
+    pub const RWBS: usize = 20;
+}
+
 /// The map names — the pin-name contract with the loader. The
 /// statics in the kernel tap and the `take_map` calls in the
 /// userspace loader both spell exactly these strings. The kernel
@@ -195,6 +227,8 @@ pub mod map_names {
     pub const WAIT: &str = "wait_ns";
     /// The page-allocation per-cgroup per-CPU hash (ZX8).
     pub const PAGE: &str = "page_alloc";
+    /// The block-I/O per-cgroup per-CPU hash (ZX9).
+    pub const BLOCK: &str = "block_bytes";
 }
 
 /// The tracepoint record offsets the probes read (the ABI contract
@@ -284,7 +318,7 @@ mod tests {
         // The runtime arm of the slot law (the ebpf crate's build
         // carries the kernel-side Array bound; this test pins the
         // userspace mirror).
-        assert_eq!(loss_slots::SLOTS, 9);
+        assert_eq!(loss_slots::SLOTS, 11);
         assert_ne!(loss_slots::OFFERED, loss_slots::DROPPED);
         assert_ne!(loss_slots::OFFERED, loss_slots::SUBMITTED);
         assert_ne!(loss_slots::DROPPED, loss_slots::SUBMITTED);
@@ -303,6 +337,11 @@ mod tests {
             loss_slots::PAGE_OVERFLOW,
             "the page pair must be distinct slots"
         );
+        assert_ne!(
+            loss_slots::BLOCK_OFFERS,
+            loss_slots::BLOCK_OVERFLOW,
+            "the block pair must be distinct slots"
+        );
         // The bound law rides the ebpf crate's Array definition
         // (SLOTS is the max_entries); the userspace mirror checks
         // the same law through runtime values so the pair cannot
@@ -319,8 +358,12 @@ mod tests {
             loss_slots::WAIT_OVERFLOW,
             loss_slots::PAGE_OFFERS,
             loss_slots::PAGE_OVERFLOW,
+            loss_slots::BLOCK_OFFERS,
+            loss_slots::BLOCK_OVERFLOW,
         ];
         assert!(slots.iter().all(|s| *s < loss_slots::SLOTS));
+        assert_eq!(block_offsets::NR_SECTOR, 16);
+        assert_eq!(block_offsets::RWBS, 20);
         assert_eq!(page_offsets::ORDER, 8);
         // The stat-offset contract: comm[16] leads every sched
         // record, pid rides 16, the u64 stat value 24 (pinned

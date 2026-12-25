@@ -49,6 +49,7 @@ pub fn pin_state() -> PinState {
         pins::FORK_PROGRAM,
         pins::EXIT_PROGRAM,
         pins::PAGE,
+        pins::BLOCK,
     ];
     let present = names.iter().filter(|n| pin_dir.join(n).exists()).count();
     match present {
@@ -124,6 +125,15 @@ pub mod pins {
     /// The page-alloc per-cgroup hash pin (ZX8); same note.
     #[allow(dead_code)]
     pub const PAGE: &str = "page_alloc";
+    /// The block probe's program pin (ZX9); same note.
+    #[allow(dead_code)]
+    pub const BLOCK_PROGRAM: &str = "block_tap";
+    /// The block probe's link pin (ZX9); same note.
+    #[allow(dead_code)]
+    pub const BLOCK_LINK: &str = "block_tap_link";
+    /// The block-I/O per-cgroup hash pin (ZX9); same note.
+    #[allow(dead_code)]
+    pub const BLOCK: &str = "block_bytes";
 }
 
 /// Which eBPF lane this binary carries.
@@ -189,6 +199,7 @@ pub fn attach_pair(prog_name: &str) -> (&'static str, &'static str) {
         "sched_process_fork" => ("sched", "sched_process_fork"),
         "sched_process_exit" => ("sched", "sched_process_exit"),
         "mm_page_alloc" => ("kmem", "mm_page_alloc"),
+        "block_bio_queue" => ("block", "block_bio_queue"),
         other => panic!("attach_pair: no tracepoint pair for program {other:?}"),
     }
 }
@@ -292,5 +303,8 @@ mod tests {
         assert_eq!(pins::PAGE_PROGRAM, "page_tap");
         assert_eq!(pins::PAGE_LINK, "page_tap_link");
         assert_eq!(pins::PAGE, "page_alloc");
+        assert_eq!(pins::BLOCK_PROGRAM, "block_tap");
+        assert_eq!(pins::BLOCK_LINK, "block_tap_link");
+        assert_eq!(pins::BLOCK, "block_bytes");
     }
 }

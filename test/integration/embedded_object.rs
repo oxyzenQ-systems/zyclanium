@@ -32,11 +32,11 @@ fn embedded_object() -> &'static [u8] {
 fn embedded_object_parses_with_aya() {
     let bytes = embedded_object();
     let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
-    // The M0a+ZX5..ZX8 contract: six programs, all tracepoints —
-    // exec, fork, exit, runtime, wait, page-alloc.
+    // The M0a+ZX5..ZX9 contract: seven programs, all tracepoints —
+    // exec, fork, exit, runtime, wait, page-alloc, block-io.
     assert_eq!(
         parsed.programs.len(),
-        6,
+        7,
         "M0a+ZX5+ZX6 ship exactly three programs, found: {:?}",
         parsed.programs.keys().collect::<Vec<_>>()
     );
@@ -64,6 +64,10 @@ fn embedded_object_parses_with_aya() {
         parsed.programs.contains_key("mm_page_alloc"),
         "the page-alloc program must be present"
     );
+    assert!(
+        parsed.programs.contains_key("block_bio_queue"),
+        "the block program must be present"
+    );
     // The four maps, by their ELF names.
     let map_names: Vec<&str> = parsed.maps.keys().map(|s| s.as_str()).collect();
     assert!(
@@ -85,6 +89,10 @@ fn embedded_object_parses_with_aya() {
     assert!(
         map_names.contains(&"page_alloc"),
         "page_alloc map missing, found: {map_names:?}"
+    );
+    assert!(
+        map_names.contains(&"block_bytes"),
+        "block_bytes map missing, found: {map_names:?}"
     );
 }
 
@@ -113,15 +121,16 @@ fn all_maps_declare_pinning_by_name() {
     }
 }
 
-/// The ZX5+ZX6 map-type contract: runtime_ns and wait_ns must be
-/// LRU PERCPU hashes — the shape the aggregator's per-CPU sum and
-/// the honesty lane's overflow semantics depend on. A plain hash
-/// or a plain percpu hash here is a silent-undercount regression.
+/// The ZX5..ZX9 map-type contract: every rate map (runtime_ns,
+/// wait_ns, page_alloc, block_bytes) must be an LRU PERCPU hash —
+/// the shape the aggregator's per-CPU sum and the honesty lane's
+/// overflow semantics depend on. A plain hash or a plain percpu
+/// hash here is a silent-undercount regression.
 #[test]
 fn stat_maps_are_lru_percpu_hash() {
     let bytes = embedded_object();
     let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
-    for name in ["runtime_ns", "wait_ns"] {
+    for name in ["runtime_ns", "wait_ns", "page_alloc", "block_bytes"] {
         let map = parsed.maps.get(name).unwrap_or_else(|| panic!("{name}"));
         let kind = map.map_type();
         // bpf_map_type::BPF_MAP_TYPE_LRU_PERCPU_HASH == 10 (the

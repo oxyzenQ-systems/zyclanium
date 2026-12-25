@@ -78,20 +78,41 @@ fi
 
 # -- the live lifecycle (the point of the lane) -------------------------
 
-check_contains "attach plants the tap" "attached: sched tap (exec + runtime + wait) pinned" 0 "$BIN" attach
+check_contains "attach plants the tap" "attached: sched tap (exec + fork + exit + runtime + wait) pinned" 0 "$BIN" attach
 
 # the nine pins landed under the pin dir (ZX5+ZX6: 3 programs, 3
 # links, 4 maps... plus the events ring and loss array named by
 # their map pins - the count is programs+links+maps: 3+3+4 = 10
 # files, but tap/tap_link count once; the enumeration IS the law)
 PINS=0
-for pin in tap tap_link runtime_tap runtime_tap_link wait_tap wait_tap_link exec_events loss_stats runtime_ns wait_ns; do
+for pin in tap tap_link runtime_tap runtime_tap_link wait_tap wait_tap_link fork_tap fork_tap_link exit_tap exit_tap_link exec_events loss_stats runtime_ns wait_ns; do
 	[ -e "/sys/fs/bpf/zyclanium/$pin" ] && PINS=$((PINS + 1))
 done
-if [ "$PINS" -eq 10 ]; then
-	row "all ten pins landed under /sys/fs/bpf/zyclanium" PASS
+if [ "$PINS" -eq 14 ]; then
+	row "all fourteen pins landed under /sys/fs/bpf/zyclanium" PASS
 else
-	row "all ten pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 10"
+	row "all fourteen pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 14"
+fi
+
+# ZX7 fork/exit evidence: a `bash -c 'a & b & wait'` session must
+# produce fork events (parent bash -> children) and exit events
+# (the children dying) on the verbose stream.
+rm -f /tmp/witness-life.log
+(timeout 5 "$BIN" -v > /tmp/witness-life.log 2>&1) &
+LIFE_READER=$!
+sleep 1
+bash -c 'a & b & wait' 2>/dev/null &
+LIFE_PID=$!
+wait "$LIFE_PID" 2>/dev/null || true
+sleep 2
+wait "$LIFE_READER" || true
+FORKS=$(grep -cE '^fork: ' /tmp/witness-life.log || true)
+EXITS=$(grep -cE '^exit: ' /tmp/witness-life.log || true)
+if [ "$FORKS" -ge 2 ] && [ "$EXITS" -ge 2 ]; then
+	row "the lifecycle stream shows fork and exit events (parent-child)" PASS "$FORKS forks, $EXITS exits"
+else
+	row "the lifecycle stream shows fork and exit events (parent-child)" FAIL "only $FORKS forks / $EXITS exits: $(head -4 /tmp/witness-life.log 2>/dev/null | tr '
+' ';')"
 fi
 
 # idempotence: the second attach is the already-attached success shape

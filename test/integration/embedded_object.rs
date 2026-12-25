@@ -32,11 +32,11 @@ fn embedded_object() -> &'static [u8] {
 fn embedded_object_parses_with_aya() {
     let bytes = embedded_object();
     let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
-    // The M0a+ZX5+ZX6 contract: three programs, all tracepoints —
-    // the exec tap, the runtime probe, the wait probe.
+    // The M0a+ZX5..ZX7 contract: five programs, all tracepoints —
+    // exec, fork, exit, runtime, wait.
     assert_eq!(
         parsed.programs.len(),
-        3,
+        5,
         "M0a+ZX5+ZX6 ship exactly three programs, found: {:?}",
         parsed.programs.keys().collect::<Vec<_>>()
     );
@@ -51,6 +51,14 @@ fn embedded_object_parses_with_aya() {
     assert!(
         parsed.programs.contains_key("sched_stat_wait"),
         "the wait program must be present"
+    );
+    assert!(
+        parsed.programs.contains_key("sched_process_fork"),
+        "the fork program must be present"
+    );
+    assert!(
+        parsed.programs.contains_key("sched_process_exit"),
+        "the exit program must be present"
     );
     // The four maps, by their ELF names.
     let map_names: Vec<&str> = parsed.maps.keys().map(|s| s.as_str()).collect();

@@ -109,6 +109,8 @@ pub fn attach(verbose: bool) -> Result<String> {
             pins::RUNTIME_LINK,
         ),
         ("sched_stat_wait", pins::WAIT_PROGRAM, pins::WAIT_LINK),
+        ("sched_process_fork", pins::FORK_PROGRAM, pins::FORK_LINK),
+        ("sched_process_exit", pins::EXIT_PROGRAM, pins::EXIT_LINK),
     ];
     for (prog_name, prog_pin, link_pin) in probes {
         attach_one(&mut ebpf, prog_name, pin_dir, prog_pin, link_pin)?;
@@ -137,7 +139,7 @@ pub fn attach(verbose: bool) -> Result<String> {
     chown_pins_to_invoking_user(pin_dir);
 
     Ok(
-        "attached: sched tap (exec + runtime + wait) pinned under {PIN_DIR} (3 programs, 3 links, 4 maps)"
+        "attached: sched tap (exec + fork + exit + runtime + wait) pinned under {PIN_DIR} (5 programs, 5 links, 4 maps)"
             .to_string(),
     )
 }

@@ -86,6 +86,78 @@ pub mod loss_slots {
     pub const SLOTS: u32 = 7;
 }
 
+/// The tagged lifecycle record (ZX7): one ring, three kinds. The
+/// kind discriminates the `a`/`b` semantics; every kind carries
+/// the kernel-truth identity it can honestly carry:
+///
+///   kind 0 (exec): tgid/pid/comm/cgroup of the exec'ing task
+///                  (its own context - all fields exact)
+///   kind 1 (fork): tgid = parent_pid, pid = child_pid, comm =
+///                  child_comm (all from the fork record - exact);
+///                  cgroup is the PARENT's (the event fires in the
+///                  parent's context; documented, never guessed)
+///   kind 2 (exit): tgid/pid/comm of the dying task (its own
+///                  context; cgroup exact)
+///
+/// Layout (repr(C), 48 bytes, 8-aligned):
+///   offset 0   kind       u32
+///   offset 8   ts_ns      u64
+///   offset 16  cgroup_id  u64
+///   offset 24  tgid       u32
+///   offset 28  pid        u32
+///   offset 32  comm       [u8; 16]
+/// The ring record the kernel tap publishes for every lifecycle
+/// event (exec/fork/exit, discriminated by `kind`). `comm` arrives
+/// NUL-padded and may contain non-UTF-8 bytes; rendering goes
+/// through `util`'s sanitizer, never raw `from_utf8`. (The allow
+/// covers the compile lanes that never construct one.)
+#[allow(dead_code)]
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TaskEvent {
+    /// The record kind: 0 exec, 1 fork, 2 exit.
+    pub kind: u32,
+    /// CLOCK_MONOTONIC nanoseconds at the event.
+    pub ts_ns: u64,
+    /// The cgroup id (kind-dependent; see the struct doc).
+    pub cgroup_id: u64,
+    /// kind 0/2: the task's tgid. kind 1: the PARENT's pid.
+    pub tgid: u32,
+    /// kind 0/2: the task's pid. kind 1: the CHILD's pid.
+    pub pid: u32,
+    /// The command name (kind 1: the child's comm), NUL-padded.
+    pub comm: [u8; 16],
+}
+
+/// The TaskEvent kinds (the tag contract).
+#[allow(dead_code)]
+pub mod task_kinds {
+    /// A process exec (the M0a lane).
+    pub const EXEC: u32 = 0;
+    /// A fork: parent in `tgid`, child in `pid`.
+    pub const FORK: u32 = 1;
+    /// A task exit: the dying task in `tgid`/`pid`.
+    pub const EXIT: u32 = 2;
+}
+
+/// The fork/exit record offsets (verified against v5.15, v6.8,
+/// v6.12 and v7.4 sources): sched_process_fork is a C struct of
+/// `char parent_comm[16]; pid_t parent_pid; char child_comm[16];
+/// pid_t child_pid` — parent_comm@0, parent_pid@16, child_comm@20,
+/// child_pid@36. sched_process_exit carries comm[16]@0, pid i32@16
+/// (prio i32@20, never read).
+#[allow(dead_code)]
+pub mod fork_offsets {
+    /// parent_pid in the fork record.
+    pub const PARENT_PID: usize = 16;
+    /// child_comm[16] in the fork record.
+    pub const CHILD_COMM: usize = 20;
+    /// child_pid in the fork record.
+    pub const CHILD_PID: usize = 36;
+    /// pid in the exit record (after comm[16]).
+    pub const EXIT_PID: usize = 16;
+}
+
 /// The map names — the pin-name contract with the loader. The
 /// statics in the kernel tap and the `take_map` calls in the
 /// userspace loader both spell exactly these strings. The kernel
@@ -161,6 +233,30 @@ mod tests {
         assert_eq!(core::mem::offset_of!(ExecEvent, tgid), 16);
         assert_eq!(core::mem::offset_of!(ExecEvent, pid), 20);
         assert_eq!(core::mem::offset_of!(ExecEvent, comm), 24);
+    }
+
+    /// The lifecycle record layout (the ZX7 ring contract) and the
+    /// fork/exit offsets, pinned. If this fails after an edit, the
+    /// ebpf crate and every reader must be re-derived together.
+    #[test]
+    fn task_event_layout_is_pinned() {
+        assert_eq!(core::mem::size_of::<TaskEvent>(), 48);
+        assert_eq!(core::mem::align_of::<TaskEvent>(), 8);
+        assert_eq!(core::mem::offset_of!(TaskEvent, kind), 0);
+        assert_eq!(core::mem::offset_of!(TaskEvent, ts_ns), 8);
+        assert_eq!(core::mem::offset_of!(TaskEvent, cgroup_id), 16);
+        assert_eq!(core::mem::offset_of!(TaskEvent, tgid), 24);
+        assert_eq!(core::mem::offset_of!(TaskEvent, pid), 28);
+        assert_eq!(core::mem::offset_of!(TaskEvent, comm), 32);
+        let kinds = [task_kinds::EXEC, task_kinds::FORK, task_kinds::EXIT];
+        assert_eq!(kinds, [0, 1, 2]);
+        let fo = [
+            fork_offsets::PARENT_PID,
+            fork_offsets::CHILD_COMM,
+            fork_offsets::CHILD_PID,
+            fork_offsets::EXIT_PID,
+        ];
+        assert_eq!(fo, [16, 20, 36, 16]);
     }
 
     #[test]

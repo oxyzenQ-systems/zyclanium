@@ -43,6 +43,8 @@ pub fn pin_state() -> PinState {
         pins::LOSS,
         pins::RUNTIME,
         pins::WAIT,
+        pins::FORK_PROGRAM,
+        pins::EXIT_PROGRAM,
     ];
     let present = names.iter().filter(|n| pin_dir.join(n).exists()).count();
     match present {
@@ -97,6 +99,18 @@ pub mod pins {
     /// The wait per-CPU hash pin (ZX6); same dormant-lane note.
     #[allow(dead_code)]
     pub const WAIT: &str = "wait_ns";
+    /// The fork probe's program pin (ZX7); same dormant-lane note.
+    #[allow(dead_code)]
+    pub const FORK_PROGRAM: &str = "fork_tap";
+    /// The fork probe's link pin (ZX7); same dormant-lane note.
+    #[allow(dead_code)]
+    pub const FORK_LINK: &str = "fork_tap_link";
+    /// The exit probe's program pin (ZX7); same dormant-lane note.
+    #[allow(dead_code)]
+    pub const EXIT_PROGRAM: &str = "exit_tap";
+    /// The exit probe's link pin (ZX7); same dormant-lane note.
+    #[allow(dead_code)]
+    pub const EXIT_LINK: &str = "exit_tap_link";
 }
 
 /// Which eBPF lane this binary carries.
@@ -159,6 +173,8 @@ pub fn attach_pair(prog_name: &str) -> (&'static str, &'static str) {
         event::PROGRAM_NAME => (event::TRACEPOINT_CATEGORY, event::TRACEPOINT_EVENT),
         "sched_stat_runtime" => ("sched", "sched_stat_runtime"),
         "sched_stat_wait" => ("sched", "sched_stat_wait"),
+        "sched_process_fork" => ("sched", "sched_process_fork"),
+        "sched_process_exit" => ("sched", "sched_process_exit"),
         other => panic!("attach_pair: no tracepoint pair for program {other:?}"),
     }
 }
@@ -255,5 +271,9 @@ mod tests {
         assert_eq!(pins::WAIT_PROGRAM, "wait_tap");
         assert_eq!(pins::WAIT_LINK, "wait_tap_link");
         assert_eq!(pins::WAIT, "wait_ns");
+        assert_eq!(pins::FORK_PROGRAM, "fork_tap");
+        assert_eq!(pins::FORK_LINK, "fork_tap_link");
+        assert_eq!(pins::EXIT_PROGRAM, "exit_tap");
+        assert_eq!(pins::EXIT_LINK, "exit_tap_link");
     }
 }

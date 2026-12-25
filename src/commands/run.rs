@@ -52,26 +52,31 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
     }
 }
 
-/// Drain the exec ring (the M0a lane) and print one line per
+/// Drain the lifecycle ring (M0a + ZX7) and print one line per
 /// event. Non-blocking: whatever the kernel queued since the last
 /// drain prints now; the consumer position lives in the map, so
 /// nothing between ticks is lost.
 #[cfg(feature = "ebpf")]
 fn drain_exec_events() {
+    use crate::ebpf::event::{TaskEvent, task_kinds};
     let Ok(mut ring) = crate::ebpf::loader::open_events_ring() else {
         return; // the honest error already surfaced by the table's tick
     };
     while let Some(frame) = ring.next() {
-        // SAFETY: the frame is 40-byte aligned-padded ExecEvent
+        // SAFETY: the frame is 48-byte aligned-padded TaskEvent
         // bytes written by the kernel tap; read_unaligned copies
         // them without any alignment assumption, and the frame
-        // length (40) is the record contract (the layout test in
+        // length (48) is the record contract (the layout test in
         // event.rs pins it).
-        let record: crate::ebpf::event::ExecEvent =
-            unsafe { core::ptr::read_unaligned(frame.as_ptr() as *const _) };
+        let record: TaskEvent = unsafe { core::ptr::read_unaligned(frame.as_ptr() as *const _) };
         let comm = crate::util::comm_to_display(&record.comm);
+        let label = match record.kind {
+            k if k == task_kinds::FORK => "fork",
+            k if k == task_kinds::EXIT => "exit",
+            _ => "exec",
+        };
         println!(
-            "exec: {:<9} {:<9} {:<17} {}",
+            "{label}: {:<9} {:<9} {:<17} {}",
             record.tgid, record.pid, record.cgroup_id, comm
         );
     }

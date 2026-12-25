@@ -118,7 +118,18 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
         );
     }
     loop {
+        // The per-tick read cost for the stress tracer: measured
+        // around the map reads alone (the sleep between ticks is
+        // not part of a tick's cost).
+        let read_t0 = std::time::Instant::now();
         let tick = aggregator.tick()?;
+        if std::env::var("ZYCLANIUM_TRACE_TICK").ok().as_deref() == Some("1") {
+            eprintln!(
+                "tick-phase tick {}: {}ms",
+                tick_no + 1,
+                read_t0.elapsed().as_millis()
+            );
+        }
         if print_json {
             println!("{}", crate::ebpf::runtime::render_json(&tick));
         } else {

@@ -15,14 +15,18 @@
 #      that they are shown - a hidden loss is the failure mode);
 #   3. the tick budget: a BOUNDED run (ZYCLANIUM_TICKS=3, the
 #      reader's own tick-count seam) must finish 3 ticks within
-#      the hang bound (120s) and the measured per-tick wall-time
-#      prints. The earlier "reader did not finish a tick"
+#      the hang bound (120s), and two different numbers print:
+#      the WALL time of the bounded run (tick reads plus the
+#      1s sleeps between them) and the READ cost per tick (the
+#      reader's own `tick-phase tick` tracer lines, sleeps
+#      excluded). The earlier "reader did not finish a tick"
 #      verdicts were WRONG - the tail dump proved the reader was
 #      LOOPING HEALTHILY (the full render was in the log; the
-#      timeout killed a looping program, not a hung one). The
-#      per-tick cost (~10-12s at ~5.8k tasks, the per-CPU map
-#      iteration's syscall pairs) is a recorded finding - the
-#      honest scale limit of the current reader at full estate;
+#      timeout killed a looping program, not a hung one). An
+#      earlier revision of this script divided the wall time by
+#      the tick count and printed ~677ms per tick; two of the
+#      three seconds were sleeps. The read cost is the tracer's
+#      number, never a quotient of the wall time;
 #   4. the spawn-side RSS stays under 512 MiB (the reader must
 #      not balloon through the maps; measured with the packed
 #      rootfs's /proc self rss).
@@ -106,6 +110,10 @@ if grep '^tick-phase:' /tmp/stress-tick.log 2>/dev/null; then
 fi
 TICK_T1=$(date +%s%N)
 TICK_MS=$(((TICK_T1 - TICK_T0) / 1000000))
+# The read cost: the sum of the reader's own per-tick tracer
+# lines (`tick-phase tick N: Xms`, measured around the map reads,
+# the sleep excluded). 0 when the tracer stayed silent.
+READ_MS=$(awk -F': ' '/^tick-phase tick [0-9]+:/{gsub(/ms$/,"",$2); s+=$2} END{print s+0}' /tmp/stress-tick.log)
 
 # 1. the bounded run's verdict: exit 124 is now a TRUE hang (the
 #    reader exits on its own after 3 ticks); any other non-zero
@@ -116,8 +124,9 @@ fi
 if [ "$RC" -ne 0 ]; then
 	fail "the bounded reader run failed with rc=$RC (see the tick log's tail above)"
 fi
-PER_TICK_MS=$((TICK_MS / TICKS))
-echo "STRESS-SCALE: ${TICKS} ticks completed in ${TICK_MS}ms (~${PER_TICK_MS}ms per tick, hang bound ${HANG_BOUND_S}s)"
+PER_TICK_MS=$((READ_MS / TICKS))
+echo "STRESS-SCALE: ${TICKS} ticks completed in ${TICK_MS}ms of wall time (sleeps included; hang bound ${HANG_BOUND_S}s)"
+echo "STRESS-SCALE: tick read cost: ${READ_MS}ms over ${TICKS} ticks (~${PER_TICK_MS}ms per tick, sleeps excluded)"
 
 # 2. the loss certificate renders.
 if ! grep -q '^loss:' /tmp/stress-tick.log; then

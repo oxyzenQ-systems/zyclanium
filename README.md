@@ -376,7 +376,7 @@ and keeps its spelling. see [docs/RULES.md](docs/RULES.md).
 ### On theft and the value that outlasts it
 
 The identity of this repository is carried in
-[GENESIS.md](GENESIS.md) and the [IP-EVIDENCE/](IP-EVIDENCE/)
+[GENESIS.md](GENESIS.md) and the [IP-EVIDENCE/](IP-EVIDENCE/README.md)
 manifests - every file hashed, every provenance commit anchored,
 the public record timestamped. Code can be copied; the provenance
 chain cannot. See [TRADEMARK.md](TRADEMARK.md).
@@ -578,5 +578,5 @@ the zyclanium commercial license
 ([COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md)) - you choose the
 door; they are alternatives, not additions. The name, the dragon
 identity, and the public provenance record
-([GENESIS.md](GENESIS.md), [IP-EVIDENCE/](IP-EVIDENCE/)) are
+([GENESIS.md](GENESIS.md), [IP-EVIDENCE/](IP-EVIDENCE/README.md)) are
 protected per [TRADEMARK.md](TRADEMARK.md) and [NOTICE](NOTICE).

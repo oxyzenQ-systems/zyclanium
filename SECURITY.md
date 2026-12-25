@@ -91,7 +91,7 @@ The full audit trail — findings, verdicts, and accepted risks — lives
 in [docs/SAFETY_ANALYSIS.md](docs/SAFETY_ANALYSIS.md) and is updated
 with every security pass. The enforcement boundary itself — what the
 eBPF layer can and cannot defend against, stated without marketing
-fluff — lives in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+fluff — lives in [docs/SAFETY_ANALYSIS.md](docs/SAFETY_ANALYSIS.md).
 
 ## Hardening posture (already shipped)
 

@@ -51,6 +51,29 @@ version, one tag, when the owner cuts it)
 
 ### added
 
+- docs/FAQ.md (the family shape): the questions a first-time user
+  asks - root and privileges, the 5.15 kernel floor, the read-only
+  fences, why no GPU, why no serde, FULL-LIFE vs HALF-LIFE, the
+  color ladder, verifying with sig, the telemetry answer
+  (night-focus-1).
+- docs/LICENSING_FAQ.md: the licensing questions in one place - the
+  AGPL path, the four tiers with their prices, the retired $99
+  grandfathering, the CLA/DCO contribution terms, the rebrand and
+  enforcement answers (night-focus-1).
+- docs/MAINTENANCE.md: the owner's playbook - the two build lanes
+  (full and dormant), the gates and the two-minute check-all cap,
+  the evidence-manifest and prebuilt-lane rituals, the toolchain
+  pins, docs hygiene, and the wake-up checklist for picking the
+  repo back up (night-focus-1).
+- scripts/gates/check-doc-links.sh (gate-keepers section 16): every
+  relative Markdown link in the tracked docs must resolve to a
+  tracked file or directory. Its first run caught four pre-existing
+  dead links, fixed in the same pass: the zyntralium-only research
+  note and COSMIC_DRAGON doc name, the THREAT_MODEL pointer (the
+  enforcement boundary lives in SAFETY_ANALYSIS.md here), and the
+  BRAND_ORIGIN.md references that never existed in this repo (the
+  origin record is GENESIS.md); the README's IP-EVIDENCE vault
+  links now point at the vault's own README (night-focus-1).
 - docs/BRANDING.md (the family shape): the brand contract - the
   #A855F7 law with the capability-tier encodings, the five semantic
   color tiers, the 8 locked palettes and 5 locked frameworks with

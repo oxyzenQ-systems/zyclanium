@@ -1,0 +1,128 @@
+<!--
+  SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+  SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+-->
+
+# maintenance playbook (owner)
+
+How zyclanium is kept: the lanes, the rituals with hard rules, and
+the wake-up checklist for picking the repo back up after time away.
+The tell-once law applies - each section points at the doc or
+script that owns the full story instead of repeating it.
+
+## 1. the two build lanes
+
+zyclanium builds two ways, and both must stay green:
+
+- **The full lane** (`cargo build` - the default): the eBPF feature
+  compiles the kernel object through the nested `ebpf/` workspace
+  and embeds it. Needs the dated nightly pin, the stable 1.98.1
+  toolchain, and bpf-linker 0.11.1 on PATH
+  (`scripts/dev/install-bpf-linker.sh`).
+- **The dormant lane** (`cargo build --no-default-features`): the
+  honest-refusal build for hosts without the eBPF toolchain - no
+  aya, no object, and every surface that needs the tap names its
+  absence (`HALF-LIFE`, `eBPF: NOT SUPPORTED`) instead of
+  pretending. CI runs both lanes on every push; a dormant-only
+  regression still fails the build.
+
+The registry and release lanes stage the maintainer-built object
+tracked in `ebpf-prebuilt/` instead of compiling (the lane facts
+live in [ARCHITECTURE.md](ARCHITECTURE.md); the freshness contract
+in section 4 below).
+
+## 2. the gates and the two-minute cap
+
+`scripts/gate-keepers.sh` is the commit-time truth - the full
+section list lives in that script's own header (SPDX headers,
+permissions, the emoji sweep, dep-bans, the lowercase law, the
+source-root law, LOC caps, the toolchain pin sync, signature
+assets, README prices, actions pins, the prebuilt parity rows,
+the branding law, and the syntax parses).
+`scripts/build.sh check-all -q` runs fmt + clippy (both lanes) +
+tests under a STRICT two-minute local cap - if it exceeds two
+minutes, kill it and let CI carry the heavy lifting; that cap is
+the owner's rule, not a suggestion. CI re-runs everything anyway:
+the CI lane (`ci.yml`), gate-keepers, docs (codespell), miri,
+fuzz, audit (cargo-deny advisories), codeql, reproducible, the
+resource contract, netrunner, the supermassive family, and the
+kernel-witnesses matrix.
+
+## 3. the evidence manifest ritual
+
+The manifest (`IP-EVIDENCE/manifests/SHA256SUMS`) must travel with
+the tree it describes. The ritual with a hard rule: after any tree
+change, run `scripts/dev/generate-evidence-manifests.sh`, verify
+`sha256sum -c IP-EVIDENCE/manifests/SHA256SUMS` answers N/N OK with
+zero FAILED, and commit the manifest together with the tree.
+
+## 4. the prebuilt eBPF lane (the one ritual with a hash rule)
+
+Any change under `ebpf/` stales the `ebpf-prebuilt/` pin: the
+parity tests that ride every `cargo test` fail until
+`scripts/release/refresh-prebuilt.sh` regenerates the object and
+its manifest (toolchain pin, bpf-linker pin, the ebpf/ tree BLAKE3,
+the object's BLAKE3 and size), and the refreshed lane is committed
+together with the ebpf/ change. Never hand-edit the manifest; the
+writer test is the only pen.
+
+## 5. toolchain and dependency upkeep
+
+- The stable pin is 1.98.1 (`rust-toolchain.toml`) with the MSRV in
+  Cargo.toml - bump both together and run `./scripts/build.sh
+  check-all` first; the version-sync gate holds the pair.
+- The ebpf lane rides the dated nightly
+  (`ebpf/rust-toolchain.toml`) and bpf-linker 0.11.1 - three pins
+  that move together (the build.rs comment names them).
+- Dependency changes answer to
+  [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md): a new direct
+  dependency needs a live call-site justification in the table, a
+  trimmed feature list, and it must not be from the banned family -
+  if a task needs serde or clap, the task is wrong.
+- Version bumps and tags are the owner's, never the agent's. The
+  README price-echo gate holds the tier figures in sync with
+  COMMERCIAL_LICENSE.md.
+
+## 6. docs hygiene
+
+The registry is [README.md](README.md) - every doc lands in the
+index the same commit it lands in the tree. The branding gate
+(`scripts/gates/check-branding-law.sh`) pins BRANDING.md's palette
+rows against the code constants; the claims table
+(CLAIMS_VERIFICATION.md) is updated the same commit a claim changes;
+codespell runs over every tracked doc in CI. A doc that names a
+command output or a file path must match the source of truth - the
+source is the truth, the doc follows it or fails a gate.
+
+## 7. wake-up checklist (picking the repo back up)
+
+After time away, in order:
+
+1. `git log --oneline -15` and the [CHANGELOG.md](../CHANGELOG.md)
+   `[Unreleased]` section - what landed last, what was in flight.
+2. `bash scripts/gate-keepers.sh` and
+   `timeout 120 bash scripts/build.sh check-all -q` - the tree must
+   be green before anything new starts (kill at two minutes; CI
+   carries the heavy lifting).
+3. `sha256sum -c IP-EVIDENCE/manifests/SHA256SUMS | grep -cv ": OK$"`
+   - zero is the only healthy answer; anything else means the tree
+   and the manifest drifted (run the generator, commit it).
+4. `cargo test --all-features --locked` and
+   `cargo test --no-default-features --locked` - both lanes green,
+   including the ebpf-prebuilt parity tests (a stale pin names
+   itself: refresh-prebuilt.sh, section 4).
+5. Check the CI lanes on the last pushed commit
+   (`https://github.com/oxyzenQ-systems/zyclanium/actions`) - a
+   red lane from before the break is the first task back.
+6. Re-read the open LONG_HORIZON_TASK list and the honest-pending
+   rows in CLAIMS_VERIFICATION.md - the pending list is the
+   roadmap; the refusals are features until a milestone implements
+   them.
+
+## 8. what maintenance is NOT
+
+No version bumps, no tags, no dependency upgrades "while we're in
+there", no refactors a task did not ask for, no new surfaces
+beyond the milestone plan (M0b owns the TUI render lane, the
+show-process/show-cgroup refusals, the update-fetch lane). The
+LTS focus: if a thing is already at peak, skip it and move on.

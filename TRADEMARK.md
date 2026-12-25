@@ -17,7 +17,7 @@ This document governs the use of the **zyclanium** name, logo, and associated br
 > **Policy version 1.2** (2026-12-17) — the rebrand revision: the
 > project's Marks are now the **zyclanium** name and branding (the
 > night-masterclass-rebrand-1 whole-tree migration; the origin record
-> and lineage live in [BRAND_ORIGIN.md](BRAND_ORIGIN.md)). The former
+> and lineage live in [GENESIS.md](GENESIS.md)). The former
 > name **zelynic** stays reserved by the same owner as a historical
 > mark of the same project — every release, artifact, and published
 > crate predating 2026-12-17 carries it, and it may not be used to
@@ -47,7 +47,7 @@ source license — the two are negotiated independently.
 
 The name **"zyclanium"** and all associated logos, icons, artwork, and visual identifiers (collectively, the **"Marks"**) are trademarks of the project creator (`rezky_nightky (oxyzenQ)`). These Marks are **not** covered by the AGPL-3.0-only license granted to the source code and are reserved by the owner in full.
 
-The zyclanium logo was created through AI-assisted generation under the direct, original creative direction and specific prompting of the owner. It is claimed and used exclusively as the brand identity (Trademark) of this project. The artwork and visual identity carry over unchanged from the project's zelynic era — the full design provenance (iterations, selections, human contributions, and the dated timeline) is preserved in the [IP-EVIDENCE](IP-EVIDENCE/README.md) vault, and the name change itself is recorded in [BRAND_ORIGIN.md](BRAND_ORIGIN.md).
+The zyclanium logo was created through AI-assisted generation under the direct, original creative direction and specific prompting of the owner. It is claimed and used exclusively as the brand identity (Trademark) of this project. The artwork and visual identity carry over unchanged from the project's zelynic era — the full design provenance (iterations, selections, human contributions, and the dated timeline) is preserved in the [IP-EVIDENCE](IP-EVIDENCE/README.md) vault, and the name change itself is recorded in [GENESIS.md](GENESIS.md).
 
 This project is NOT for sale. Source-code theft, rebranding, or re-distribution under a different license without the express written consent of rezky_nightky (oxyzenQ) is strictly prohibited.
 

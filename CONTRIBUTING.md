@@ -446,7 +446,7 @@ not asserted.
 The branch table lives once in the
 [README](README.md#branches) — `main`, pure eBPF v11.x, maintenance
 mode (branch history and the retired `intergalaxion` note are in
-[docs/COSMIC_DRAGON_ARCHITECTURE.md](docs/COSMIC_DRAGON_ARCHITECTURE.md)).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 <!-- ZYCLANIUM-DISCLAIMER -->
 <!--

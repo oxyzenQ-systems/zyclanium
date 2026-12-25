@@ -1,0 +1,120 @@
+<!--
+  SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+  SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+-->
+
+# zyclanium FAQ - Q/A
+
+The questions a first-time user actually asks, answered once and
+pointed at the doc that owns the full story (the tell-once law).
+For licensing questions see [LICENSING_FAQ.md](LICENSING_FAQ.md).
+
+## Root and privileges
+
+### Q: does zyclanium need root?
+
+Only `attach` and `detach` do - they load the eBPF object and plant
+the pins under `/sys/fs/bpf/zyclanium`. After attach, the pins are
+chowned to the invoking user, so every read surface (`status`,
+`doctor`, `sig`, the default run) works unprivileged. `doctor`
+names the current posture in its `Root:` row; a non-root host is a
+valid read posture, not a failure.
+
+## Kernel and distro support
+
+### Q: which kernels and distros work?
+
+Linux only, kernel 5.15 or newer, BTF present
+(`/sys/kernel/btf/vmlinux`), and a mounted BPF filesystem for
+attach. The 5.15 floor is the helper-set and BTF floor the tap's
+object compiles against - [KERNEL_COMPATIBILITY.md](KERNEL_COMPATIBILITY.md)
+holds the full story. `doctor` answers for the running host by
+name, including the kernel release, and never guesses.
+
+## Read-only and the never-be fences
+
+### Q: can zyclanium kill, renice, or signal anything?
+
+No - and not as a promise but as a structure. The tap calls no
+write-side BPF helper, so the kernel verifier itself refuses any
+future drift toward control. The full list of never-calls is the
+proof document: [SAFETY_ANALYSIS.md](SAFETY_ANALYSIS.md). This is
+why an operator can run zyclanium on a production host and an SRE
+can hand the binary to a junior engineer without a runbook
+paragraph about what it might do ([PHILOSOPHY.md](PHILOSOPHY.md)).
+
+### Q: why no GPU monitoring?
+
+Scope discipline. zyclanium watches CPU, memory, and the runqueue
+through the kernel's own counters; GPU awareness would pull in
+vendor-specific counters, a second provenance chain, and a
+dependency surface the skinny-diet law does not want. The estate
+splits the domains by tool - network monitoring belongs to the
+sibling projects; zyclanium stays the read-only resource monitor
+([RULES.md](RULES.md)).
+
+## The build and its dependencies
+
+### Q: why no serde / tokio / clap? Isn't that unmaintained hipsterism?
+
+It is the skinny-diet law ([DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md)):
+every direct dependency must earn its place against real code this
+repo would otherwise carry. The JSON lane is hand-written
+(`src/json/`, one typed line, no derive stack); the CLI parser is
+hand-rolled (`src/cli/`, usage errors exit 2 with a near-miss
+message); the terminal layer is custom termios + ANSI
+(`src/terminal/`). The result is 3 runtime dependencies and a graph
+a person can actually audit - and the ban is enforced by gates, not
+by taste: `deny.toml` and the dep-ban gate fail the build if any of
+the family comes back.
+
+### Q: what do FULL-LIFE and HALF-LIFE mean in `doctor` output?
+
+The BUILD flavor names the eBPF lane: FULL-LIFE carries the
+compiled-in kernel object (the default build); HALF-LIFE is the
+dormant lane (`cargo build --no-default-features`) - the honest
+refusal build for hosts without the eBPF toolchain, whose surfaces
+say what is missing instead of pretending. A registry install and
+the release lane embed the maintainer-built object tracked in
+`ebpf-prebuilt/`; a checkout with the `ebpf/` sources builds from
+source ([ARCHITECTURE.md](ARCHITECTURE.md)).
+
+## Colors
+
+### Q: can I turn the purple off?
+
+The standard env ladder is the control surface: `NO_COLOR=1` forces
+plain bytes everywhere, `CLICOLOR=0` disables colors, a pipe renders
+plain so ANSI codes never leak into scripts and logs, and only
+`CLICOLOR_FORCE=1` promises color over a dead probe
+([BRANDING.md](BRANDING.md)). The CLI also accepts `--no-color` and
+`--force-color <rgb256|oklab|legacy>` - parsed and validated now,
+consumed by the TUI render lane that arrives with M0b.
+
+## Verifying a release
+
+### Q: how do I prove the binary is authentic?
+
+`zyclanium sig` - the six-depth matrix: the masked identity layers,
+the BLAKE3 anchor, the binary self-hash, the embedded object's
+digest, and the commit-signature verdict. AUTHENTIC exits 0; an
+unsigned research HEAD honestly reads UNSIGNED (5/6 depths) and
+exits 1 - a missing provenance link, not a modification. The full
+verifier's recipe, including the out-of-band key verification, is
+[VERIFY_RELEASE.md](VERIFY_RELEASE.md).
+
+## Privacy and telemetry
+
+### Q: does zyclanium phone home?
+
+No. There is no telemetry, no crash reporting, no network call in
+the monitor. `--check-update` is the one release-check surface, and
+in M0a it refuses honestly (exit 1: the network fetch lane is a
+later milestone) instead of pretending to check. The read-only
+proof covers the network surface too
+([SAFETY_ANALYSIS.md](SAFETY_ANALYSIS.md)).
+
+## More questions?
+
+Email [oxyzenQ@proton.me](mailto:oxyzenQ@proton.me) or open an
+issue on [GitHub](https://github.com/oxyzenQ-systems/zyclanium).

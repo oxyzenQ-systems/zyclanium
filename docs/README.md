@@ -18,6 +18,9 @@ the dragon's papers. read in this order for the full picture:
 | [CLAIMS_VERIFICATION.md](CLAIMS_VERIFICATION.md) | every claim and the command that proves it; the honest pending list |
 | [VERIFY_RELEASE.md](VERIFY_RELEASE.md) | how to verify a release: the package lane's own proof + the verifier's recipe |
 | [CROSS_DISTRO_RESULTS.md](CROSS_DISTRO_RESULTS.md) | the distro test matrix (empty and honest until real runs happen) |
+| [FAQ.md](FAQ.md) | the questions a first-time user asks: root, kernels, read-only, no GPU, no serde, colors, verifying |
+| [LICENSING_FAQ.md](LICENSING_FAQ.md) | the licensing questions: the AGPL path, the tiers, the CLA terms, the payment |
+| [MAINTENANCE.md](MAINTENANCE.md) | the owner's playbook: the two build lanes, the gates and the two-minute cap, the manifest and prebuilt rituals, the wake-up checklist |
 
 the audits/ directory carries real audit records only - empty is
 honest, fabricated is not.

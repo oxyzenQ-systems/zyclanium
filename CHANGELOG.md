@@ -139,6 +139,23 @@ version, one tag, when the owner cuts it)
   docs/CONTRIBUTING.md's gate, CI and release paragraphs are rewritten
   to this tree's real inventory (they described sibling gates and
   lanes that do not exist here) (night-focus-6).
+- the eBPF object embedded absolute host paths, so "the same bytes
+  everywhere" was true only on the machine that built it: rustc
+  wrote the cargo registry path (`CARGO_HOME`), the build-std source
+  path (`RUSTUP_HOME`) and the checkout directory into `.debug_str`,
+  `.BTF` and `.debug_line` - one source, two machines, a 179616-byte
+  and a 180760-byte object with identical code sections (measured;
+  the tracked prebuilt object against a fresh build). The ebpf crate
+  opts into `trim-paths = "object"` and adds
+  `-Zremap-cwd-prefix=/zyclanium/ebpf`, both in files every build
+  route reads (build.rs's nested build and `cd ebpf && cargo build`
+  alike). Proof: two checkouts at different paths now build the
+  same 170728 bytes, and the tracked `ebpf-prebuilt/` object is
+  regenerated to those bytes. The integration battery refuses a
+  surviving host path in the built object. Not fixed here, and
+  named: the root binary still carries the registry paths of its
+  build machine (panic-location strings; cargo's `trim-paths`
+  profile is unstable on the pinned stable 1.98.1) (night-focus-6).
 - the D3 binary-self-hash depth was a fingerprint without a
   comparison: `sig` printed the hash of the running image, and the
   one-byte tamper sweep over the release binary proved the gap (168

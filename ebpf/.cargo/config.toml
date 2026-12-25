@@ -48,14 +48,20 @@ target = "bpfel-unknown-none.json"
 # -O0 the enforce functions' locals exceed the BPF stack limit, the
 # LLVM diagnostic fires before any lint matters, and the shipped
 # lane is the release cross-compile). When the parent build.rs
-# drives this build with an inherited RUSTFLAGS env (CI's and the
-# root config's "-D warnings"), env shadows config — that path
-# force-merges the same flag in build.rs (force_bpf_v3_rustflags),
-# so both routes agree. night-cafe-3 (the owner's build law): the
-# deny rides BOTH routes — the -D warnings below makes the direct
-# local release build fail on a warning exactly like the CI and
-# parent-env routes already do.
-rustflags = ["-C", "target-cpu=v3", "-C", "debuginfo=2", "-C", "link-arg=--btf", "-D", "warnings"]
+# drives this build it removes the inherited RUSTFLAGS and
+# CARGO_ENCODED_RUSTFLAGS before launching, so no env can shadow
+# this list (the nested build is hermetic: only this config speaks).
+# night-cafe-3 (the owner's build law): the deny rides BOTH routes —
+# the -D warnings below makes the direct local release build fail on
+# a warning exactly like the CI route does.
+#
+# night-focus-6 (path-independent bytes): -Zremap-cwd-prefix rewrites
+# the checkout's own directory in the debug info and BTF to the fixed
+# /zyclanium/ebpf prefix (the registry and rust-src paths are
+# trimmed by the trim-paths profile in ebpf/Cargo.toml). Without it
+# the object differs per checkout path: the code sections were
+# byte-identical, the string sections carried /home/<whoever>/...
+rustflags = ["-C", "target-cpu=v3", "-C", "debuginfo=2", "-C", "link-arg=--btf", "-D", "warnings", "-Z", "remap-cwd-prefix=/zyclanium/ebpf"]
 
 [unstable]
 build-std = ["core"]

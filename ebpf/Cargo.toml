@@ -29,6 +29,21 @@
 # drifting version label would be a provenance hole. The bump is
 # owner-owned like every other version field.
 
+# night-focus-6 (path-independent bytes): the object must be the same
+# bytes on every machine, but rustc embeds absolute host paths in its
+# debug info and BTF - the cargo registry under CARGO_HOME, the
+# build-std sources under RUSTUP_HOME. Measured on this tree: one
+# source, two install paths, two objects of different sizes (179616
+# vs 180760 bytes), identical code sections. trim-paths rewrites the
+# dependency and rustlib paths to stable forms; the crate's own
+# directory is handled by -Zremap-cwd-prefix in .cargo/config.toml.
+# Unstable on the pinned nightly: declaring it here opts every build
+# of this crate in, so BOTH routes (build.rs's nested build and
+# `cd ebpf && cargo build --release`) carry it with no extra flag.
+# Proof: two checkouts at different paths build byte-identical
+# objects (the reproducible lane's object verdict).
+cargo-features = ["trim-paths"]
+
 [package]
 name = "zyclanium-ebpf"
 version = "1.0.0"
@@ -54,5 +69,10 @@ path = "src/main.rs"
 # annotations themselves are the value.
 [lints.clippy]
 undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+# see cargo-features above: object = the emitted object's paths are
+# trimmed (diagnostics keep their full paths)
+trim-paths = "object"
 
 [workspace]

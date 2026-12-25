@@ -79,13 +79,24 @@ exactly this reason.
 
 ## Q7 - Is the eBPF object the same bytes everywhere?
 
-Yes, proven, not promised: the package lane's two-route
-byte-identity proof builds the object once nested (build.rs driving
-the dated nightly) and once direct (`cd ebpf && cargo build`),
-then `cmp`s the bytes — a mismatch refuses the package. The
-reproducible lane rebuilds the release under `SOURCE_DATE_EPOCH`
-from the same commit and compares again. Both proofs ride CI on
-every push.
+It is now, and it was not until night-focus-6: back then the honest
+answer was "the same bytes on the machine that built it". rustc
+embedded absolute host paths in the object's debug info and BTF (the
+cargo registry under `CARGO_HOME`, the build-std sources under
+`RUSTUP_HOME`, the checkout directory), so one source built a
+179616-byte object on one machine and a 180760-byte object on
+another, with identical code sections and different string sections.
+The ebpf crate trims those paths now (`trim-paths = "object"` in
+ebpf/Cargo.toml, `-Zremap-cwd-prefix` in ebpf/.cargo/config.toml),
+and the integration suite refuses any surviving host path in the
+built object.
+
+The proofs: two checkouts at different paths build the same 170728
+bytes; the tracked `ebpf-prebuilt/` object equals a source build
+from another path; and the package lane's two-route byte-identity
+(nested build.rs route vs direct `cd ebpf && cargo build`, `cmp`
+clean, a mismatch refuses the package) still rides every package
+run. The reproducible lane repeats the comparison on every push.
 
 ## Q8 - What does zyclanium NOT do (yet), honestly?
 

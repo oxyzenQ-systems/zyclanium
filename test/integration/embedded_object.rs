@@ -146,6 +146,38 @@ fn stat_maps_are_lru_percpu_hash() {
     }
 }
 
+/// night-focus-6: the object is path-independent. rustc embeds
+/// absolute host paths (the cargo registry, the rust-src of the
+/// build-std core, the checkout) in its debug info and BTF - on this
+/// tree, two machines built objects of different sizes from one
+/// source. The build trims them (ebpf/Cargo.toml trim-paths +
+/// .cargo/config.toml remap-cwd-prefix); a surviving host path
+/// means the trimming fell off a build route.
+#[test]
+fn embedded_object_carries_no_host_path() {
+    let bytes = embedded_object();
+    for needle in [
+        "/home/",
+        "/Users/",
+        "/root/",
+        "/tmp/",
+        ".cargo/registry",
+        ".rustup/toolchains",
+    ] {
+        assert!(
+            !bytes.windows(needle.len()).any(|w| w == needle.as_bytes()),
+            "the object embeds the host path {needle}"
+        );
+    }
+    // The trimmed forms ride instead: the fixed checkout prefix.
+    assert!(
+        bytes
+            .windows(b"/zyclanium/ebpf".len())
+            .any(|w| w == b"/zyclanium/ebpf".as_slice()),
+        "the checkout prefix is remapped to /zyclanium/ebpf"
+    );
+}
+
 #[test]
 fn embedded_object_is_elf64_bpfel() {
     let bytes = embedded_object();

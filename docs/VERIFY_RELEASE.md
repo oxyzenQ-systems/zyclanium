@@ -17,7 +17,9 @@ the lane proves, before the tarball may exist:
   lane) and `--reset-terminal` (exit 0)
 - the eBPF object is byte-identical between the nested route and
   the direct route (two builds, cmp clean, the sha256 recorded in
-  proof/package-manifest.toml)
+  proof/package-manifest.toml) - and the object carries no host
+  path, so the same source builds the same bytes on another
+  machine (the integration suite refuses a surviving host path)
 - the tarball member list is the pinned flat inventory (the
   tripwire: the binary, LICENSE, README.md, proof/ - nothing
   else)

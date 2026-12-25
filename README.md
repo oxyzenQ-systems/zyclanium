@@ -541,7 +541,14 @@ through the direct route (`cd ebpf && cargo build --release`)
 produce **identical bytes** - cmp clean, sha256 recorded in the
 package manifest. The nested build is hermetic (the parent's
 rustflags can never shadow the ebpf crate's own), which is what
-makes the identity a proof rather than a coincidence. What is
+makes the identity a proof rather than a coincidence. Since
+night-focus-6 the identity also holds across machines: rustc used
+to embed absolute host paths (the cargo registry, the build-std
+sources, the checkout) in the object's debug info and BTF, so one
+source built objects of different sizes on two machines; the ebpf
+crate trims them now, the integration suite refuses a surviving
+host path, and two checkouts at different paths build the same
+bytes. What is
 deliberately NOT claimed yet: full-binary tarball reproducibility
 (the gzip timestamps ride along) - pending, named, and absent from
 every claim surface until it is true.

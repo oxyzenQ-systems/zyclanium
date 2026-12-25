@@ -309,7 +309,7 @@ wait "$WAIT_READER" || true
 # under set -e - the arithmetic expansion failed and the shell
 # exited between two row prints, the silent death the 9e80f88
 # witness run left behind).
-WAIT_TOTAL_MS=$(awk '/^[0-9]+ +[0-9.]+ +[0-9]+ +[0-9]+ /{sum+=$4} END{print sum+0}' /tmp/witness-wait.log 2>/dev/null || echo 0)
+WAIT_TOTAL_MS=$(awk '/^[0-9]+ +[0-9.]+ +[0-9]+ +[0-9]+ /{sum+=$4} END{printf "%.0f", sum+0}' /tmp/witness-wait.log 2>/dev/null || echo 0)
 if [ "$WAIT_TOTAL_MS" -gt 100 ]; then
 	row "a wait-heavy workload shows significant WAIT (16 burners vs 4 cores)" PASS \
 		"total WAIT ${WAIT_TOTAL_MS}ms across the table"

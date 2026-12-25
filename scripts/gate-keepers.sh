@@ -29,6 +29,7 @@
 #  15. Branding law (check-branding-law.sh: docs/BRANDING.md's
 #      palette rows pinned against the code constants)
 #  16. Doc links (check-doc-links.sh: every relative Markdown link
+run_gate "scale claims" bash scripts/gates/check-scale-claims.sh
 #      resolves to a tracked file or directory)
 #  17. Evidence manifest (check-evidence-manifest.sh: the manifest
 #      covers the tree and the generator reproduces it)

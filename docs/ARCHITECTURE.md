@@ -195,9 +195,20 @@ fan-out, a memory budget caps the total, and the chosen
 resolution is reported by doctor and status. there is no
 hardcoded core-count limit anywhere in the code. "100M cores /
 trillions of events" is the design target, not a tested claim:
-no machine of that size exists to test on. what is proven today:
-the engine holds no hardcoded limit, bounds itself by memory, and
-reports its actual resolution and losses honestly.
+no machine of that size exists to test on. what is tested today,
+on real kernels (5.15 GA / 6.8 GA / mainline 7.4, KVM boots, the
+kernel-witnesses CI lane): the full probe battery - 31 exec
+events, 18 forks/18 exits reconstructed, non-zero runtime and
+wait under load (the wait totals physically exact on 5.15/6.8),
+page-alloc offers moving, the loss certificate rendering with
+its invariant holding - and the ZX12 scale stress: 10,000 live
+processes held concurrently against the tap, the certificate
+rendered, a reader tick inside the 5s budget, RSS under 512 MiB,
+all 10k fork+execs offered. what is ALSO proven honestly: a
+100k-CPU machine (simulated through the ZYCLANIUM_PROC_FLOOR
+seam) sizes down to top-3 procs/CPU under the 64 MiB budget -
+the engine bounds itself and says so; the design target beyond
+that is untested and labeled as such.
 
 ## the theme axes (scaffolds shipped, renderer in M0b)
 

@@ -32,6 +32,14 @@ struct ProcRow {
 /// are skipped - the estate is live, rows race, that is normal.
 fn snapshot_proc() -> Vec<ProcRow> {
     let mut rows = Vec::new();
+    // Under miri's isolation the filesystem is unreachable
+    // (opendir is an unsupported op) - the honest empty snapshot:
+    // every pid reads as not-live, the refusals still pin, the
+    // live-path tests skip their assertions (the cfg(miri)
+    // guards in the tests).
+    if cfg!(miri) {
+        return rows;
+    }
     let dir = match std::fs::read_dir("/proc") {
         Ok(d) => d,
         Err(_) => return rows,
@@ -308,6 +316,7 @@ mod tests {
 
     /// A live pid (this test's own process) shows at least its
     /// own row: 1 row, no descendants needed.
+    #[cfg(not(miri))]
     #[test]
     fn a_live_pid_renders_its_own_row() {
         let me = std::process::id();
@@ -329,6 +338,7 @@ mod tests {
     }
 
     /// The /proc snapshot sees this process and its parent.
+    #[cfg(not(miri))]
     #[test]
     fn the_snapshot_sees_this_process() {
         let rows = snapshot_proc();
@@ -338,6 +348,7 @@ mod tests {
 
     /// The subtree builder: a synthetic parent/child chain via
     /// /proc truth (the test's own tree position is real).
+    #[cfg(not(miri))]
     #[test]
     fn the_subtree_builds_from_the_snapshot() {
         let rows = snapshot_proc();

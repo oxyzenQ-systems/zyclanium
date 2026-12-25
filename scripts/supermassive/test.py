@@ -75,7 +75,12 @@ def main() -> int:
             (["doctor"], None, "5.15"),          # exit 0 or 1 (env verdict), never 2; the kernel row names the floor
             (["status"], 0, "tap:"),
             (["sig"], None, "D4 object-integrity"),  # exit 0 (authentic) or 1 (unsigned/tampered), never 2; the depth row renders
-            (["show-process", "1"], 1, "not implemented in M0a"),
+            # ZX19 shipped the focused modes: a live target
+            # renders (0) when the tap is attached, refuses its
+            # own honest text when detached (1) - both pass the
+            # None (either-exit) contract; a dead pid always
+            # refuses (1).
+            (["show-process", "4000000"], 1, "is not live"),
             (["--check-update"], 1, "not implemented in M0a"),
             (["--realtime", "0"], 2, "out of range"),
         ]

@@ -25,10 +25,11 @@ pub struct Verdict {
     pub pass: bool,
 }
 
-/// The doctor report: the build facts, the verdicts (in print
-/// order), and the warnings a human should act on.
+/// The report: the build facts, the host facts the rows render, the
+/// verdicts (in print order), and the warnings a human should act on.
 pub struct Report {
     pub build: BuildInfo,
+    pub is_root: bool,
     pub verdicts: Vec<Verdict>,
     pub warnings: Vec<String>,
 }
@@ -46,8 +47,38 @@ impl Report {
     }
 }
 
+/// The host facts the report is built from.
+pub(crate) struct Facts {
+    pub kernel_release: String,
+    pub kernel_meets: bool,
+    pub btf: bool,
+    pub bpffs: bool,
+    pub is_root: bool,
+    pub tap: crate::ebpf::PinState,
+}
+
+/// Read the live host facts - the one step that touches the host.
+pub(crate) fn facts() -> Facts {
+    let (kernel_release, kernel_meets) = crate::ebpf::kernel_check();
+    Facts {
+        kernel_release,
+        kernel_meets,
+        btf: crate::ebpf::btf_present(),
+        bpffs: crate::ebpf::bpffs_mounted(),
+        is_root: nix::unistd::getuid().is_root(),
+        tap: crate::ebpf::pin_state(),
+    }
+}
+
 /// Run every doctor check, return the report.
 pub fn report() -> Report {
+    report_from(&facts())
+}
+
+/// Build the report from host facts: every verdict names its
+/// evidence and every failing fact raises its warning. The kernel
+/// row names the floor on either side of it.
+pub(crate) fn report_from(facts: &Facts) -> Report {
     let mut verdicts = Vec::new();
     let mut warnings = Vec::new();
     let floor = format!(
@@ -57,11 +88,12 @@ pub fn report() -> Report {
     );
 
     // Kernel floor.
-    let (release, meets) = crate::ebpf::kernel_check();
+    let meets = facts.kernel_meets;
+    let release = &facts.kernel_release;
     verdicts.push(Verdict {
         check: "kernel",
         evidence: if meets {
-            release.clone()
+            format!("{release} (floor {floor})")
         } else {
             format!("{release} (below the {floor} minimum \u{2014} attach is refused)")
         },
@@ -74,7 +106,7 @@ pub fn report() -> Report {
     }
 
     // BTF.
-    let btf = crate::ebpf::btf_present();
+    let btf = facts.btf;
     verdicts.push(Verdict {
         check: "btf",
         evidence: if btf {
@@ -93,7 +125,7 @@ pub fn report() -> Report {
     }
 
     // bpffs.
-    let bpffs = crate::ebpf::bpffs_mounted();
+    let bpffs = facts.bpffs;
     verdicts.push(Verdict {
         check: "bpffs",
         evidence: if bpffs {
@@ -111,7 +143,7 @@ pub fn report() -> Report {
     }
 
     // Privileges.
-    let is_root = nix::unistd::getuid().is_root();
+    let is_root = facts.is_root;
     verdicts.push(Verdict {
         check: "privileges",
         evidence: if is_root {
@@ -136,7 +168,7 @@ pub fn report() -> Report {
     });
 
     // Pin estate.
-    let state = crate::ebpf::pin_state();
+    let state = &facts.tap;
     verdicts.push(Verdict {
         check: "tap",
         evidence: match state {
@@ -153,7 +185,7 @@ pub fn report() -> Report {
         },
         pass: true, // informational: both attached and detached are healthy states
     });
-    if state == crate::ebpf::PinState::Partial {
+    if *state == crate::ebpf::PinState::Partial {
         warnings.push(format!(
             "partial pin set under {} \u{2014} a crashed attach. replant it: sudo zyclanium attach",
             crate::ebpf::PIN_DIR
@@ -162,6 +194,7 @@ pub fn report() -> Report {
 
     Report {
         build: BuildInfo::collect(),
+        is_root,
         verdicts,
         warnings,
     }
@@ -206,7 +239,7 @@ fn report_lines(report: &Report) -> Vec<String> {
     ));
     out.push(field("BTF:", yes_no(verdict("btf"))));
     out.push(field("BPF fs:", yes_no(verdict("bpffs"))));
-    out.push(field("Root:", yes_no(nix::unistd::getuid().is_root())));
+    out.push(field("Root:", yes_no(report.is_root)));
     let tap = report
         .verdicts
         .iter()
@@ -278,6 +311,16 @@ fn paint(line: &str) -> String {
     line.to_owned()
 }
 
+/// The exit contract: the human report answers 1 when a hard verdict
+/// fails, the JSON document always answers 0 (the verdicts ride in it).
+fn exit_code(report: &Report, print_json: bool) -> i32 {
+    if print_json || report.failed() == 0 {
+        0
+    } else {
+        1
+    }
+}
+
 /// The doctor command.
 pub fn doctor(cli: &Cli) -> Result<i32> {
     let report = report();
@@ -288,22 +331,46 @@ pub fn doctor(cli: &Cli) -> Result<i32> {
         for line in report_lines(&report) {
             crate::output::println_safe(&paint(&line));
         }
-        if report.failed() > 0 {
-            return Ok(1);
-        }
     }
-    Ok(0)
+    Ok(exit_code(&report, cli.print_json))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Fixed host facts for the tests: a capable host, or one below
+    /// the kernel floor. No test reads the live host, so the report
+    /// tests are deterministic and run under the interpreter too.
+    fn fixed(kernel_meets: bool) -> Facts {
+        Facts {
+            kernel_release: "6.8.0-test".to_string(),
+            kernel_meets,
+            btf: true,
+            bpffs: true,
+            is_root: false,
+            tap: crate::ebpf::PinState::Empty,
+        }
+    }
+
+    /// The kernel row names the floor on either side of it.
+    #[test]
+    fn the_kernel_row_always_names_the_floor() {
+        let floor = format!(
+            "{}.{}",
+            crate::ebpf::KERNEL_FLOOR.0,
+            crate::ebpf::KERNEL_FLOOR.1
+        );
+        let row = |meets: bool| report_from(&fixed(meets)).verdicts[0].evidence.clone();
+        assert_eq!(row(true), format!("6.8.0-test (floor {floor})"));
+        assert!(row(false).contains(&format!("below the {floor} minimum")));
+    }
+
     /// The report frame: the family banner, the BUILD block, the
     /// field rows, the verdict, the check count - in that order.
     #[test]
     fn the_report_rides_the_family_frame() {
-        let report = report();
+        let report = report_from(&fixed(true));
         let lines = report_lines(&report);
         assert_eq!(lines[0], "━━━ zyclanium diagnostics report · doctor ━━━");
         assert_eq!(lines[1], "");
@@ -339,7 +406,7 @@ mod tests {
     /// Every field row puts its value at the family's column (14).
     #[test]
     fn the_rows_share_one_value_column() {
-        let report = report();
+        let report = report_from(&fixed(true));
         let mut rows = 0;
         for line in report_lines(&report) {
             let bytes = line.as_bytes();
@@ -359,7 +426,7 @@ mod tests {
     /// The verdict never claims support on a failing host fact.
     #[test]
     fn the_verdict_follows_the_facts() {
-        let mut report = report();
+        let mut report = report_from(&fixed(true));
         for v in report.verdicts.iter_mut() {
             v.pass = true;
         }
@@ -376,7 +443,7 @@ mod tests {
     /// heading, after the check count.
     #[test]
     fn warnings_ride_their_block() {
-        let mut report = report();
+        let mut report = report_from(&fixed(true));
         report.warnings = vec!["one".to_string(), "two".to_string()];
         let lines = report_lines(&report);
         let at = lines
@@ -389,21 +456,25 @@ mod tests {
 
     /// The exit contract: the human report answers 1 on a failing
     /// hard verdict, the JSON document answers 0 (the verdicts ride in
-    /// it). Both are checked against the live host facts.
+    /// it).
     #[test]
     fn the_exit_code_follows_the_hard_verdicts() {
-        let report = report();
-        let mut cli = Cli::default();
-        let want = i32::from(report.failed() > 0);
-        assert_eq!(doctor(&cli).unwrap(), want);
-        cli.print_json = true;
-        assert_eq!(doctor(&cli).unwrap(), 0);
+        // A dormant build fails its lane verdict even on a healthy host.
+        let dormant_fails = usize::from(crate::ebpf::lane() != crate::ebpf::Lane::Full);
+        let healthy = report_from(&fixed(true));
+        assert_eq!(healthy.failed(), dormant_fails);
+        assert_eq!(exit_code(&healthy, false), i32::from(dormant_fails > 0));
+        assert_eq!(exit_code(&healthy, true), 0);
+        let below_floor = report_from(&fixed(false));
+        assert_eq!(below_floor.failed(), 1 + dormant_fails);
+        assert_eq!(exit_code(&below_floor, false), 1);
+        assert_eq!(exit_code(&below_floor, true), 0);
     }
 
     /// The lowercase law holds on the report and its JSON.
     #[test]
     fn the_report_keeps_the_lowercase_law() {
-        let report = report();
+        let report = report_from(&fixed(true));
         let text = report_lines(&report).join("\n");
         let json = crate::json::doctor_json(&report);
         for form in crate::info::ILLEGAL_FORMS {

@@ -80,7 +80,15 @@ mod tests {
 
     #[test]
     fn doctor_shape() {
-        let mut report = crate::commands::doctor::report();
+        // fixed facts, never the live host (the miri lane reads this test)
+        let mut report = crate::commands::doctor::report_from(&crate::commands::doctor::Facts {
+            kernel_release: "6.12.0".to_string(),
+            kernel_meets: true,
+            btf: true,
+            bpffs: true,
+            is_root: false,
+            tap: crate::ebpf::PinState::Empty,
+        });
         report.verdicts = vec![crate::commands::doctor::Verdict {
             check: "kernel",
             evidence: "6.12.0".to_string(),

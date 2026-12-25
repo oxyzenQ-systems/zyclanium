@@ -72,7 +72,7 @@ def main() -> int:
         checks = [
             (["-V"], 0, "Signature: Pure eBPF builtin"),
             (["--help"], 0, "attach"),
-            (["doctor"], None, "kernel"),          # exit 0 or 1 (env verdict), never 2
+            (["doctor"], None, "5.15"),          # exit 0 or 1 (env verdict), never 2; the kernel row names the floor
             (["status"], 0, "tap:"),
             (["sig"], None, "depth matrix"),        # exit 0 (authentic) or 1 (unsigned/tampered), never 2
             (["show-process", "1"], 1, "not implemented in M0a"),

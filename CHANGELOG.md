@@ -26,8 +26,9 @@ version, one tag, when the owner cuts it)
 - `doctor` renders the family diagnostics report: the BUILD block
   (build flavor, eBPF lane, version, commit, variant, built, the
   rustc that compiled the binary, the profile verdict), the
-  kernel/BTF/BPF fs/root/tap rows, the `eBPF:` verdict and a
-  warnings block; the JSON document gains the same `build` facts
+  kernel/BTF/BPF fs/root/tap rows (the kernel row names the 5.15
+  floor on either side of it), the `eBPF:` verdict and a warnings
+  block; the JSON document gains the same `build` facts
   and `warnings` (additive). The exit contract is unchanged: the
   report answers 1 on a failing hard verdict (night-masterzen-3).
 

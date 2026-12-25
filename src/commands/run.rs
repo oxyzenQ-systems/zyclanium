@@ -27,6 +27,15 @@ pub fn run(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
 
 #[cfg(feature = "ebpf")]
 fn run_inner(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
+    // The pre-tick sentinel (the ZX12 hunt's last blind spot): the
+    // tracer's first line only prints AFTER the first map open,
+    // so a hang BEFORE the tick left no trace. This line prints
+    // the moment the reader boots - if it is missing, the binary
+    // itself never started; if it is present with nothing after,
+    // the hang is between boot and the first map read.
+    if std::env::var("ZYCLANIUM_TRACE_TICK").ok().as_deref() == Some("1") {
+        eprintln!("tick-phase reader: booted");
+    }
     let mut aggregator = crate::ebpf::runtime::StatAggregator::new();
     let interval_ms = realtime * 1000;
     if verbose {

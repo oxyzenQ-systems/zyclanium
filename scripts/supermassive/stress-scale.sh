@@ -82,6 +82,17 @@ ZYCLANIUM_TRACE_TICK=1 timeout --signal=TERM --kill-after=2 "$TICK_BUDGET_S" "$B
 	>/tmp/stress-tick.log 2>&1
 RC=$?
 set -e
+# The tick log's own tail rides too (the last-resort evidence:
+# whatever the reader managed to say, even nothing - THAT is the
+# datum when every phase line is missing).
+if [ -s /tmp/stress-tick.log ]; then
+	echo "STRESS-SCALE: the tick log's tail:"
+	tail -c 400 /tmp/stress-tick.log | while IFS= read -r ln; do
+		echo "STRESS-SCALE: | $ln"
+	done
+else
+	echo "STRESS-SCALE: the tick log is EMPTY (the reader printed nothing in ${TICK_BUDGET_S}s)"
+fi
 # The breakdown rides the verdict lines (whatever the outcome).
 # `|| true`: no phase lines (clean fast run) must not kill the
 # script under set -euo pipefail - that bug silenced the last

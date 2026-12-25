@@ -141,7 +141,18 @@ pub(crate) fn snapshot_tree_pub(
 /// `show-process <PID>`: one focused render pass. Refuses when
 /// the pid is not live (a dead target is a loud refusal, not an
 /// empty success) or the tap is detached (no maps to read).
-pub fn show_process(pid: u32, depth: u8) -> Result<i32> {
+pub fn show_process(pid: u32, depth: u8, print_json: bool) -> Result<i32> {
+    let tree = process_tree(pid)?;
+    if print_json {
+        println!("{}", crate::json::show_process_json(pid, depth, &tree));
+        return Ok(0);
+    }
+    render_focused(tree, depth, &format!("process {pid}"))
+}
+
+/// The focused view's data pass: the live subtree of `pid`, or
+/// the loud refusal.
+fn process_tree(pid: u32) -> Result<TreeNode> {
     // The dead-pid check FIRST (a pure /proc lookup): a dead
     // target is refused by its own name, not by the tap's state
     // (a detached tap plus a live pid is a DIFFERENT refusal -
@@ -153,9 +164,11 @@ pub fn show_process(pid: u32, depth: u8) -> Result<i32> {
         )));
     }
     let runtime = read_stat_map_pub("runtime_ns")?;
-    let tree = build_subtree(&rows, pid, &runtime)
-        .ok_or_else(|| Error::runtime(format!("show-process refused: pid {pid} vanished between the snapshot and the render (the estate is live; retry)")))?;
-    render_focused(tree, depth, &format!("process {pid}"))
+    build_subtree(&rows, pid, &runtime).ok_or_else(|| {
+        Error::runtime(format!(
+            "show-process refused: pid {pid} vanished between the snapshot and the render (the estate is live; retry)"
+        ))
+    })
 }
 
 /// `show-cgroup <ID>`: the cgroup's member pids (the runtime
@@ -163,7 +176,21 @@ pub fn show_process(pid: u32, depth: u8) -> Result<i32> {
 /// event stream, so the honest first pass lists the cgroup's
 /// pages/block lanes + the pids whose /proc cgroup file names
 /// the id) - refused loudly when the id names no live cgroup.
-pub fn show_cgroup(cgroup_id: u64, depth: u8) -> Result<i32> {
+pub fn show_cgroup(cgroup_id: u64, depth: u8, print_json: bool) -> Result<i32> {
+    let root = cgroup_members(cgroup_id)?;
+    if print_json {
+        println!(
+            "{}",
+            crate::json::show_cgroup_json(cgroup_id, depth, &root.children)
+        );
+        return Ok(0);
+    }
+    render_focused(root, depth, &format!("cgroup {cgroup_id}"))
+}
+
+/// The cgroup view's data pass: the synthetic root with the hot
+/// rows as its children, or the loud refusal.
+fn cgroup_members(cgroup_id: u64) -> Result<TreeNode> {
     // A detached tap refuses FIRST (its own honest error), and a
     // dead id is distinguished from a detached tap by the same
     // read: the map opens, the id is simply not in it.
@@ -200,7 +227,7 @@ pub fn show_cgroup(cgroup_id: u64, depth: u8) -> Result<i32> {
         });
     }
     root.sort_siblings();
-    render_focused(root, depth, &format!("cgroup {cgroup_id}"))
+    Ok(root)
 }
 
 /// The shared focused render: paint the tree into a DiffGrid of
@@ -285,7 +312,7 @@ mod tests {
     fn a_dead_pid_is_refused_loudly() {
         // pid 4_000_000 cannot be live on a normal host; the
         // refusal must name the pid and the reason.
-        let err = show_process(4_000_000, 6).unwrap_err();
+        let err = show_process(4_000_000, 6, false).unwrap_err();
         let msg = format!("{err}");
         assert!(msg.contains("refused"), "the refusal text: {msg}");
         assert!(msg.contains("4000000"), "names the pid: {msg}");
@@ -296,7 +323,7 @@ mod tests {
     /// refuses with its own distinct, equally honest text.
     #[test]
     fn a_dead_cgroup_id_is_refused_loudly() {
-        let err = show_cgroup(u64::MAX, 6).unwrap_err();
+        let err = show_cgroup(u64::MAX, 6, false).unwrap_err();
         let msg = format!("{err}");
         if msg.contains("cannot open") {
             // The tap is detached on this host: that refusal is
@@ -328,7 +355,7 @@ mod tests {
         // Only meaningful when the maps exist (the full lane and
         // an attached tap); on a bare host the read fails - that
         // is a refusal too, distinct from a dead pid.
-        match show_process(me, 6) {
+        match show_process(me, 6, false) {
             Ok(_) => {}
             Err(e) => {
                 let msg = format!("{e}");

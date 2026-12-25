@@ -509,69 +509,53 @@ pub(crate) fn matrix_report(matrix: &SigMatrix) -> String {
 }
 
 /// The one-line JSON lane (the estate's universal JSON law: the text
-/// matrix's facts, one typed line, hand-written serializer - the
-/// runtime graph stays lean). Absent facts ride JSON null, never an
+/// matrix's facts, one typed line). Built on the json writer, so
+/// the keys ride in sorted order and the same matrix always
+/// renders the same bytes. Absent facts ride JSON null, never an
 /// empty string.
 #[must_use]
 pub(crate) fn matrix_json(matrix: &SigMatrix) -> String {
-    let mut out = String::with_capacity(1024);
-    out.push_str("{\"identity\":");
-    out.push_str(&crate::json::escape(&matrix.identity));
-    // The absence law: a fact that could not materialize rides null,
-    // never an empty string (the contact seat).
-    out.push_str(",\"contact\":");
-    if matrix.contact.is_empty() {
-        out.push_str("null");
+    use crate::jobj;
+    use crate::json::Json;
+    let depths: Vec<crate::json::Json> = matrix
+        .rows
+        .iter()
+        .map(|row| {
+            jobj! {
+                "depth" => row.id,
+                "name" => row.name,
+                "status" => row.status.word(),
+                "detail" => row.detail.as_str(),
+            }
+        })
+        .collect();
+    // The absence law: an empty contact rides null, not "".
+    let contact = if matrix.contact.is_empty() {
+        Json::Null
     } else {
-        out.push_str(&crate::json::escape(&matrix.contact));
+        Json::from(matrix.contact.as_str())
+    };
+    let fingerprint = format!("{:016x}", matrix.fingerprint);
+    let verified = format!("{}/6", matrix.verified);
+    jobj! {
+        "identity" => matrix.identity.as_str(),
+        "contact" => contact,
+        "authors" => matrix.authors.as_str(),
+        "commit" => matrix.commit.as_str(),
+        "build_time" => matrix.build_time.as_str(),
+        "payload_tag" => std::str::from_utf8(provenance::ANCHOR_DOMAIN).unwrap_or(""),
+        "fingerprint" => fingerprint,
+        "anchor" => matrix.anchor.as_str(),
+        "binary_self_hash" => matrix.binary_self_hash.clone().map(Json::Str).unwrap_or(Json::Null),
+        "depths" => depths,
+        "verdict" => match matrix.verdict {
+            SigVerdict::Authentic => "AUTHENTIC",
+            SigVerdict::Unsigned => "UNSIGNED",
+            SigVerdict::Tampered => "TAMPERED",
+        },
+        "verified" => verified,
     }
-    out.push_str(",\"authors\":");
-    out.push_str(&crate::json::escape(&matrix.authors));
-    out.push_str(",\"commit\":");
-    out.push_str(&crate::json::escape(&matrix.commit));
-    out.push_str(",\"build_time\":");
-    out.push_str(&crate::json::escape(&matrix.build_time));
-    out.push_str(",\"payload_tag\":");
-    out.push_str(&crate::json::escape(
-        std::str::from_utf8(provenance::ANCHOR_DOMAIN).unwrap_or(""),
-    ));
-    out.push_str(",\"fingerprint\":");
-    out.push_str(&crate::json::escape(&format!(
-        "{:016x}",
-        matrix.fingerprint
-    )));
-    out.push_str(",\"anchor\":");
-    out.push_str(&crate::json::escape(&matrix.anchor));
-    out.push_str(",\"binary_self_hash\":");
-    match &matrix.binary_self_hash {
-        Some(hash) => out.push_str(&crate::json::escape(hash)),
-        None => out.push_str("null"),
-    }
-    out.push_str(",\"depths\":[");
-    for (index, row) in matrix.rows.iter().enumerate() {
-        if index > 0 {
-            out.push(',');
-        }
-        out.push_str("{\"depth\":");
-        out.push_str(&crate::json::escape(row.id));
-        out.push_str(",\"name\":");
-        out.push_str(&crate::json::escape(row.name));
-        out.push_str(",\"status\":");
-        out.push_str(&crate::json::escape(row.status.word()));
-        out.push_str(",\"detail\":");
-        out.push_str(&crate::json::escape(&row.detail));
-        out.push('}');
-    }
-    out.push_str("],\"verdict\":");
-    out.push_str(&crate::json::escape(match matrix.verdict {
-        SigVerdict::Authentic => "AUTHENTIC",
-        SigVerdict::Unsigned => "UNSIGNED",
-        SigVerdict::Tampered => "TAMPERED",
-    }));
-    out.push_str(",\"verified\":");
-    out.push_str(&crate::json::escape(&format!("{}/6", matrix.verified)));
-    out.push('}');
-    out
+    .render()
 }
 
 // The render-surface pins (the two-sibling test shape, split at the

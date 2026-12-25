@@ -86,8 +86,12 @@ pub fn dispatch(cli: &Cli) -> Result<i32> {
         Some(Command::Status) => status::status(cli),
         Some(Command::Sig) => sig::sig(cli),
         Some(Command::CheckUpdate) => crate::update::check_update(cli),
-        Some(Command::ShowProcess { pid }) => focused::show_process(*pid, cli.depth),
-        Some(Command::ShowCgroup { cgroup_id }) => focused::show_cgroup(*cgroup_id, cli.depth),
+        Some(Command::ShowProcess { pid }) => {
+            focused::show_process(*pid, cli.depth, cli.print_json)
+        }
+        Some(Command::ShowCgroup { cgroup_id }) => {
+            focused::show_cgroup(*cgroup_id, cli.depth, cli.print_json)
+        }
         Some(Command::ListAvailableCgroups) => stubs::not_implemented(cli),
     }
 }

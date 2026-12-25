@@ -44,31 +44,6 @@ pub fn comm_to_display(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// JSON-safe rendering of a comm: like [`comm_to_display`] but
-/// escapes the JSON metacharacters (the writer's value discipline
-/// lives in json/, this is the kernel-string arm of it).
-#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
-pub fn comm_to_json_string(bytes: &[u8]) -> String {
-    let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
-    let mut out = String::with_capacity(end + 2);
-    out.push('"');
-    for &b in &bytes[..end] {
-        match b {
-            b'"' => out.push_str("\\\""),
-            b'\\' => out.push_str("\\\\"),
-            0x00..=0x1f | 0x7f => {
-                // control characters never ride the value raw
-                out.push_str(&format!("\\u{b:04x}"));
-            }
-            0x20..=0x7e => out.push(b as char),
-            // non-ASCII bytes: escape rather than guess an encoding
-            _ => out.push_str(&format!("\\u{b:04x}")),
-        }
-    }
-    out.push('"');
-    out
-}
-
 /// Parse a bounded integer CLI value (`1..=max`, inclusive). The
 /// error names the flag, the value, and the legal range.
 pub fn parse_bounded(value: &str, flag: &str, min: u64, max: u64) -> Result<u64, String> {
@@ -105,16 +80,6 @@ mod tests {
         assert_eq!(
             comm_to_display(&[0xff, 0xfe, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
             "\u{fffd}\u{fffd}"
-        );
-    }
-
-    #[test]
-    fn json_string_escapes() {
-        assert_eq!(comm_to_json_string(b"say \"hi\"\0"), "\"say \\\"hi\\\"\"");
-        assert_eq!(comm_to_json_string(&[0x09, 0, 0, 0]), "\"\\u0009\"");
-        assert_eq!(
-            comm_to_json_string(&[0xc3, 0xa9, 0, 0]),
-            "\"\\u00c3\\u00a9\""
         );
     }
 

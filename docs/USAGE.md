@@ -53,7 +53,7 @@ print the same block.
 | --no-color | off | live: forces both output lanes plain (the report paint, the error line) |
 | --force-color MODE | rgb256, oklab (default), legacy | parsed |
 | --reset-terminal | - | live: the emergency 5-layer recovery |
-| --print-json | off | live on doctor, status, sig, the run |
+| --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
 | --theme-colors NAME | 8 names, spaceship default | parsed + validated |
 | --theme-framework NAME | 5 names, deepsea default | parsed + validated |
 
@@ -94,18 +94,56 @@ is the message.
 
 ## the JSON shapes (hand-rolled writer, no serde)
 
+The writer (`src/json/`) has two laws: every object's keys are
+written in sorted order whatever order the code built them, and
+numbers are unsigned integers only (no float formatting exists).
+So the same facts always render the same bytes, and a script can
+pin a whole object. Each surface wraps its facts in one named
+envelope; the bytes below are real output shapes (long values
+shortened with `...`).
+
 ```
-$ zyclanium --print-json status
+$ zyclanium status --print-json                      # detached tap
 {"status":{"tap":"detached"}}
 
-$ zyclanium --print-json doctor
-{"doctor":{"verdicts":[{"check":"kernel","evidence":"...","pass":true},...],
-            "warnings":["..."],"build":{"version":"...","commit":"...",
-            "variant":"...","built":"...","rustc":"...","profile":"..."}}}
+$ zyclanium status --print-json                      # attached (sorted keys)
+{"status":{"block":{"offers":40,"overflow":1},"dropped":1,"invariant_holds":true,
+ "loss":{"drop":1,"overflow":3},"offered":10,"page":{"offers":900,"overflow":0},
+ "runtime":{"offers":500,"overflow":0},"submitted":9,"tap":"attached",
+ "wait":{"offers":300,"overflow":2}}}
 
-$ zyclanium --print-json            # the run: one object per line
-{"event":{"tgid":42,"pid":42,"cgroup_id":1234,"comm":"ls"}}
+$ zyclanium doctor --print-json
+{"doctor":{"build":{"built":"...","commit":"...","profile":"...","rustc":"...",
+            "variant":"...","version":"1.0.0"},
+           "verdicts":[{"check":"kernel","evidence":"...","pass":true},...],
+           "warnings":[...]}}
+
+$ zyclanium --print-json                            # the default run: ONE snapshot, then exit 0
+{"snapshot":{"block":{...},"interval_ms":1000,
+             "loss":{"drop":0,"evict":0,"overflow":0},"page":{...},"ring_error":null,
+             "rows":[{"comm":"bash","pid":1834,"runtime_ns":1500000,"wait_ns":250000},...],
+             "runtime":{...},"wait":{...}}}
+
+$ zyclanium show-process 1 --print-json
+{"show_process":{"depth":6,"pid":1,"root":{"children":[...],"comm":"systemd","pid":1,"runtime_ns":...}}}
+
+$ zyclanium show-cgroup 4521 --print-json
+{"show_cgroup":{"attribution":"hot-rows","cgroup_id":4521,"depth":6,
+                "members":[{"children":[],"comm":"alacritty","pid":1834,"runtime_ns":...},...]}}
 ```
+
+`--print-json` turns the default run into a one-shot: one
+interval is read, one `snapshot` object is printed (with or
+without a terminal), and the process exits 0 - never the TUI.
+The snapshot's `rows` keep the table's order (CPU time
+descending, at most 20 rows); the focused views keep the tree's
+sibling order (runtime descending, pid ascending on a tie).
+
+A refusal under `--print-json` is still JSON: stdout carries
+`{"error":{"exit_code":1,"message":"..."}}`, stderr stays empty,
+and the exit code is the error's own (1 for a refusal such as a
+dead pid or a detached tap, 2 for a usage error, which the
+parser reports as prose before the flag is honored).
 
 ## Ctrl-C
 

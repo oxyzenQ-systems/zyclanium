@@ -271,10 +271,14 @@ separated `key=value` pairs:
 tgid=1834 pid=1834 cgroup=4521 comm=alacritty
 ```
 
-The JSON lane (`--print-json`) is hand-rolled (no serde): one JSON
-object per line for the stream, one object per one-shot command.
-The shapes are pinned by tests and shown in
-[docs/USAGE.md](docs/USAGE.md), told once there.
+The JSON lane (`--print-json`) is hand-rolled (no serde): one
+sorted-key JSON object per one-shot command (`status`, `doctor`,
+`show-process`, `show-cgroup`) and, for the default run, one
+`snapshot` object for one interval - then it exits, never the
+TUI. A refusal under the flag is a JSON error object carrying the
+error's own exit code. The shapes are pinned byte for byte by
+tests and shown in [docs/USAGE.md](docs/USAGE.md), told once
+there.
 
 ## Limitations (honest)
 

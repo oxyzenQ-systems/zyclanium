@@ -21,7 +21,7 @@ the capability does not exist yet and the binary says so.
 | honest refusal: --check-update | `zyclanium --check-update` -> exit 1 | sandbox, live |
 | doctor names kernel floor violations | `zyclanium doctor` on a 5.10 host -> the kernel row names the 5.15 minimum, `eBPF: NOT SUPPORTED`, a kernel warning, exit 1 | sandbox, live |
 | status reports detached honestly | `zyclanium status` -> "detached", exit 0 | sandbox, live |
-| --print-json emits valid JSON (doctor/status/sig) | `zyclanium --print-json doctor` | jq-parsable | sandbox, live |
+| --print-json emits valid, sorted-key JSON (status, doctor, show-process, show-cgroup, the default run's one-shot snapshot) | the writer's unit laws (keys sorted whatever the insertion order; byte-exact pins of every shape); the integration battery parses each rootless surface with Python's json and asserts sorted keys at every depth; the witness battery runs jq filters on the live-tap surfaces (snapshot, show-process subtree, the JSON error object) | sandbox + CI |
 | --reset-terminal: the 5-layer recovery answers standalone | `zyclanium --reset-terminal` -> exit 0, both ANSI layers on stdout, no fall-through | sandbox, live + integration test |
 | dormant lane refuses eBPF commands | `cargo build --no-default-features` + run | sandbox + CI |
 | lowercase law in renders | -V/--help output greps (test: version_report_never_capitalizes_the_name) | sandbox + CI |

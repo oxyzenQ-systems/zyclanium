@@ -1,7 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The default run (ZX5-ZX10 shape): the stat table. Every
+//! The default run (ZX5-ZX10 shape): the stat table. With
+//! `--print-json` the run is a ONE-SHOT snapshot instead: one
+//! interval read, one JSON object on stdout, exit 0 - with or
+//! without a terminal (a terminal asking for JSON wants data,
+//! not a viewport). Without the flag: every
 //! `--realtime` seconds (default 1, range 1..=30) the pinned
 //! `runtime_ns` and `wait_ns` per-CPU maps are aggregated (per-pid
 //! CPU-time and runqueue-wait deltas since the previous tick) and
@@ -78,6 +82,15 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
     // a pipe keeps the byte-clean default - the witness battery
     // and the stress scripts ride it. The branch is chosen once.
     let mut aggregator = crate::ebpf::runtime::StatAggregator::new();
+    // --print-json is a ONE-SHOT snapshot, with or without a TTY:
+    // one interval read, one JSON object, exit 0 - never the TUI
+    // (a pipe gets no raw-mode stream; a terminal asking for JSON
+    // wants data, not a viewport).
+    if print_json {
+        let tick = aggregator.tick()?;
+        println!("{}", crate::json::snapshot_json(&tick, realtime * 1000));
+        return Ok(0);
+    }
     let interactive = std::io::IsTerminal::is_terminal(&std::io::stdout());
     if interactive {
         return crate::tui::session::run_interactive(cli, || {
@@ -130,9 +143,7 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
                 read_t0.elapsed().as_millis()
             );
         }
-        if print_json {
-            println!("{}", crate::ebpf::runtime::render_json(&tick));
-        } else {
+        {
             // The ZX20 surface: the table's header wears the
             // palette's accent at the pipeline the ladder chose
             // (the rung honors NO_COLOR, --no-color, and the

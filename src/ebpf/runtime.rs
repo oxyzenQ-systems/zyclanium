@@ -35,7 +35,7 @@ pub use crate::ebpf::page::render_pages;
 // never renders (its run arm refuses), so the re-export rides the
 // full lane only.
 #[cfg(feature = "ebpf")]
-pub use crate::ebpf::render::{render_footer, render_json, render_table};
+pub use crate::ebpf::render::{render_footer, render_table};
 
 // The dormant lane compiles this module without the loader: the
 // map/counter readers below are feature-gated, so the PIN_DIR and

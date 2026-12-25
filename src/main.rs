@@ -41,5 +41,14 @@ fn main() {
 
 fn try_main() -> Result<i32, error::Error> {
     let cli = cli::Cli::parse(std::env::args().skip(1))?;
-    commands::dispatch(&cli)
+    match commands::dispatch(&cli) {
+        // The JSON lane's refusal: a script that asked for JSON
+        // gets JSON on stdout even when the answer is a refusal,
+        // and the exit code stays the error's own.
+        Err(e) if cli.print_json => {
+            println!("{}", json::error_json(e.exit_code(), e.message()));
+            Ok(e.exit_code())
+        }
+        other => other,
+    }
 }

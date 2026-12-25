@@ -257,8 +257,8 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
     ("-v, --verbose", "Verbose traces", None),
     (
         "--print-json",
-        "JSON output for status, doctor (the M0b views join it)",
-        None,
+        "One sorted-key JSON object for status, doctor, show-process,",
+        Some("show-cgroup, and a one-shot snapshot of the default run"),
     ),
     ("--no-color", "Disable color", None),
     (

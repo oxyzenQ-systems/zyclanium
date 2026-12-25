@@ -71,6 +71,27 @@ check_contains() {
 	return 0
 }
 
+check_jq() {
+	# check_jq NAME FILTER WANT_RC -- CMD... : the command must
+	# exit with the wanted code and its STDOUT (never stderr) must
+	# parse under jq and satisfy the filter. The JSON lane's law:
+	# one object on stdout, the exit code carrying the verdict.
+	local name="$1" filter="$2" want_rc="$3"
+	shift 3 2>/dev/null || shift $#
+	local out rc=0
+	out="$("$@" 2>/dev/null)" || rc=$?
+	if [ "$rc" -ne "$want_rc" ]; then
+		row "$name" FAIL "exit $rc, want $want_rc: ${out:0:160}"
+		return 1
+	fi
+	if ! printf '%s' "$out" | jq -e "$filter" >/dev/null 2>&1; then
+		row "$name" FAIL "stdout missed the jq filter '$filter': ${out:0:160}"
+		return 1
+	fi
+	row "$name" PASS
+	return 0
+}
+
 # -- the surface suite --------------------------------------------------
 
 check_contains "-V carries the estate contract" "Signature: Pure eBPF builtin" 0 "$BIN" -V
@@ -367,6 +388,29 @@ check_contains "show-process refuses a dead pid loudly" "is not live" 1 "$BIN" s
 # tap, or the tap's map read itself refuses) - both exit 1 with
 # an honest text; assert the exit code and the honest-prefix.
 check_contains "show-cgroup refuses a dead id loudly" "zyclanium" 1 "$BIN" show-cgroup 18446744073709551615
+
+# the JSON lane on the live tap (ZX22): every one-shot surface
+# speaks ONE sorted-key object; the default run's --print-json is
+# a one-shot snapshot (it exits by itself - no tick seam, no TUI);
+# a refusal is a JSON error object with the error's own exit code.
+check_jq "the default run's --print-json is a one-shot snapshot" '.snapshot | (.interval_ms == 1000) and (.loss | has("drop") and has("evict") and has("overflow")) and (.rows | type == "array")' 0 \
+	timeout 30 "$BIN" --print-json --no-color
+SNAP_LINES=$("$BIN" --print-json --no-color 2>/dev/null | wc -l)
+if [ "$SNAP_LINES" -eq 1 ]; then
+	row "the snapshot is exactly one line of stdout" PASS
+else
+	row "the snapshot is exactly one line of stdout" FAIL "$SNAP_LINES lines"
+fi
+check_jq "show-process --print-json carries the target's subtree" '.show_process | (.pid == 1) and (.depth == 6) and (.root.pid == 1) and (.root.comm != "")' 0 \
+	"$BIN" show-process 1 --print-json
+check_jq "a refusal under --print-json is a JSON error object" '.error | (.exit_code == 1) and (.message | contains("is not live"))' 1 \
+	"$BIN" show-process 4000000 --print-json
+STATUS_JSON="$("$BIN" status --print-json 2>/dev/null)"
+if [ "${STATUS_JSON:0:19}" = '{"status":{"block":' ]; then
+	row "status --print-json writes its keys in sorted order" PASS
+else
+	row "status --print-json writes its keys in sorted order" FAIL "${STATUS_JSON:0:60}"
+fi
 check_contains "--check-update refuses honestly" "not implemented in M0a" 1 "$BIN" --check-update
 check_contains "a bad flag is a usage error (exit 2)" "not one of rgb256|oklab|legacy" 2 "$BIN" --force-color nope
 check_contains "an out-of-range value is a usage error" "out of range" 2 "$BIN" --realtime 0

@@ -121,7 +121,9 @@ fn the_report_renders_the_estate_shape() {
 fn the_json_lane_carries_the_facts() {
     let matrix = collect();
     let json = matrix_json(&matrix);
-    assert!(json.starts_with("{\"identity\":\"rezky_nightky (oxyzenQ)\""));
+    // Sorted keys: the anchor rides first, identity further in.
+    assert!(json.starts_with("{\"anchor\":"));
+    assert!(json.contains("\"identity\":\"rezky_nightky (oxyzenQ)\""));
     assert!(json.contains("\"fingerprint\":\"7e9ff677aac06508\""));
     assert!(json.contains("\"depths\":[{\"depth\":\"D0\""));
     assert!(json.contains("\"verdict\":\""));

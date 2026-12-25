@@ -110,3 +110,85 @@ fn reset_terminal_answers_without_a_tap_or_tty() {
         "nothing may trail the layers: {stdout:?}"
     );
 }
+
+/// The JSON lane's rootless surfaces (ZX22): status, doctor, and
+/// a refusal each put exactly one JSON object on stdout that a
+/// strict parser accepts, with every object key sorted (the
+/// writer's deterministic-bytes law). Python's `json` is the
+/// independent parser (never our own reader judging itself); a
+/// host without python3 skips the parse and keeps the shape pins.
+/// The independent parser's program: one line, one object, every
+/// object key sorted at every depth. (Built from explicit lines:
+/// a Rust `\`-continuation eats the next line's indentation, and
+/// Python's blocks live on it.)
+const STRICT_JSON_PROBE: &str = concat!(
+    "import json,sys\n",
+    "def sorted_keys(v):\n",
+    "    if isinstance(v, dict):\n",
+    "        keys = list(v.keys())\n",
+    "        assert keys == sorted(keys), keys\n",
+    "        return all(sorted_keys(x) for x in v.values())\n",
+    "    if isinstance(v, list):\n",
+    "        return all(sorted_keys(x) for x in v)\n",
+    "    return True\n",
+    "text = sys.stdin.read()\n",
+    "assert text.count('\\n') == 1 and text.endswith('\\n'), 'not one line'\n",
+    "assert sorted_keys(json.loads(text)), 'keys unsorted'\n",
+);
+
+fn parses_strictly(text: &str) -> bool {
+    let Ok(mut child) = std::process::Command::new("python3")
+        .args(["-c", STRICT_JSON_PROBE])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return true; // no python3 on this host: not a parse failure
+    };
+    use std::io::Write;
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(text.as_bytes())
+        .expect("write stdin");
+    child.wait().expect("wait").success()
+}
+
+#[test]
+fn the_json_lane_is_one_sorted_object_per_surface() {
+    // status: detached here (no tap, no root) - still a JSON object.
+    let out = run(&["status", "--print-json"]);
+    assert!(out.status.success());
+    let status = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(status.starts_with("{\"status\":{"), "{status}");
+    assert!(parses_strictly(&status), "status JSON: {status}");
+
+    // doctor: the verdicts array and the build block.
+    let out = run(&["--print-json", "doctor"]);
+    let doctor = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(doctor.contains("\"verdicts\":[{"), "{doctor}");
+    assert!(parses_strictly(&doctor), "doctor JSON: {doctor}");
+
+    // a refusal under --print-json: JSON on stdout (never a prose
+    // line a parser could choke on), the error's exit code kept.
+    let out = run(&["show-process", "4000000", "--print-json"]);
+    assert_eq!(out.status.code(), Some(1));
+    let refusal = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(
+        refusal.starts_with("{\"error\":{\"exit_code\":1,"),
+        "{refusal}"
+    );
+    assert!(
+        out.stderr.is_empty(),
+        "the JSON lane keeps stderr clean under a pipe"
+    );
+    assert!(parses_strictly(&refusal), "refusal JSON: {refusal}");
+
+    // the same refusal without the flag stays the prose line on
+    // stderr - the human lane is unchanged.
+    let out = run(&["show-process", "4000000"]);
+    assert!(out.stdout.is_empty());
+    assert!(!out.stderr.is_empty());
+}

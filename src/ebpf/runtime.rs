@@ -181,9 +181,26 @@ impl StatAggregator {
     /// Read both pinned maps, aggregate, and produce the render
     /// rows, descending by CPU time (wait breaks ties). The
     /// honesty counters ride along for the footer.
+    #[allow(unused_assignments)] // the tracer macro re-seeds its clock; the last seed rides the return
     pub fn tick(&mut self) -> Result<Tick> {
+        // The phase tracer (the ZX12 hunt): ZYCLANIUM_TRACE_TICK=1
+        // prints each phase's elapsed ms to stderr - the tool that
+        // located the 30s first-tick (the answer was in the map
+        // reads, and now the answer is one run away, not one
+        // theory away). Zero cost when unset.
+        let tracing = std::env::var("ZYCLANIUM_TRACE_TICK").ok().as_deref() == Some("1");
+        let mut phase_t0 = std::time::Instant::now();
+        macro_rules! phase {
+            ($name:literal) => {
+                if tracing {
+                    eprintln!("tick-phase {}: {}ms", $name, phase_t0.elapsed().as_millis());
+                    phase_t0 = std::time::Instant::now();
+                }
+            };
+        }
         let runtime_cpu = read_stat_map("runtime_ns")?;
         let wait_cpu = read_stat_map("wait_ns")?;
+        phase!("stat-map-reads");
 
         // The evict detector (ZX10): diff the union of the stat
         // maps' key-sets against the previous tick. A vanished pid
@@ -347,6 +364,7 @@ impl StatAggregator {
             out
         };
 
+        phase!("join+sort+comm");
         Ok(Tick {
             rows,
             runtime_offers,

@@ -75,10 +75,17 @@ trap cleanup EXIT
 sleep 2
 TICK_T0=$(date +%s%N)
 set +e
-timeout --signal=TERM --kill-after=2 "$TICK_BUDGET_S" "$BIN" \
+# The phase tracer rides the run: the tick's phases print their
+# elapsed ms to stderr, so a blown budget leaves the BREAKDOWN in
+# the log - the answer travels with the failure.
+ZYCLANIUM_TRACE_TICK=1 timeout --signal=TERM --kill-after=2 "$TICK_BUDGET_S" "$BIN" \
 	>/tmp/stress-tick.log 2>&1
 RC=$?
 set -e
+# The breakdown rides the verdict lines (whatever the outcome).
+grep '^tick-phase:' /tmp/stress-tick.log 2>/dev/null | while IFS= read -r ph; do
+	echo "STRESS-SCALE: $ph"
+done
 TICK_T1=$(date +%s%N)
 TICK_MS=$(((TICK_T1 - TICK_T0) / 1000000))
 

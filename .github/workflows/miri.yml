@@ -31,7 +31,13 @@ jobs:
   miri:
     name: Miri UB verification (pure families)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 15 was smaller than the suite's real wall time: the run that
+    # survived supersession died mid-step at ~15m (killed as
+    # "cancelled", the shape a job timeout takes) and the lane never
+    # went green since the signature/info families grew it. The
+    # measured runtime is install + ~5m compile + ~9m interpreter;
+    # 45 is headroom, not padding.
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin

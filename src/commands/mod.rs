@@ -5,6 +5,7 @@
 //! Every handler returns an exit code; main only renders errors.
 
 pub mod doctor;
+pub mod focused;
 pub mod run;
 pub mod sig;
 pub mod status;
@@ -85,8 +86,8 @@ pub fn dispatch(cli: &Cli) -> Result<i32> {
         Some(Command::Status) => status::status(cli),
         Some(Command::Sig) => sig::sig(cli),
         Some(Command::CheckUpdate) => crate::update::check_update(cli),
-        Some(Command::ShowProcess { .. })
-        | Some(Command::ShowCgroup { .. })
-        | Some(Command::ListAvailableCgroups) => stubs::not_implemented(cli),
+        Some(Command::ShowProcess { pid }) => focused::show_process(*pid, cli.depth),
+        Some(Command::ShowCgroup { cgroup_id }) => focused::show_cgroup(*cgroup_id, cli.depth),
+        Some(Command::ListAvailableCgroups) => stubs::not_implemented(cli),
     }
 }

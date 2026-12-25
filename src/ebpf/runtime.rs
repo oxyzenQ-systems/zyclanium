@@ -435,6 +435,57 @@ fn read_stat_map(map_pin: &str) -> Result<PerPidCpus> {
     Ok(out)
 }
 
+/// The public shim the focused modes (show-process/show-cgroup)
+/// ride: the same read, the same honest error, exported for the
+/// command layer.
+#[cfg(feature = "ebpf")]
+pub fn read_stat_map_pub(map_pin: &str) -> Result<PerPidCpus> {
+    read_stat_map(map_pin)
+}
+
+/// The cgroup-keyed read (page_alloc / block_bytes: u64 keys).
+/// The same open/iterate law as the pid-keyed read, its own type.
+pub type PerCgroupCpus = Vec<(u64, Vec<u64>)>;
+
+#[cfg(feature = "ebpf")]
+pub fn read_cgroup_map_pub(map_pin: &str) -> Result<PerCgroupCpus> {
+    use crate::ebpf::PIN_DIR;
+    use aya::maps::Map;
+    use aya::maps::PerCpuHashMap;
+    let map_data =
+        aya::maps::MapData::from_pin(format!("{PIN_DIR}/{map_pin}")).map_err(|e| {
+            crate::error::Error::runtime(format!(
+                "cannot open the pinned {map_pin} map: {e}. is the tap attached? (sudo zyclanium attach)"
+            ))
+        })?;
+    let map: PerCpuHashMap<_, u64, u64> = PerCpuHashMap::try_from(Map::PerCpuLruHashMap(map_data))
+        .map_err(|e| {
+            crate::error::Error::runtime(format!("the {map_pin} pin is not a per-cpu hash: {e}"))
+        })?;
+    let mut out = Vec::new();
+    for item in map.iter() {
+        let (id, values) = item
+            .map_err(|e| crate::error::Error::runtime(format!("the {map_pin} read failed: {e}")))?;
+        out.push((id, values.to_vec()));
+    }
+    Ok(out)
+}
+
+#[cfg(not(feature = "ebpf"))]
+pub fn read_cgroup_map_pub(_map_pin: &str) -> Result<PerCgroupCpus> {
+    Err(crate::error::Error::runtime(
+        "the cgroup maps need the eBPF lane; this is a dormant build",
+    ))
+}
+
+/// The dormant arm of the public shim.
+#[cfg(not(feature = "ebpf"))]
+pub fn read_stat_map_pub(_map_pin: &str) -> Result<PerPidCpus> {
+    Err(crate::error::Error::runtime(
+        "the stat maps need the eBPF lane; this is a dormant build",
+    ))
+}
+
 /// The dormant arm: the loader module is absent; unreachable
 /// because dispatch refuses the dormant lane before run.
 #[cfg(not(feature = "ebpf"))]

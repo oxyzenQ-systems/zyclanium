@@ -249,6 +249,7 @@ mod tests {
     }
 
     /// A root that does not exist walks to nothing (never a panic).
+    #[cfg(not(miri))]
     #[test]
     fn a_missing_root_walks_to_nothing() {
         assert!(

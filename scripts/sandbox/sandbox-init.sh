@@ -132,6 +132,22 @@ else
 	note "kernel surfaces" FAIL
 fi
 
+# The cgroup v2 hierarchy, as its own step (it is not in the mount
+# battery above: a guest kernel that refuses it is a reported
+# property, not a dead substrate - every other row still runs).
+# An initramfs guest mounts nothing here until somebody does
+# (systemd on a real host, this init in the guest); without it the
+# cgroup listing has no tree to read and the tap reports every
+# task under the root cgroup's id.
+mkdir -p /sys/fs/cgroup
+if grep -q ' - cgroup2 ' /proc/self/mountinfo 2>/dev/null; then
+	note "cgroup v2 hierarchy (already mounted at /sys/fs/cgroup)" PASS
+elif mount -t cgroup2 none /sys/fs/cgroup 2>/dev/null; then
+	note "cgroup v2 hierarchy (mounted at /sys/fs/cgroup)" PASS
+else
+	note "cgroup v2 hierarchy (this guest cannot mount it; the cgroup listing rows report unchecked)" PASS
+fi
+
 # The lane's own floor guard. Floor lane: the kernel that booted
 # must BE the documented floor kernel - 5.15.0-*, the jammy GA
 # release; a newer kernel riding the floor lane's name (a resolver

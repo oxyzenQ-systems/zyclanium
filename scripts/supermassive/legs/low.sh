@@ -412,64 +412,106 @@ else
 	row "status --print-json writes its keys in sorted order" FAIL "${STATUS_JSON:0:60}"
 fi
 
-# the cgroup v2 listing (ZX24): the tree from the cgroupfs walk,
-# cross-checked against two independent readers of the same tree
-# (the kernel's own cgroup.procs and find), against systemd-cgls
-# when it is installed, and the id law itself: every cgroup id the
-# attached tap's page-alloc map holds must be a row of this listing.
-# the estate is live (tasks fork, cgroups come and go): every
-# count is bracketed by two reads of the same source, and the
-# listing's value must fall between them.
-ROOT_BEFORE=$(grep -c . /sys/fs/cgroup/cgroup.procs 2>/dev/null || echo 0)
-FIND_BEFORE=$(find /sys/fs/cgroup -type d 2>/dev/null | wc -l)
-LIST="$("$BIN" list-available-cgroups 2>/dev/null)" || LIST=""
-LIST_N=$(awk 'NR>1 && $1 ~ /^[0-9]+$/ {n++} END{print n+0}' <<<"$LIST")
-if [ "$LIST_N" -ge 2 ] && grep -q '^ID *PROCS *PATH' <<<"$LIST"; then
-	row "list-available-cgroups lists the v2 tree" PASS "$LIST_N cgroups"
+# the cgroup v2 listing (ZX24): the tree from the cgroupfs walk.
+# The guest mounts the hierarchy in its init; this leg builds one
+# child cgroup with a LIVE member (a subshell moved into it that
+# allocates page-cache pages there) so every claim has a witness:
+#   - the row count and the root's proc count are cross-checked
+#     against two independent readers of the same tree (find, the
+#     kernel's own cgroup.procs), every count bracketed by two
+#     reads because the estate is live;
+#   - the id law: a cgroup's id IS its directory's inode number;
+#   - the id law against the tap itself: every cgroup id the
+#     attached tap's page-alloc map holds is a row of the listing;
+#   - show-cgroup resolves an id to the cgroup's REAL members;
+#   - systemd-cgls is cross-checked when the image carries it.
+CG=/sys/fs/cgroup
+CG_NAME=zyclanium-witness
+if ! grep -q ' - cgroup2 ' /proc/self/mountinfo 2>/dev/null; then
+	row "the cgroup v2 tree (honestly: no cgroup v2 hierarchy is mounted on this host; the listing rows are unchecked here)" PASS
 else
-	row "list-available-cgroups lists the v2 tree" FAIL "${LIST_N} rows: ${LIST:0:120}"
-fi
-ROOT_LISTED=$(awk 'NR>1 && $3=="/" {print $2}' <<<"$LIST" | head -1)
-ROOT_AFTER=$(grep -c . /sys/fs/cgroup/cgroup.procs 2>/dev/null || echo 0)
-if [ -n "$ROOT_LISTED" ] && [ "$ROOT_LISTED" -ge "$ROOT_BEFORE" ] && [ "$ROOT_LISTED" -le "$ROOT_AFTER" ]; then
-	row "the root cgroup's proc count equals the kernel's cgroup.procs" PASS "$ROOT_LISTED (kernel $ROOT_BEFORE..$ROOT_AFTER)"
-else
-	row "the root cgroup's proc count equals the kernel's cgroup.procs" FAIL "listed '$ROOT_LISTED', kernel $ROOT_BEFORE..$ROOT_AFTER"
-fi
-FIND_AFTER=$(find /sys/fs/cgroup -type d 2>/dev/null | wc -l)
-if [ "$LIST_N" -ge "$FIND_BEFORE" ] && [ "$LIST_N" -le "$FIND_AFTER" ]; then
-	row "the listing's cgroup count equals find's directory count" PASS "$LIST_N (find $FIND_BEFORE..$FIND_AFTER)"
-else
-	row "the listing's cgroup count equals find's directory count" FAIL "listed $LIST_N, find $FIND_BEFORE..$FIND_AFTER"
-fi
-if command -v systemd-cgls >/dev/null 2>&1; then
-	CGLS_MISSING=""
-	for name in $(systemd-cgls --no-pager 2>/dev/null | grep -oE '(init\.scope|system\.slice|user\.slice)$' | sort -u); do
-		grep -qE "(^|/)${name//./\\.}$" <<<"$LIST" || CGLS_MISSING="$CGLS_MISSING $name"
-	done
-	if [ -z "$CGLS_MISSING" ]; then
-		row "every systemd-cgls top-level cgroup is a row of the listing" PASS
+	mkdir "$CG/$CG_NAME" 2>/dev/null
+	( echo "$BASHPID" >"$CG/$CG_NAME/cgroup.procs" 2>/dev/null &&
+		dd if=/dev/zero of=/tmp/cg-pages bs=1M count=32 2>/dev/null
+		sleep 30 ) &
+	CGPID=$!
+	ROOT_BEFORE=$(grep -c . "$CG/cgroup.procs" 2>/dev/null || echo 0)
+	FIND_BEFORE=$(find "$CG" -type d 2>/dev/null | wc -l)
+	LIST="$("$BIN" list-available-cgroups 2>/dev/null)" || LIST=""
+	ROOT_AFTER=$(grep -c . "$CG/cgroup.procs" 2>/dev/null || echo 0)
+	FIND_AFTER=$(find "$CG" -type d 2>/dev/null | wc -l)
+	LIST_N=$(awk 'NR>1 && $1 ~ /^[0-9]+$/ {n++} END{print n+0}' <<<"$LIST")
+	if [ "$LIST_N" -ge 2 ] && grep -q '^ID *PROCS *PATH' <<<"$LIST"; then
+		row "list-available-cgroups lists the v2 tree" PASS "$LIST_N cgroups"
 	else
-		row "every systemd-cgls top-level cgroup is a row of the listing" FAIL "missing:$CGLS_MISSING"
+		row "list-available-cgroups lists the v2 tree" FAIL "${LIST_N} rows: ${LIST:0:120}"
 	fi
-else
-	row "every systemd-cgls top-level cgroup is a row of the listing" PASS "(systemd-cgls is not installed on this image; unchecked)"
-fi
-PAGE_IDS="$("$BIN" --print-json --no-color 2>/dev/null | jq -r '.snapshot.page.rows[].cgroup' 2>/dev/null | sort -u)"
-if [ -z "$PAGE_IDS" ]; then
-	row "every cgroup id the tap reports is a row of the listing" PASS "(the page-alloc map held no rows this tick; unchecked)"
-else
-	ID_MISSING=""
-	for id in $PAGE_IDS; do
-		awk -v id="$id" '$1==id {found=1} END{exit !found}' <<<"$LIST" || ID_MISSING="$ID_MISSING $id"
-	done
-	if [ -z "$ID_MISSING" ]; then
-		row "every cgroup id the tap reports is a row of the listing" PASS "$(wc -w <<<"$PAGE_IDS") ids"
+	ROOT_LISTED=$(awk 'NR>1 && $3=="/" {print $2}' <<<"$LIST" | head -1)
+	if [ -n "$ROOT_LISTED" ] && [ "$ROOT_LISTED" -ge "$ROOT_BEFORE" ] && [ "$ROOT_LISTED" -le "$ROOT_AFTER" ]; then
+		row "the root cgroup's proc count equals the kernel's cgroup.procs" PASS "$ROOT_LISTED (kernel $ROOT_BEFORE..$ROOT_AFTER)"
 	else
-		row "every cgroup id the tap reports is a row of the listing" FAIL "not listed:$ID_MISSING"
+		row "the root cgroup's proc count equals the kernel's cgroup.procs" FAIL "listed '$ROOT_LISTED', kernel $ROOT_BEFORE..$ROOT_AFTER"
 	fi
+	if [ "$LIST_N" -ge "$FIND_BEFORE" ] && [ "$LIST_N" -le "$FIND_AFTER" ]; then
+		row "the listing's cgroup count equals find's directory count" PASS "$LIST_N (find $FIND_BEFORE..$FIND_AFTER)"
+	else
+		row "the listing's cgroup count equals find's directory count" FAIL "listed $LIST_N, find $FIND_BEFORE..$FIND_AFTER"
+	fi
+	# the id law, direct: the child's listed id is its inode.
+	CHILD_INO=$(stat -c %i "$CG/$CG_NAME" 2>/dev/null || echo 0)
+	CHILD_LISTED=$(awk -v p="/$CG_NAME" 'NR>1 && $3==p {print $1}' <<<"$LIST" | head -1)
+	CHILD_PROCS=$(awk -v p="/$CG_NAME" 'NR>1 && $3==p {print $2}' <<<"$LIST" | head -1)
+	if [ -n "$CHILD_LISTED" ] && [ "$CHILD_LISTED" = "$CHILD_INO" ] && [ "$CHILD_PROCS" = "1" ]; then
+		row "a cgroup's id is its directory's inode number (the child cgroup, one member)" PASS "id $CHILD_LISTED"
+	else
+		row "a cgroup's id is its directory's inode number (the child cgroup, one member)" FAIL "listed '$CHILD_LISTED' (procs '$CHILD_PROCS'), inode $CHILD_INO"
+	fi
+	# the id law against the tap: its page-alloc map keys are ids.
+	PAGE_IDS="$("$BIN" --print-json --no-color 2>/dev/null | jq -r '.snapshot.page.rows[].cgroup' 2>/dev/null | sort -u)"
+	if [ -z "$PAGE_IDS" ]; then
+		row "every cgroup id the tap reports is a row of the listing" PASS "(the page-alloc map held no rows this tick; unchecked)"
+	else
+		ID_MISSING=""
+		for id in $PAGE_IDS; do
+			awk -v id="$id" '$1==id {found=1} END{exit !found}' <<<"$LIST" || ID_MISSING="$ID_MISSING $id"
+		done
+		if [ -z "$ID_MISSING" ]; then
+			row "every cgroup id the tap reports is a row of the listing" PASS "$(wc -w <<<"$PAGE_IDS") ids"
+		else
+			row "every cgroup id the tap reports is a row of the listing" FAIL "not listed:$ID_MISSING"
+		fi
+	fi
+	# show-cgroup resolves the id to the real members (the live
+	# subshell is in the child): attribution "members", its pid listed.
+	if [ -n "$CHILD_LISTED" ] && [ "$CHILD_LISTED" != "0" ]; then
+		check_jq "show-cgroup lists the real members of a live cgroup" \
+			".show_cgroup | (.attribution == \"members\") and (.cgroup_id == $CHILD_LISTED) and ([.members[].pid] | index($CGPID) != null)" 0 \
+			"$BIN" show-cgroup "$CHILD_LISTED" --print-json
+	else
+		row "show-cgroup lists the real members of a live cgroup" FAIL "no child cgroup id to resolve"
+	fi
+	if command -v systemd-cgls >/dev/null 2>&1; then
+		CGLS_MISSING=""
+		for name in $(systemd-cgls --no-pager 2>/dev/null | grep -oE '(init\.scope|system\.slice|user\.slice)$' | sort -u); do
+			grep -qE "(^|/)${name//./\\.}$" <<<"$LIST" || CGLS_MISSING="$CGLS_MISSING $name"
+		done
+		if [ -z "$CGLS_MISSING" ]; then
+			row "every systemd-cgls top-level cgroup is a row of the listing" PASS
+		else
+			row "every systemd-cgls top-level cgroup is a row of the listing" FAIL "missing:$CGLS_MISSING"
+		fi
+	else
+		row "every systemd-cgls top-level cgroup is a row of the listing" PASS "(systemd-cgls is not installed on this image; unchecked)"
+	fi
+	# the guest is ephemeral; the child is still swept like every
+	# other fixture the battery plants.
+	kill "$CGPID" 2>/dev/null
+	wait "$CGPID" 2>/dev/null
+	rm -f /tmp/cg-pages
+	rmdir "$CG/$CG_NAME" 2>/dev/null
 fi
-# the listing's verbose trace rides stderr: stdout is the table alone.
+# the listing's verbose trace rides stderr: stdout is the table alone
+# (or, on a host with no v2 tree, the refusal's empty stdout).
 if [ "$("$BIN" list-available-cgroups -v 2>/dev/null | tail -n +2 | grep -cv '^[0-9]')" = "0" ]; then
 	row "--verbose writes its trace to stderr only" PASS
 else

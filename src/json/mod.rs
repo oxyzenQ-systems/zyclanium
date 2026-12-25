@@ -9,12 +9,16 @@
 mod escape;
 pub use escape::escape;
 
-use crate::commands::doctor::Verdict;
+use crate::commands::doctor::Report;
 use crate::ebpf::PinState;
 
-/// The doctor JSON: one array of verdict objects.
-pub fn doctor_json(verdicts: &[Verdict]) -> String {
-    let items: Vec<String> = verdicts
+/// The doctor JSON: the verdict array, the BUILD block, and the
+/// warnings - the same facts the human report renders, so the two
+/// surfaces cannot drift (the verdict array keeps its shape; the
+/// build and warnings keys are additive).
+pub fn doctor_json(report: &Report) -> String {
+    let items: Vec<String> = report
+        .verdicts
         .iter()
         .map(|v| {
             format!(
@@ -25,7 +29,19 @@ pub fn doctor_json(verdicts: &[Verdict]) -> String {
             )
         })
         .collect();
-    format!("{{\"doctor\":{{\"verdicts\":[{}]}}}}", items.join(","))
+    let warnings: Vec<String> = report.warnings.iter().map(|w| escape(w)).collect();
+    let build = &report.build;
+    format!(
+        "{{\"doctor\":{{\"verdicts\":[{}],\"warnings\":[{}],\"build\":{{\"version\":{},\"commit\":{},\"variant\":{},\"built\":{},\"rustc\":{},\"profile\":{}}}}}}}",
+        items.join(","),
+        warnings.join(","),
+        escape(build.version),
+        escape(build.git_sha),
+        escape(&build.variant),
+        escape(build.build_time),
+        escape(build.rustc_version),
+        escape(&build.profile),
+    )
 }
 
 /// The status JSON (attached shape).
@@ -64,15 +80,20 @@ mod tests {
 
     #[test]
     fn doctor_shape() {
-        let v = [Verdict {
+        let mut report = crate::commands::doctor::report();
+        report.verdicts = vec![crate::commands::doctor::Verdict {
             check: "kernel",
-            evidence: "6.12.0 (floor 5.15)".to_string(),
+            evidence: "6.12.0".to_string(),
             pass: true,
         }];
-        let json = doctor_json(&v);
+        report.warnings = vec!["one warning".to_string()];
+        let json = doctor_json(&report);
         assert!(json.starts_with("{\"doctor\":{\"verdicts\":["));
         assert!(json.contains("\"check\":\"kernel\""));
         assert!(json.contains("\"pass\":true"));
+        assert!(json.contains("\"warnings\":[\"one warning\"]"), "{json}");
+        assert!(json.contains("\"build\":{\"version\":\""), "{json}");
+        assert!(json.contains("\"rustc\":\"rustc "), "{json}");
     }
 
     #[test]

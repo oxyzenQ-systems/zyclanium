@@ -311,7 +311,8 @@ are held in sync by a gate, not by memory.
   nobody else.
 - **doctor refuses to guess** - every capability/kernel/BTF
   verdict names its evidence; an incapable host is told it is
-  incapable.
+  incapable, in the family's diagnostics report (the BUILD block,
+  the verdict rows, the warnings).
 
 ## Architecture
 

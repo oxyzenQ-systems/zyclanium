@@ -54,9 +54,37 @@ fn main() {
     println!("cargo:rerun-if-changed=.git/HEAD");
     println!("cargo:rerun-if-changed=.git/refs/");
     stamp_identity();
+    stamp_toolchain();
     stamp_vcs_commit_signature();
 
     build_ebpf_objects();
+}
+
+/// The toolchain stamps the doctor's BUILD block renders (the
+/// zyntralium build/identity.rs parity): the exact rustc that
+/// compiled this binary and the profile facts cargo itself hands to
+/// build scripts. `RUSTC` is the compiler cargo drives, so
+/// `--version` is the toolchain truth, not a PATH guess; the
+/// fallback "unknown" only fires on a compiler that cannot answer.
+fn stamp_toolchain() {
+    println!("cargo:rerun-if-env-changed=RUSTC");
+    let rustc_bin = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_owned());
+    let rustc_version = Command::new(&rustc_bin)
+        .arg("--version")
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .and_then(|out| String::from_utf8(out.stdout).ok())
+        .and_then(|stdout| stdout.lines().next().map(str::to_owned))
+        .unwrap_or_else(|| "unknown".to_owned());
+    println!("cargo:rustc-env=ZYCLANIUM_RUSTC_VERSION={rustc_version}");
+
+    println!("cargo:rerun-if-env-changed=PROFILE");
+    println!("cargo:rerun-if-env-changed=OPT_LEVEL");
+    let profile = std::env::var("PROFILE").unwrap_or_else(|_| "unknown".to_owned());
+    let opt_level = std::env::var("OPT_LEVEL").unwrap_or_else(|_| "?".to_owned());
+    println!("cargo:rustc-env=ZYCLANIUM_PROFILE={profile}");
+    println!("cargo:rustc-env=ZYCLANIUM_OPT_LEVEL={opt_level}");
 }
 
 /// The identity stamps `zyclanium -V` renders: the canonical build

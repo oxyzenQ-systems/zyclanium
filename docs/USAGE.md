@@ -28,7 +28,7 @@ one.
 | attach | plant the tap (root) | live |
 | detach | sweep the tap (root) | live |
 | status | pin estate, counters, loss certificate | live |
-| doctor | kernel, BTF, bpffs, privileges, lane, tap verdicts | live |
+| doctor | the diagnostics report: the BUILD block, the kernel/BTF/BPF fs/root/tap rows, the eBPF verdict, the warnings | live |
 | sig | the depth-matrix self-check: six depths, the provenance report | live |
 | --check-update | release check | honest refusal |
 | show-process PID | focused process view | M0b refusal |
@@ -85,7 +85,9 @@ is the message.
 
 - 0: success
 - 1: runtime failure (attach refused, pin unreadable, honest
-  refusal of an unimplemented surface)
+  refusal of an unimplemented surface); the doctor report also
+  answers 1 when a hard verdict fails - its JSON answers 0, the
+  verdicts ride in the document
 - 2: usage error (unknown flag, bad value, missing argument)
 
 ## the JSON shapes (hand-rolled writer, no serde)
@@ -95,7 +97,9 @@ $ zyclanium --print-json status
 {"status":{"tap":"detached"}}
 
 $ zyclanium --print-json doctor
-{"doctor":{"verdicts":[{"check":"kernel","evidence":"...","pass":true},...]}}
+{"doctor":{"verdicts":[{"check":"kernel","evidence":"...","pass":true},...],
+            "warnings":["..."],"build":{"version":"...","commit":"...",
+            "variant":"...","built":"...","rustc":"...","profile":"..."}}}
 
 $ zyclanium --print-json            # the run: one object per line
 {"event":{"tgid":42,"pid":42,"cgroup_id":1234,"comm":"ls"}}

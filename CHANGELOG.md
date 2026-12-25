@@ -23,6 +23,13 @@ version, one tag, when the owner cuts it)
   `<command> -h` print that command's block alone, and the long
   reports print pipe-safe (`zyclanium --help | head` no longer
   panics with exit 101) (night-masterzen-3).
+- `doctor` renders the family diagnostics report: the BUILD block
+  (build flavor, eBPF lane, version, commit, variant, built, the
+  rustc that compiled the binary, the profile verdict), the
+  kernel/BTF/BPF fs/root/tap rows, the `eBPF:` verdict and a
+  warnings block; the JSON document gains the same `build` facts
+  and `warnings` (additive). The exit contract is unchanged: the
+  report answers 1 on a failing hard verdict (night-masterzen-3).
 
 ### fixed
 

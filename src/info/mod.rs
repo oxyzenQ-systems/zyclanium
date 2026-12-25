@@ -19,6 +19,7 @@
 //! the claim is what the artifact proves, and the depth matrix
 //! verifies it - the identifier lives on in the docs).
 
+pub(crate) mod build;
 pub(crate) mod commit_sig;
 pub mod help;
 pub(crate) mod provenance;

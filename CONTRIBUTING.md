@@ -101,8 +101,10 @@ src/
   commands/
     mod.rs             — dispatch: argv to command
     run.rs             — the default run: raw event stream to stdout
-    doctor.rs          — kernel/BTF/bpffs/capability checks (refuses to
-                         guess; every verdict names its evidence)
+    doctor.rs          — the diagnostics report: the BUILD block,
+                         the kernel/BTF/bpffs/root/tap rows, the eBPF
+                         verdict, the warnings (refuses to guess;
+                         every verdict names its evidence)
     status.rs          — pin state, counters, loss certificate
     sig.rs             — the sig report (provenance; M0a: honest minimal)
     update.rs          — --check-update (M0a: honest pending stub)

@@ -60,15 +60,25 @@ const GREY_RGB: (u8, u8, u8) = (139, 139, 139);
 #[cfg(test)]
 const GREY_256: u8 = 245;
 
+/// Warning yellow RGB: #FFEB3C (255,235,60) - the advisory tier (the
+/// doctor's "Root: NO" posture, the warning mark). 256-color fallback:
+/// index 220; the 16-color floor is yellow (33).
+#[cfg(test)]
+const WARN_RGB: (u8, u8, u8) = (255, 235, 60);
+#[cfg(test)]
+const WARN_256: u8 = 220;
+
 /// The owner's color tiers on the runtime lane. Each tier carries its
 /// RGB constant (the source of truth), its nearest 256-cube index, and
 /// the static escape strings per capability - the consistency test
-/// below pins them together. Grey arrived with the zyntralium help
-/// parity (the grammar tier the reference rides).
+/// below pins them together. Grey and Warn arrived with the zyntralium
+/// help/doctor parity (the grammar tier and the advisory tier the
+/// reference's reports ride).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Tier {
     Error,
     Ok,
+    Warn,
     Brand,
     Grey,
 }
@@ -82,6 +92,7 @@ impl Tier {
         match self {
             Tier::Error => ERROR_RGB,
             Tier::Ok => OK_RGB,
+            Tier::Warn => WARN_RGB,
             Tier::Brand => BRAND_RGB,
             Tier::Grey => GREY_RGB,
         }
@@ -92,6 +103,7 @@ impl Tier {
         match self {
             Tier::Error => ERROR_256,
             Tier::Ok => OK_256,
+            Tier::Warn => WARN_256,
             Tier::Brand => BRAND_256,
             Tier::Grey => GREY_256,
         }
@@ -109,6 +121,8 @@ impl Tier {
             (ColorCapability::TrueColor, Tier::Ok, true) => "\x1b[1;38;2;80;250;123m",
             (ColorCapability::TrueColor, Tier::Brand, false) => "\x1b[38;2;168;85;247m",
             (ColorCapability::TrueColor, Tier::Brand, true) => "\x1b[1;38;2;168;85;247m",
+            (ColorCapability::TrueColor, Tier::Warn, false) => "\x1b[38;2;255;235;60m",
+            (ColorCapability::TrueColor, Tier::Warn, true) => "\x1b[1;38;2;255;235;60m",
             (ColorCapability::TrueColor, Tier::Grey, false) => "\x1b[38;2;139;139;139m",
             (ColorCapability::TrueColor, Tier::Grey, true) => "\x1b[1;38;2;139;139;139m",
             (ColorCapability::Color256, Tier::Error, false) => "\x1b[38;5;203m",
@@ -117,18 +131,22 @@ impl Tier {
             (ColorCapability::Color256, Tier::Ok, true) => "\x1b[1;38;5;84m",
             (ColorCapability::Color256, Tier::Brand, false) => "\x1b[38;5;135m",
             (ColorCapability::Color256, Tier::Brand, true) => "\x1b[1;38;5;135m",
+            (ColorCapability::Color256, Tier::Warn, false) => "\x1b[38;5;220m",
+            (ColorCapability::Color256, Tier::Warn, true) => "\x1b[1;38;5;220m",
             (ColorCapability::Color256, Tier::Grey, false) => "\x1b[38;5;245m",
             (ColorCapability::Color256, Tier::Grey, true) => "\x1b[1;38;5;245m",
             // The forced lane's floor (the estate's exact SGR slots):
             // brand rides magenta (35), ok green (32), error red (31),
-            // grey bright black (90) - regular weight, the encoding
-            // that renders back to VT100.
+            // warn yellow (33), grey bright black (90) - regular
+            // weight, the encoding that renders back to VT100.
             (ColorCapability::Color16, Tier::Error, false) => "\x1b[31m",
             (ColorCapability::Color16, Tier::Error, true) => "\x1b[1;31m",
             (ColorCapability::Color16, Tier::Ok, false) => "\x1b[32m",
             (ColorCapability::Color16, Tier::Ok, true) => "\x1b[1;32m",
             (ColorCapability::Color16, Tier::Brand, false) => "\x1b[35m",
             (ColorCapability::Color16, Tier::Brand, true) => "\x1b[1;35m",
+            (ColorCapability::Color16, Tier::Warn, false) => "\x1b[33m",
+            (ColorCapability::Color16, Tier::Warn, true) => "\x1b[1;33m",
             (ColorCapability::Color16, Tier::Grey, false) => "\x1b[90m",
             (ColorCapability::Color16, Tier::Grey, true) => "\x1b[1;90m",
             (ColorCapability::Mono, _, _) => "",
@@ -225,6 +243,28 @@ pub(crate) fn grey_out(msg: &str) -> String {
     wrap_on(msg, Tier::Grey, stdout_capability())
 }
 
+/// Wrap `msg` in BOLD warning yellow for the STDOUT lane - the
+/// advisory verdict seat (the doctor's "NO" on a non-fatal posture).
+pub(crate) fn warn_bold_out(msg: &str) -> String {
+    let cap = stdout_capability();
+    match cap {
+        ColorCapability::Mono => msg.to_owned(),
+        _ if mono_overridden() => msg.to_owned(),
+        _ => format!("{}{msg}{}", Tier::Warn.open(cap, true), reset_for(cap)),
+    }
+}
+
+/// One labeled field row of a banner report (the zyntralium doctor
+/// geometry): a two-space indent and the label (colon included)
+/// left-padded so the value column always starts at column 14. Every
+/// banner field surface renders through this one primitive, so the
+/// rows cannot drift apart and a label longer than the column degrades
+/// gracefully (one space after the longest label, never swallowed
+/// whitespace).
+pub(crate) fn field(label: &str, value: &str) -> String {
+    format!("  {label:<11} {value}")
+}
+
 /// Like `println!` but never panics on a broken or closed stdout
 /// pipe (the family's `println_safe!` law). Rust ignores SIGPIPE, so
 /// a reader exiting early (`zyclanium --help | head -2`) would turn
@@ -264,6 +304,14 @@ mod tests {
         assert_eq!(error("boom"), "boom");
         assert_eq!(error_bold_out("FAIL"), "FAIL");
         assert_eq!(grey_out("grammar"), "grammar");
+        assert_eq!(warn_bold_out("NO"), "NO");
+        // The field row geometry: value column at 14 (2 + 11 + 1).
+        assert_eq!(field("Kernel:", "6.8.0"), "  Kernel:     6.8.0");
+        assert_eq!(
+            field("A-label-over-11:", "x"),
+            "  A-label-over-11: x",
+            "a long label degrades to one space, never swallowed"
+        );
     }
 
     /// The tier table's pins: every static escape is the documented
@@ -274,7 +322,7 @@ mod tests {
     fn the_tier_literals_match_the_constants() {
         let build = |rgb: (u8, u8, u8)| format!("\x1b[38;2;{};{};{}m", rgb.0, rgb.1, rgb.2);
         let build_bold = |rgb: (u8, u8, u8)| format!("\x1b[1;38;2;{};{};{}m", rgb.0, rgb.1, rgb.2);
-        for tier in [Tier::Error, Tier::Ok, Tier::Brand, Tier::Grey] {
+        for tier in [Tier::Error, Tier::Ok, Tier::Warn, Tier::Brand, Tier::Grey] {
             assert_eq!(
                 tier.open(ColorCapability::TrueColor, false),
                 build(tier.rgb()),
@@ -313,6 +361,7 @@ mod tests {
             "\x1b[1;35m"
         );
         // The zyntralium tier twins: warn rides yellow, grey bright black.
+        assert_eq!(Tier::Warn.open(ColorCapability::Color16, false), "\x1b[33m");
         assert_eq!(Tier::Grey.open(ColorCapability::Color16, false), "\x1b[90m");
         assert_eq!(
             Tier::Grey.open(ColorCapability::Color16, true),

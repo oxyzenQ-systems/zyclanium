@@ -19,7 +19,7 @@ the capability does not exist yet and the binary says so.
 | theme names validated against the locked sets | `zyclanium --theme-colors nope status` -> exit 2 | sandbox, live |
 | honest refusal: show-process/show-cgroup/list | `zyclanium show-process 1` -> exit 1, refusal text | sandbox, live |
 | honest refusal: --check-update | `zyclanium --check-update` -> exit 1 | sandbox, live |
-| doctor names kernel floor violations | `zyclanium doctor` on a 5.10 host -> FAIL, exit 1 | sandbox, live |
+| doctor names kernel floor violations | `zyclanium doctor` on a 5.10 host -> the kernel row names the 5.15 minimum, `eBPF: NOT SUPPORTED`, a kernel warning, exit 1 | sandbox, live |
 | status reports detached honestly | `zyclanium status` -> "detached", exit 0 | sandbox, live |
 | --print-json emits valid JSON (doctor/status/sig) | `zyclanium --print-json doctor` | jq-parsable | sandbox, live |
 | --reset-terminal: the 5-layer recovery answers standalone | `zyclanium --reset-terminal` -> exit 0, both ANSI layers on stdout, no fall-through | sandbox, live + integration test |

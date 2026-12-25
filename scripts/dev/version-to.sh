@@ -657,6 +657,25 @@ if [ "${#SIBLING_TOUCHED[@]}" -gt 0 ]; then
     done
 fi
 
+# --- Prebuilt-lane refresh (night-focus-6) ---
+# ebpf/Cargo.toml and ebpf/Cargo.lock are tracked files under ebpf/,
+# so the pin the manifest names for the ebpf tree stales the moment
+# this script's sibling rewrite touches them. The refresh is the ONE
+# WRITER's own command; a refresh that cannot complete stops the bump
+# here, so a stale pin is never left for the parity gate to find
+# (the v80.0.0-alpha.1 shape: the lock ambush downstream).
+LANE_REFRESHED=false
+if printf '%s\n' "${SIBLING_TOUCHED[@]:-}" | grep -qx './ebpf/Cargo.toml' \
+    && [ -f ebpf-prebuilt/manifest.toml ]; then
+    if ./scripts/release/refresh-prebuilt.sh; then
+        LANE_REFRESHED=true
+        echo -e "  ${GREEN}OK${NC} ebpf-prebuilt/     → lane regenerated (the ebpf/ tree pin moved with the bump)"
+    else
+        echo -e "  ${RED}FAIL${NC} ebpf-prebuilt/     → refresh-prebuilt.sh failed — the bump stops here ('git checkout -- .'; bootstrap with ./scripts/dev/bootstrap-ebpf.sh)"
+        exit 1
+    fi
+fi
+
 # --- Update README.md (probed first — the zelynic NIGHT-hunt-32 rule) ---
 README_HITS="$(grep -cE 'releases/download/v[0-9]|zyclanium-v[0-9]+\.[0-9]+|^Version: v[0-9]' README.md 2>/dev/null || true)"
 if [ "${README_HITS:-0}" -gt 0 ]; then
@@ -692,12 +711,9 @@ echo -e "  ${GREEN}OK${NC} Binary (zyclanium)  → auto (reads from Cargo.toml)"
 # The gate is the one implementation of the verdict; this script only
 # READS it (the anti-drift discipline the gate's header documents).
 # When THIS script's own rewrite touched ./ebpf/Cargo.toml, the refresh
-# M0a note (the named gap): zyclanium carries no ebpf-prebuilt/ lane
-# yet - the sibling scan heals ebpf/Cargo.toml + ebpf/Cargo.lock
-# above, and the package lane builds the object from source. When the
-# prebuilt lane is ported, its rider returns HERE, after the sibling
-# heal, in the same invocation (the zylaxion shape - never a second
-# implementation of the recipe).
+# rider above (night-focus-6) already ran scripts/release/refresh-prebuilt.sh
+# in this invocation - the one writer, never a second implementation
+# of the recipe.
 
 echo ""
 echo -e "${GREEN}Version updated to v${NEW_VERSION}${NC}"
@@ -712,12 +728,17 @@ done
 for f in "${SIBLING_LOCKS[@]:-}"; do
     [ -n "$f" ] && STAGE_FILES+=("$f")
 done
+# the lane the refresh rewrote rides the stage set
+if [ "${LANE_REFRESHED}" = "true" ]; then
+    STAGE_FILES+=(ebpf-prebuilt/manifest.toml ebpf-prebuilt/zyclanium-ebpf.o)
+fi
 echo "next: git add ${STAGE_FILES[*]} && git commit"
 
 if [ "${COMMIT}" = "true" ]; then
-    # M0a: no prebuilt lane, no parity guard - the stage set is exactly
-    # what the run touched (the sibling heal keeps ebpf/ self-consistent,
-    # and the gates re-verify the tree at commit time anyway).
+    # CAVEAT: the subject this branch writes ("release: vX.Y.Z") is the
+    # family's older shape; this repository's commit-msg gate requires
+    # the "Internal research: ..." subject, so the gate refuses it.
+    # Run WITHOUT --commit and commit through the repository's own lane.
     for f in "${STAGE_FILES[@]}"; do
         [ -e "$f" ] && git add "$f"
     done

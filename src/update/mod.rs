@@ -44,6 +44,10 @@ const MAX_BODY: usize = 64 * 1024;
 /// Redirects followed, all of them same-scheme.
 const MAX_HOPS: usize = 3;
 
+mod version;
+
+use version::{compare, is_version};
+
 /// What the check concluded.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
@@ -325,12 +329,7 @@ fn version_from_body(body: &str) -> Result<String> {
             .ok_or_else(|| unreadable(body))?,
     };
     let version = candidate.trim().trim_start_matches('v').to_string();
-    // A version is dotted digits.
-    let sane = version.contains('.')
-        && version
-            .split('.')
-            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()));
-    if !sane {
+    if !is_version(&version) {
         return Err(unreadable(body));
     }
     Ok(version)
@@ -341,25 +340,6 @@ fn unreadable(body: &str) -> Error {
     Error::runtime(format!(
         "--check-update: the answer carries no readable version (starts: '{shown}')"
     ))
-}
-
-/// This build against the latest release.
-fn compare(this: &str, latest: &str) -> Result<Verdict> {
-    let key = |v: &str| -> Result<Vec<u64>> {
-        v.split('.')
-            .map(|p| p.parse::<u64>().map_err(|_| unreadable(v)))
-            .collect()
-    };
-    let (a, b) = (key(this)?, key(latest)?);
-    Ok(if b > a {
-        Verdict::UpdateAvailable {
-            latest: latest.to_string(),
-        }
-    } else {
-        Verdict::UpToDate {
-            latest: latest.to_string(),
-        }
-    })
 }
 
 #[cfg(test)]
@@ -508,6 +488,27 @@ mod tests {
             }
         );
         assert!(compare("1.0.0", "not-a-version").is_err());
+    }
+
+    /// A pre-release build or answer is a version, and it sorts
+    /// before the release it leads to (the 2.0.0-alpha.1 bump made
+    /// the old comparator answer 'unreadable' for its own version).
+    #[test]
+    fn pre_release_versions_compare_by_semver_order() {
+        let update = |latest: &str| Verdict::UpdateAvailable { latest: latest.into() };
+        let current = |latest: &str| Verdict::UpToDate { latest: latest.into() };
+        // the stable release is newer than its pre-releases
+        assert_eq!(compare("2.0.0-alpha.1", "2.0.0").unwrap(), update("2.0.0"));
+        assert_eq!(compare("2.0.0", "2.0.0-alpha.1").unwrap(), current("2.0.0-alpha.1"));
+        assert_eq!(compare("2.0.0-alpha.1", "2.0.0-alpha.2").unwrap(), update("2.0.0-alpha.2"));
+        assert_eq!(compare("2.0.0-alpha.1", "2.0.0-alpha.1").unwrap(), current("2.0.0-alpha.1"));
+        assert_eq!(compare("2.0.0-alpha.1", "2.0.0-alpha.10").unwrap(), update("2.0.0-alpha.10"));
+        assert_eq!(compare("2.0.0-alpha", "2.0.0-alpha.1").unwrap(), update("2.0.0-alpha.1"));
+        assert_eq!(compare("2.0.0-alpha.1", "1.9.9").unwrap(), current("1.9.9"));
+        assert!(compare("2.0.0-alpha.1", "2.0.0-alpha..1").is_err());
+        assert!(!is_version("not-a-version"));
+        assert!(is_version("2.0.0-alpha.1"));
+        assert!(!is_version("2.0.0-"));
     }
 
     /// The body reader's two shapes and the `v` prefix.

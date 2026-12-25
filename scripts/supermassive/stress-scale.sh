@@ -13,16 +13,16 @@
 #   2. the loss certificate RENDERS under the estate (drop/evict/
 #      overflow values are the kernel's truth; the assertion is
 #      that they are shown - a hidden loss is the failure mode);
-#   3. the tick budget: one reader tick completes within 30s -
-#      a HANG bound, honestly labeled. The measured cost at ~6k
-#      live tasks is ~10-12s per first tick (the per-CPU map
-#      iteration rides one syscall pair per row; the comm-law fix
-#      cut the procfs share, the iteration share remains). The
-#      measured number ALWAYS prints; the 30s ceiling catches a
-#      true hang or a complexity regression, not slowness. This
-#      is a recorded finding, not a hidden one: per-task tick
-#      cost bounds the live-interval the tap can serve at full
-#      estate - the honest scale limit of the current reader;
+#   3. the tick budget: a BOUNDED run (ZYCLANIUM_TICKS=3, the
+#      reader's own tick-count seam) must finish 3 ticks within
+#      the hang bound (120s) and the measured per-tick wall-time
+#      prints. The earlier "reader did not finish a tick"
+#      verdicts were WRONG - the tail dump proved the reader was
+#      LOOPING HEALTHILY (the full render was in the log; the
+#      timeout killed a looping program, not a hung one). The
+#      per-tick cost (~10-12s at ~5.8k tasks, the per-CPU map
+#      iteration's syscall pairs) is a recorded finding - the
+#      honest scale limit of the current reader at full estate;
 #   4. the spawn-side RSS stays under 512 MiB (the reader must
 #      not balloon through the maps; measured with the packed
 #      rootfs's /proc self rss).
@@ -32,7 +32,8 @@
 set -Eeuo pipefail
 
 PROCESS_COUNT="${STRESS_PROCESS_COUNT:-10000}"
-TICK_BUDGET_S=30
+TICKS=3
+HANG_BOUND_S=120
 RSS_BUDGET_KIB=$((512 * 1024))
 BIN="${ZYCLANIUM_BIN:-./zyclanium}"
 
@@ -75,10 +76,11 @@ trap cleanup EXIT
 sleep 2
 TICK_T0=$(date +%s%N)
 set +e
-# The phase tracer rides the run: the tick's phases print their
-# elapsed ms to stderr, so a blown budget leaves the BREAKDOWN in
-# the log - the answer travels with the failure.
-ZYCLANIUM_TRACE_TICK=1 timeout --signal=TERM --kill-after=2 "$TICK_BUDGET_S" "$BIN" \
+# The bounded run: 3 ticks, then the reader exits by itself (the
+# ZYCLANIUM_TICKS seam). The timeout is only the HANG guard now
+# (a healthy run exits well before it); the tracer still rides.
+ZYCLANIUM_TICKS="$TICKS" ZYCLANIUM_TRACE_TICK=1 \
+	timeout --signal=TERM --kill-after=2 "$HANG_BOUND_S" "$BIN" \
 	>/tmp/stress-tick.log 2>&1
 RC=$?
 set -e
@@ -105,13 +107,17 @@ fi
 TICK_T1=$(date +%s%N)
 TICK_MS=$(((TICK_T1 - TICK_T0) / 1000000))
 
-# 1. the tick budget FIRST (exit 124 = the timeout killed the
-#    reader; the phase lines in the log say WHERE it was when
-#    the budget ran out - the answer rides the failure).
+# 1. the bounded run's verdict: exit 124 is now a TRUE hang (the
+#    reader exits on its own after 3 ticks); any other non-zero
+#    is the reader's own failure.
 if [ "$RC" -eq 124 ]; then
-	fail "the reader did not finish a tick within the ${TICK_BUDGET_S}s budget (see the tick-phase rows above - the last phase named is where it stood)"
+	fail "the reader HUNG: ${TICKS} ticks did not complete within the ${HANG_BOUND_S}s hang bound (the tick-phase rows above name the last phase)"
 fi
-echo "STRESS-SCALE: one reader tick completed in ${TICK_MS}ms (budget ${TICK_BUDGET_S}s, rc=$RC)"
+if [ "$RC" -ne 0 ]; then
+	fail "the bounded reader run failed with rc=$RC (see the tick log's tail above)"
+fi
+PER_TICK_MS=$((TICK_MS / TICKS))
+echo "STRESS-SCALE: ${TICKS} ticks completed in ${TICK_MS}ms (~${PER_TICK_MS}ms per tick, hang bound ${HANG_BOUND_S}s)"
 
 # 2. the loss certificate renders.
 if ! grep -q '^loss:' /tmp/stress-tick.log; then

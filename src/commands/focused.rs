@@ -261,6 +261,11 @@ fn term_size() -> (usize, usize) {
         x: 0,
         y: 0,
     };
+    // Under miri's isolation the ioctl is refused (0x5413:
+    // unsupported) - the honest 24x80 fallback, same as a pipe.
+    if cfg!(miri) {
+        return (24, 80);
+    }
     // SAFETY: the pointer names a fully-initialized WinSize the
     // kernel fills on success; fd 1 is our own stdout.
     let rc = unsafe { ioctl(1, 0x5413, &mut ws as *mut WinSize) };

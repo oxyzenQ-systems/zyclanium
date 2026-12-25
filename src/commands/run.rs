@@ -103,6 +103,15 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
         });
     }
     let interval_ms = realtime * 1000;
+    // The tick-count seam (the ZX12 stress's own law): when
+    // ZYCLANIUM_TICKS is set, the loop exits after N ticks
+    // instead of running forever - a bounded run for measurement
+    // (production never sets it; the default run loops until
+    // Ctrl-C, unchanged).
+    let max_ticks: Option<u64> = std::env::var("ZYCLANIUM_TICKS")
+        .ok()
+        .and_then(|v| v.parse().ok());
+    let mut tick_no: u64 = 0;
     if verbose {
         eprintln!(
             "zyclanium: stat table every {realtime}s (Ctrl-C to stop); lifecycle events follow each tick"
@@ -156,8 +165,15 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
                 eprintln!("zyclanium: the lifecycle ring read failed: {err}");
             }
         }
+        tick_no += 1;
+        if let Some(max) = max_ticks {
+            if tick_no >= max {
+                break;
+            }
+        }
         std::thread::sleep(std::time::Duration::from_secs(realtime));
     }
+    Ok(0)
 }
 
 /// Render one drained lifecycle batch (the -v stream): one line

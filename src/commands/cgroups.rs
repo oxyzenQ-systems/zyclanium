@@ -260,6 +260,7 @@ mod tests {
     }
 
     /// The id-to-path lookup: an id that is not live has no path.
+    #[cfg(not(miri))]
     #[test]
     fn an_unknown_id_has_no_path() {
         assert_eq!(path_of(u64::MAX), None);

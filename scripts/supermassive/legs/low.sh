@@ -418,8 +418,9 @@ fi
 # allocates page-cache pages there) so every claim has a witness:
 #   - the row count and the root's proc count are cross-checked
 #     against two independent readers of the same tree (find, the
-#     kernel's own cgroup.procs), every count bracketed by two
-#     reads because the estate is live;
+#     kernel's own cgroup.procs); the row count is bracketed by two
+#     find reads, the process count carries a named tolerance,
+#     both because the estate is live;
 #   - the id law: a cgroup's id IS its directory's inode number;
 #   - the id law against the tap itself: every cgroup id the
 #     attached tap's page-alloc map holds is a row of the listing;
@@ -435,10 +436,12 @@ else
 		dd if=/dev/zero of=/tmp/cg-pages bs=1M count=32 2>/dev/null
 		sleep 30 ) &
 	CGPID=$!
-	ROOT_BEFORE=$(grep -c . "$CG/cgroup.procs" 2>/dev/null || echo 0)
 	FIND_BEFORE=$(find "$CG" -type d 2>/dev/null | wc -l)
 	LIST="$("$BIN" list-available-cgroups 2>/dev/null)" || LIST=""
-	ROOT_AFTER=$(grep -c . "$CG/cgroup.procs" 2>/dev/null || echo 0)
+	# The kernel's own root count, read right after the listing: on
+	# a live host tasks exit and are born between any two reads, so
+	# the row carries a named tolerance instead of demanding equality.
+	ROOT_KERNEL=$(grep -c . "$CG/cgroup.procs" 2>/dev/null || echo 0)
 	FIND_AFTER=$(find "$CG" -type d 2>/dev/null | wc -l)
 	LIST_N=$(awk 'NR>1 && $1 ~ /^[0-9]+$/ {n++} END{print n+0}' <<<"$LIST")
 	if [ "$LIST_N" -ge 2 ] && grep -q '^ID *PROCS *PATH' <<<"$LIST"; then
@@ -447,24 +450,31 @@ else
 		row "list-available-cgroups lists the v2 tree" FAIL "${LIST_N} rows: ${LIST:0:120}"
 	fi
 	ROOT_LISTED=$(awk 'NR>1 && $3=="/" {print $2}' <<<"$LIST" | head -1)
-	if [ -n "$ROOT_LISTED" ] && [ "$ROOT_LISTED" -ge "$ROOT_BEFORE" ] && [ "$ROOT_LISTED" -le "$ROOT_AFTER" ]; then
-		row "the root cgroup's proc count equals the kernel's cgroup.procs" PASS "$ROOT_LISTED (kernel $ROOT_BEFORE..$ROOT_AFTER)"
+	if [ -n "$ROOT_LISTED" ] && [ "$ROOT_LISTED" -ge "$ROOT_KERNEL" ]; then
+		ROOT_DELTA=$((ROOT_LISTED - ROOT_KERNEL))
 	else
-		row "the root cgroup's proc count equals the kernel's cgroup.procs" FAIL "listed '$ROOT_LISTED', kernel $ROOT_BEFORE..$ROOT_AFTER"
+		ROOT_DELTA=$((ROOT_KERNEL - ${ROOT_LISTED:-0}))
+	fi
+	if [ -n "$ROOT_LISTED" ] && [ "$ROOT_DELTA" -le 2 ]; then
+		row "the root cgroup's proc count equals the kernel's cgroup.procs (live-host tolerance 2)" PASS "listed $ROOT_LISTED, kernel $ROOT_KERNEL"
+	else
+		row "the root cgroup's proc count equals the kernel's cgroup.procs (live-host tolerance 2)" FAIL "listed '$ROOT_LISTED', kernel $ROOT_KERNEL"
 	fi
 	if [ "$LIST_N" -ge "$FIND_BEFORE" ] && [ "$LIST_N" -le "$FIND_AFTER" ]; then
 		row "the listing's cgroup count equals find's directory count" PASS "$LIST_N (find $FIND_BEFORE..$FIND_AFTER)"
 	else
 		row "the listing's cgroup count equals find's directory count" FAIL "listed $LIST_N, find $FIND_BEFORE..$FIND_AFTER"
 	fi
-	# the id law, direct: the child's listed id is its inode.
+	# the id law, direct: the child's listed id is its inode. The
+	# member count is "at least one": a task forked inside the
+	# cgroup (the dd, the sleep) is born into it.
 	CHILD_INO=$(stat -c %i "$CG/$CG_NAME" 2>/dev/null || echo 0)
 	CHILD_LISTED=$(awk -v p="/$CG_NAME" 'NR>1 && $3==p {print $1}' <<<"$LIST" | head -1)
 	CHILD_PROCS=$(awk -v p="/$CG_NAME" 'NR>1 && $3==p {print $2}' <<<"$LIST" | head -1)
-	if [ -n "$CHILD_LISTED" ] && [ "$CHILD_LISTED" = "$CHILD_INO" ] && [ "$CHILD_PROCS" = "1" ]; then
-		row "a cgroup's id is its directory's inode number (the child cgroup, one member)" PASS "id $CHILD_LISTED"
+	if [ -n "$CHILD_LISTED" ] && [ "$CHILD_LISTED" = "$CHILD_INO" ] && [ "${CHILD_PROCS:-0}" -ge 1 ] 2>/dev/null; then
+		row "a cgroup's id is its directory's inode number (the child cgroup, with a live member)" PASS "id $CHILD_LISTED, $CHILD_PROCS members"
 	else
-		row "a cgroup's id is its directory's inode number (the child cgroup, one member)" FAIL "listed '$CHILD_LISTED' (procs '$CHILD_PROCS'), inode $CHILD_INO"
+		row "a cgroup's id is its directory's inode number (the child cgroup, with a live member)" FAIL "listed '$CHILD_LISTED' (procs '$CHILD_PROCS'), inode $CHILD_INO"
 	fi
 	# the id law against the tap: its page-alloc map keys are ids.
 	PAGE_IDS="$("$BIN" --print-json --no-color 2>/dev/null | jq -r '.snapshot.page.rows[].cgroup' 2>/dev/null | sort -u)"

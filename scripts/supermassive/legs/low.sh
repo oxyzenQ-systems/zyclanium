@@ -436,6 +436,13 @@ else
 		dd if=/dev/zero of=/tmp/cg-pages bs=1M count=32 2>/dev/null
 		sleep 30 ) &
 	CGPID=$!
+	# The member is written in asynchronously: wait for the kernel
+	# to list it before anything reads the tree (bounded - a guest
+	# that never moves the task fails the member row below).
+	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+		[ -s "$CG/$CG_NAME/cgroup.procs" ] && break
+		sleep 0.1
+	done
 	FIND_BEFORE=$(find "$CG" -type d 2>/dev/null | wc -l)
 	LIST="$("$BIN" list-available-cgroups 2>/dev/null)" || LIST=""
 	# The kernel's own root count, read right after the listing: on

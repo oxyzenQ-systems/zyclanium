@@ -1,24 +1,25 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The ZX5 runtime lane: the userspace aggregator over the pinned
-//! `runtime_ns` LRU per-CPU hash. The kernel tap accumulates
-//! per-pid CPU-time nanoseconds, one row per CPU per pid; this
-//! module sums the per-CPU rows into one per-pid total, keeps the
-//! previous read to compute interval deltas, and renders the table
-//! the default run prints (PID, COMM, CPU%). COMM comes from
+//! The ZX5+ZX6 stat lane: the userspace aggregator over the pinned
+//! `runtime_ns` and `wait_ns` LRU per-CPU hashes. The kernel taps
+//! accumulate per-pid CPU-time and runqueue-wait nanoseconds, one
+//! row per CPU per pid; this module sums the per-CPU rows into one
+//! per-pid total per lane, keeps the previous read to compute
+//! interval deltas, and renders the table the default run prints
+//! (PID, CPU%, RUNTIME(ms), WAIT(ms), COMM). COMM comes from
 //! /proc/<pid>/comm — a read-only lookup, one per distinct pid per
-//! interval, cached; a pid that died between the kernel's count and
+//! session, cached; a pid that died between the kernel's count and
 //! the render shows its last known name or a dash, never a wrong
 //! name.
 //!
-//! The honesty core: the kernel counts the runtime events it
-//! handed the probe (RUNTIME_OFFERS) and the map inserts that could
-//! not land (RUNTIME_OVERFLOW). A zero offer count on a busy host
-//! is reported as "the kernel is not firing sched_stat_runtime"
-//! (CONFIG_SCHEDSTATS off, or kernel.sched_schedstats=0 where the
-//! static key gates it) — the table then says so instead of
-//! rendering a silent all-zero column.
+//! The honesty core: the kernel counts the events it handed each
+//! probe (RUNTIME_OFFERS / WAIT_OFFERS) and the map inserts that
+//! could not land (RUNTIME_OVERFLOW / WAIT_OVERFLOW). A zero offer
+//! count on a busy host is reported as "the kernel is not firing
+//! the tracepoint" (CONFIG_SCHEDSTATS off, or
+//! kernel.sched_schedstats=0 where the static key gates it) — the
+//! footer then says so instead of rendering a silent zero column.
 
 use crate::error::Result;
 
@@ -27,18 +28,21 @@ use crate::error::Result;
 // Error imports ride inside them (the top-level import would be
 // unused in the dormant build).
 
-/// One row of the aggregated runtime table.
+/// One row of the aggregated stat table.
 /// (The dormant lane never constructs one — its run arm refuses
 /// before the aggregator — so the allow keeps the dormant build's
 /// dead-code lint quiet while the unit tests keep pinning the
 /// shape in every lane that can run them.)
 #[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RuntimeRow {
+pub struct StatRow {
     /// The pid the kernel counted (task id, not thread-group).
     pub pid: u32,
     /// CPU time in this interval, nanoseconds.
-    pub delta_ns: u64,
+    pub runtime_ns: u64,
+    /// Runqueue wait in this interval, nanoseconds (the /proc-less
+    /// differentiator; zero on a kernel with schedstats off).
+    pub wait_ns: u64,
     /// The process name at render time (from /proc/<pid>/comm,
     /// cached across intervals; None when the pid is already gone
     /// and never was seen alive).
@@ -46,15 +50,20 @@ pub struct RuntimeRow {
 }
 
 /// One aggregator tick's result: the render rows plus the honesty
-/// counters.
-#[derive(Debug, Clone)]
+/// counters of both lanes.
+#[allow(dead_code)]
+#[derive(Debug, Clone, Default)]
 pub struct Tick {
     /// The interval's rows, descending by CPU time.
-    pub rows: Vec<RuntimeRow>,
+    pub rows: Vec<StatRow>,
     /// sched_stat_runtime events the kernel offered since attach.
-    pub offers: u64,
-    /// Map inserts that could not land (LRU at capacity).
-    pub overflow: u64,
+    pub runtime_offers: u64,
+    /// Runtime map inserts that could not land (LRU at capacity).
+    pub runtime_overflow: u64,
+    /// sched_stat_wait events the kernel offered since attach.
+    pub wait_offers: u64,
+    /// Wait map inserts that could not land.
+    pub wait_overflow: u64,
 }
 
 /// The per-pid map snapshot the pure core consumes: pid -> one u64
@@ -65,11 +74,11 @@ pub type PerPidCpus = Vec<(u32, Vec<u64>)>;
 pub type Totals = Vec<(u32, u64)>;
 
 /// The pure aggregation core: sum the per-CPU rows, diff against
-/// the previous totals, keep the still-live pids. Wrapping-safe by
-/// construction (u64 counters; a wrap-around diff is clamped to 0 —
-/// the kernel-side u64 ns counter wraps after ~584 years of CPU
-/// time per pid, and a restart of the tap resets totals to 0 which
-/// the same clamp handles honestly as "no new time").
+/// the previous totals, keep the pids that moved. Wrapping-safe by
+/// construction (u64 counters; a wrap-around diff is defined
+/// arithmetic — the kernel-side u64 ns counter wraps after ~584
+/// years per pid, and a restart of the tap resets totals to 0,
+/// which the same wrapping diff handles as "since restart").
 pub fn aggregate(per_cpu: &PerPidCpus, previous: &Totals) -> Totals {
     use std::collections::HashMap;
     let mut totals: HashMap<u32, u64> = HashMap::with_capacity(per_cpu.len());
@@ -91,15 +100,17 @@ pub fn aggregate(per_cpu: &PerPidCpus, previous: &Totals) -> Totals {
 
 /// The interval state the default run carries between ticks.
 #[derive(Debug, Default)]
-pub struct RuntimeAggregator {
-    /// Last interval's per-pid totals (the diff baseline).
-    previous: Vec<(u32, u64)>,
+pub struct StatAggregator {
+    /// Last interval's per-pid runtime totals (the diff baseline).
+    previous_runtime: Totals,
+    /// Last interval's per-pid wait totals.
+    previous_wait: Totals,
     /// The comm cache: pid -> name, filled from /proc, kept for
     /// pids that exit mid-session (their last name renders).
     comms: std::collections::HashMap<u32, String>,
 }
 
-impl RuntimeAggregator {
+impl StatAggregator {
     /// A fresh aggregator (empty baseline: the first interval
     /// reports deltas against zero — everything that ran since
     /// attach).
@@ -107,62 +118,109 @@ impl RuntimeAggregator {
         Self::default()
     }
 
-    /// Read the pinned map, aggregate, and produce the render
-    /// rows, descending by CPU time. Also returns the raw totals
-    /// (the next baseline) and the offers/overflow counters for
-    /// the honesty footer.
+    /// Read both pinned maps, aggregate, and produce the render
+    /// rows, descending by CPU time (wait breaks ties). The
+    /// honesty counters ride along for the footer.
     pub fn tick(&mut self) -> Result<Tick> {
-        let per_cpu = read_runtime_map()?;
-        let (offers, overflow) = read_runtime_counters()?;
-        let deltas = aggregate(&per_cpu, &self.previous);
-        let mut rows: Vec<RuntimeRow> = Vec::with_capacity(deltas.len());
-        for (pid, delta_ns) in &deltas {
+        let runtime_cpu = read_stat_map("runtime_ns")?;
+        let wait_cpu = read_stat_map("wait_ns")?;
+        let (runtime_offers, runtime_overflow) = read_stat_counters(
+            crate::ebpf::event::loss_slots::RUNTIME_OFFERS,
+            crate::ebpf::event::loss_slots::RUNTIME_OVERFLOW,
+        );
+        let (wait_offers, wait_overflow) = read_stat_counters(
+            crate::ebpf::event::loss_slots::WAIT_OFFERS,
+            crate::ebpf::event::loss_slots::WAIT_OVERFLOW,
+        );
+
+        let runtime_deltas = aggregate(&runtime_cpu, &self.previous_runtime);
+        let wait_deltas = aggregate(&wait_cpu, &self.previous_wait);
+
+        // Index the wait deltas for the row join (both lanes are
+        // pid-keyed; the join is exact, no guessing).
+        use std::collections::HashMap;
+        let wait_map: HashMap<u32, u64> = wait_deltas.iter().copied().collect();
+
+        let mut rows: Vec<StatRow> = Vec::with_capacity(runtime_deltas.len());
+        for (pid, runtime_ns) in &runtime_deltas {
+            let wait_ns = wait_map.get(pid).copied().unwrap_or(0);
             let comm = self
                 .comms
                 .entry(*pid)
                 .or_insert_with(|| read_proc_comm(*pid))
                 .clone();
-            rows.push(RuntimeRow {
+            rows.push(StatRow {
                 pid: *pid,
-                delta_ns: *delta_ns,
+                runtime_ns: *runtime_ns,
+                wait_ns,
                 comm: if comm.is_empty() { None } else { Some(comm) },
             });
         }
-        rows.sort_by(|a, b| b.delta_ns.cmp(&a.delta_ns).then(a.pid.cmp(&b.pid)));
-        // The new baseline: the CURRENT totals (post-aggregation
-        // map state), not the deltas.
-        let totals: Vec<(u32, u64)> = per_cpu
-            .iter()
-            .map(|(pid, cpus)| (*pid, cpus.iter().fold(0u64, |acc, v| acc.wrapping_add(*v))))
-            .collect();
-        self.previous = totals;
+        // Pids that ONLY waited (no runtime in the interval — a
+        // pure sleeper) still deserve their row: the wait lane's
+        // differentiator is exactly the starved task.
+        for (pid, wait_ns) in &wait_deltas {
+            if rows.iter().any(|r| r.pid == *pid) {
+                continue;
+            }
+            let comm = self
+                .comms
+                .entry(*pid)
+                .or_insert_with(|| read_proc_comm(*pid))
+                .clone();
+            rows.push(StatRow {
+                pid: *pid,
+                runtime_ns: 0,
+                wait_ns: *wait_ns,
+                comm: if comm.is_empty() { None } else { Some(comm) },
+            });
+        }
+        rows.sort_by(|a, b| {
+            b.runtime_ns
+                .cmp(&a.runtime_ns)
+                .then(b.wait_ns.cmp(&a.wait_ns))
+                .then(a.pid.cmp(&b.pid))
+        });
+
+        // The new baselines: the CURRENT totals, not the deltas.
+        let sum_rows = |per: &PerPidCpus| -> Totals {
+            per.iter()
+                .map(|(pid, cpus)| (*pid, cpus.iter().fold(0u64, |acc, v| acc.wrapping_add(*v))))
+                .collect()
+        };
+        self.previous_runtime = sum_rows(&runtime_cpu);
+        self.previous_wait = sum_rows(&wait_cpu);
+
         Ok(Tick {
             rows,
-            offers,
-            overflow,
+            runtime_offers,
+            runtime_overflow,
+            wait_offers,
+            wait_overflow,
         })
     }
 }
 
-/// Read the pinned runtime map: every pid row with its per-CPU
-/// values. The pin must exist (the honest error names the fix).
+/// Read one pinned stat map (runtime_ns / wait_ns): every pid row
+/// with its per-CPU values. The pin must exist (the honest error
+/// names the fix).
 #[cfg(feature = "ebpf")]
-fn read_runtime_map() -> Result<PerPidCpus> {
+fn read_stat_map(map_pin: &str) -> Result<PerPidCpus> {
     use crate::ebpf::PIN_DIR;
     use crate::error::Error;
     use aya::maps::Map;
     use aya::maps::PerCpuHashMap;
-    let map_data = aya::maps::MapData::from_pin(format!("{PIN_DIR}/runtime_ns")).map_err(|e| {
+    let map_data = aya::maps::MapData::from_pin(format!("{PIN_DIR}/{map_pin}")).map_err(|e| {
         Error::runtime(format!(
-            "cannot open the pinned runtime map: {e}. is the tap attached? (sudo zyclanium attach)"
+            "cannot open the pinned {map_pin} map: {e}. is the tap attached? (sudo zyclanium attach)"
         ))
     })?;
     let map: PerCpuHashMap<_, u32, u64> = PerCpuHashMap::try_from(Map::PerCpuLruHashMap(map_data))
-        .map_err(|e| Error::runtime(format!("the runtime pin is not a per-cpu hash: {e}")))?;
+        .map_err(|e| Error::runtime(format!("the {map_pin} pin is not a per-cpu hash: {e}")))?;
     let mut out = Vec::new();
     for item in map.iter() {
         let (pid, values) =
-            item.map_err(|e| Error::runtime(format!("the runtime map read failed: {e}")))?;
+            item.map_err(|e| Error::runtime(format!("the {map_pin} read failed: {e}")))?;
         out.push((pid, values.to_vec()));
     }
     Ok(out)
@@ -171,29 +229,26 @@ fn read_runtime_map() -> Result<PerPidCpus> {
 /// The dormant arm: the loader module is absent; unreachable
 /// because dispatch refuses the dormant lane before run.
 #[cfg(not(feature = "ebpf"))]
-fn read_runtime_map() -> Result<PerPidCpus> {
-    unreachable!("dispatch refuses the dormant lane before the runtime reader")
+fn read_stat_map(_map_pin: &str) -> Result<PerPidCpus> {
+    unreachable!("dispatch refuses the dormant lane before the stat reader")
 }
 
-/// The honesty counters (offers, overflow) from the pinned loss
-/// array. Errors surface as (0, 0) WITH the aggregate still
-/// rendered — a broken counter read must not blank the table; the
-/// footer then honestly reports the counters unreadable.
+/// One lane's honesty pair from the pinned loss array. Errors
+/// surface as (0, 0) WITH the aggregate still rendered — a broken
+/// counter read must not blank the table.
 #[cfg(feature = "ebpf")]
-fn read_runtime_counters() -> Result<(u64, u64)> {
-    let offers =
-        crate::ebpf::loader::read_loss_slot(crate::ebpf::event::loss_slots::RUNTIME_OFFERS);
-    let overflow =
-        crate::ebpf::loader::read_loss_slot(crate::ebpf::event::loss_slots::RUNTIME_OVERFLOW);
+fn read_stat_counters(offers_slot: u32, overflow_slot: u32) -> (u64, u64) {
+    let offers = crate::ebpf::loader::read_loss_slot(offers_slot);
+    let overflow = crate::ebpf::loader::read_loss_slot(overflow_slot);
     match (offers, overflow) {
-        (Ok(o), Ok(v)) => Ok((o, v)),
-        _ => Ok((0, 0)),
+        (Ok(o), Ok(v)) => (o, v),
+        _ => (0, 0),
     }
 }
 
 #[cfg(not(feature = "ebpf"))]
-fn read_runtime_counters() -> Result<(u64, u64)> {
-    unreachable!("dispatch refuses the dormant lane before the runtime reader")
+fn read_stat_counters(_offers_slot: u32, _overflow_slot: u32) -> (u64, u64) {
+    unreachable!("dispatch refuses the dormant lane before the stat counters")
 }
 
 /// The comm for one pid: /proc/<pid>/comm, read once per pid per
@@ -206,41 +261,72 @@ fn read_proc_comm(pid: u32) -> String {
         .unwrap_or_default()
 }
 
-/// Render the interval table (the default run's runtime view).
-/// `interval_ms` is the tick length, used for the CPU% column.
-pub fn render_table(rows: &[RuntimeRow], interval_ms: u64) -> String {
-    let mut out = String::with_capacity(64 + rows.len() * 48);
-    out.push_str("PID       CPU%   RUNTIME(ms)  COMM\n");
+/// Render the interval table (the default run's stat view):
+/// PID, CPU%, RUNTIME(ms), WAIT(ms), COMM. `interval_ms` is the
+/// tick length, used for the CPU% column.
+pub fn render_table(rows: &[StatRow], interval_ms: u64) -> String {
+    let mut out = String::with_capacity(64 + rows.len() * 56);
+    out.push_str("PID       CPU%   RUNTIME(ms)  WAIT(ms)  COMM\n");
     for row in rows.iter().take(20) {
-        let ms = row.delta_ns / 1_000_000;
+        let rt_ms = row.runtime_ns / 1_000_000;
+        let wait_ms = row.wait_ns / 1_000_000;
         let pct = if interval_ms == 0 {
             0.0
         } else {
-            (row.delta_ns as f64 / 1_000_000.0) / (interval_ms as f64) * 100.0
+            (row.runtime_ns as f64 / 1_000_000.0) / (interval_ms as f64) * 100.0
         };
         let comm = row.comm.clone().unwrap_or_else(|| "-".to_string());
         out.push_str(&format!(
-            "{:<9} {:>5.1} {:>12}  {}\n",
-            row.pid, pct, ms, comm
+            "{:<9} {:>5.1} {:>12} {:>9}  {}\n",
+            row.pid, pct, rt_ms, wait_ms, comm
         ));
     }
     out
 }
 
-/// The honesty footer: the counters line the renderer appends.
-pub fn render_footer(offers: u64, overflow: u64) -> String {
-    if offers == 0 {
-        "runtime: the kernel fired no sched_stat_runtime events - CONFIG_SCHEDSTATS or kernel.sched_schedstats may be off".to_string()
-    } else if overflow > 0 {
-        format!("runtime: {overflow} map inserts overflowed the LRU capacity - rows undercount")
+/// The honesty footer: both lanes' verdict lines.
+pub fn render_footer(tick: &Tick) -> String {
+    let mut lines: Vec<String> = Vec::with_capacity(2);
+    // The runtime lane.
+    if tick.runtime_offers == 0 {
+        lines.push(
+            "runtime: the kernel fired no sched_stat_runtime events - CONFIG_SCHEDSTATS or kernel.sched_schedstats may be off"
+                .to_string(),
+        );
+    } else if tick.runtime_overflow > 0 {
+        lines.push(format!(
+            "runtime: {} map inserts overflowed the LRU capacity - rows undercount",
+            tick.runtime_overflow
+        ));
     } else {
-        format!("runtime: {offers} events counted, 0 lost")
+        lines.push(format!(
+            "runtime: {} events counted, 0 lost",
+            tick.runtime_offers
+        ));
     }
+    // The wait lane (the family the kernel can compile out
+    // entirely: the silent-zero verdict is the differentiator's
+    // honesty).
+    if tick.wait_offers == 0 {
+        lines.push(
+            "wait: the kernel fired no sched_stat_wait events - CONFIG_SCHEDSTATS or kernel.sched_schedstats may be off"
+                .to_string(),
+        );
+    } else if tick.wait_overflow > 0 {
+        lines.push(format!(
+            "wait: {} map inserts overflowed the LRU capacity - rows undercount",
+            tick.wait_overflow
+        ));
+    } else {
+        lines.push(format!("wait: {} events counted, 0 lost", tick.wait_offers));
+    }
+    lines.join("\n")
 }
 
-/// The JSON lane for one tick: an array of row objects plus the
-/// honesty counters. Hand-rolled (the estate's no-serde law); the
-/// escaping of comm goes through the same util the exec lane uses.
+/// The JSON lane for one tick: an array of row objects plus both
+/// lanes' honesty counters. Hand-rolled (the estate's no-serde
+/// law); the comm escaping goes through the same util the exec
+/// lane uses.
 pub fn render_json(tick: &Tick) -> String {
     let items: Vec<String> = tick
         .rows
@@ -252,16 +338,18 @@ pub fn render_json(tick: &Tick) -> String {
                 None => "\"\"".to_string(),
             };
             format!(
-                "{{\"pid\":{},\"runtime_ns\":{},\"comm\":{}}}",
-                r.pid, r.delta_ns, comm
+                "{{\"pid\":{},\"runtime_ns\":{},\"wait_ns\":{},\"comm\":{}}}",
+                r.pid, r.runtime_ns, r.wait_ns, comm
             )
         })
         .collect();
     format!(
-        "{{\"runtime\":{{\"rows\":[{}],\"events_offered\":{},\"map_overflow\":{}}}}}",
+        "{{\"stats\":{{\"rows\":[{}],\"runtime\":{{\"events_offered\":{},\"map_overflow\":{}}},\"wait\":{{\"events_offered\":{},\"map_overflow\":{}}}}}}}",
         items.join(","),
-        tick.offers,
-        tick.overflow
+        tick.runtime_offers,
+        tick.runtime_overflow,
+        tick.wait_offers,
+        tick.wait_overflow
     )
 }
 
@@ -301,10 +389,8 @@ mod tests {
     }
 
     /// The wrap law: a total that wrapped (or a tap restart that
-    /// reset a row) clamps through wrapping arithmetic — the delta
-    /// is huge-but-valid, never a panic; and a restarted row
-    /// (now < before) yields a wrapping diff the renderer treats
-    /// as "since restart".
+    /// reset a row) is defined arithmetic — never a panic; the
+    /// restarted row's diff reads as "since restart".
     #[test]
     fn wrap_never_panics() {
         let per_cpu = vec![(1, vec![5])];
@@ -319,57 +405,90 @@ mod tests {
     /// pid, and the 20-row cap.
     #[test]
     fn render_shapes() {
-        let rows: Vec<RuntimeRow> = (0..25u64)
-            .map(|i| RuntimeRow {
+        let rows: Vec<StatRow> = (0..25u64)
+            .map(|i| StatRow {
                 pid: i as u32,
-                delta_ns: (25 - i) * 1_000_000,
+                runtime_ns: (25 - i) * 1_000_000,
+                wait_ns: i * 1_000_000,
                 comm: if i == 3 { None } else { Some(format!("p{i}")) },
             })
             .collect();
         let table = render_table(&rows, 1000);
-        assert!(table.starts_with("PID       CPU%   RUNTIME(ms)  COMM"));
+        assert!(table.starts_with("PID       CPU%   RUNTIME(ms)  WAIT(ms)  COMM"));
         assert!(table.contains("p0"));
         assert!(table.contains("  -"), "a dead pid renders a dash");
         assert_eq!(table.lines().count(), 21, "header + 20 rows");
-
-        let footer_off = render_footer(0, 0);
-        assert!(footer_off.contains("no sched_stat_runtime events"));
-        let footer_ovf = render_footer(100, 5);
-        assert!(footer_ovf.contains("5 map inserts overflowed"));
-        let footer_ok = render_footer(100, 0);
-        assert_eq!(footer_ok, "runtime: 100 events counted, 0 lost");
     }
 
-    /// The JSON lane: the exact shape (rows array, the honesty
-    /// counters) and the comm escaping ride the util's law.
+    /// The footer's every verdict shape: both live, both silent
+    /// (the schedstats-off kernel), both overflowing.
+    #[test]
+    fn footer_shapes() {
+        let both_live = Tick {
+            rows: vec![],
+            runtime_offers: 100,
+            runtime_overflow: 0,
+            wait_offers: 80,
+            wait_overflow: 0,
+        };
+        let footer = render_footer(&both_live);
+        assert!(footer.contains("runtime: 100 events counted, 0 lost"));
+        assert!(footer.contains("wait: 80 events counted, 0 lost"));
+
+        let silent = Tick::default();
+        let footer = render_footer(&silent);
+        assert!(footer.contains("no sched_stat_runtime events"));
+        assert!(footer.contains("no sched_stat_wait events"));
+
+        let overflowing = Tick {
+            rows: vec![],
+            runtime_offers: 100,
+            runtime_overflow: 5,
+            wait_offers: 80,
+            wait_overflow: 2,
+        };
+        let footer = render_footer(&overflowing);
+        assert!(footer.contains("runtime: 5 map inserts overflowed"));
+        assert!(footer.contains("wait: 2 map inserts overflowed"));
+    }
+
+    /// The JSON lane: the exact shape (rows array with both lanes,
+    /// both lanes' honesty counters) and the comm escaping.
     #[test]
     fn json_shapes() {
         let tick = Tick {
             rows: vec![
-                RuntimeRow {
+                StatRow {
                     pid: 10,
-                    delta_ns: 1_500_000,
+                    runtime_ns: 1_500_000,
+                    wait_ns: 250_000,
                     comm: Some("bash".to_string()),
                 },
-                RuntimeRow {
+                StatRow {
                     pid: 11,
-                    delta_ns: 2_500_000,
+                    runtime_ns: 0,
+                    wait_ns: 2_500_000,
                     comm: None,
                 },
             ],
-            offers: 99,
-            overflow: 1,
+            runtime_offers: 99,
+            runtime_overflow: 1,
+            wait_offers: 40,
+            wait_overflow: 0,
         };
         let json = render_json(&tick);
         assert!(
-            json.starts_with("{\"runtime\":{\"rows\":["),
+            json.starts_with("{\"stats\":{\"rows\":["),
             "the framing shape: {json}"
         );
-        assert!(json.contains("\"pid\":10,\"runtime_ns\":1500000,\"comm\":\"bash\""));
+        assert!(
+            json.contains("\"pid\":10,\"runtime_ns\":1500000,\"wait_ns\":250000,\"comm\":\"bash\"")
+        );
         assert!(
             json.contains("\"comm\":\"\""),
             "a dead pid's comm is empty: {json}"
         );
-        assert!(json.contains("\"events_offered\":99,\"map_overflow\":1"));
+        assert!(json.contains("\"runtime\":{\"events_offered\":99,\"map_overflow\":1}"));
+        assert!(json.contains("\"wait\":{\"events_offered\":40,\"map_overflow\":0}"));
     }
 }

@@ -100,8 +100,8 @@ use event::{ExecEvent, loss_slots, stat_offsets};
 static exec_events: RingBuf = RingBuf::pinned(1 << 20, 0);
 
 /// The loss-certificate counters: offered, dropped, submitted,
-/// runtime offers, runtime overflow. PINNED by name — same
-/// constructor law as `exec_events` above.
+/// runtime offers/overflow, wait offers/overflow. PINNED by name —
+/// same constructor law as `exec_events` above.
 #[allow(non_upper_case_globals)]
 #[map]
 static loss_stats: Array<AtomicU64> = Array::pinned(loss_slots::SLOTS, 0);
@@ -118,6 +118,14 @@ static loss_stats: Array<AtomicU64> = Array::pinned(loss_slots::SLOTS, 0);
 #[allow(non_upper_case_globals)]
 #[map]
 static runtime_ns: LruPerCpuHashMap<u32, u64> = LruPerCpuHashMap::pinned(16_384, 0);
+
+/// The wait accumulator (ZX6): per-pid runqueue-wait nanoseconds,
+/// the same LRU PERCPU shape as `runtime_ns` for the same reasons
+/// (CPU-local updates, bounded memory under churn). PINNED by name
+/// (map_names::WAIT spells the loader's string).
+#[allow(non_upper_case_globals)]
+#[map]
+static wait_ns: LruPerCpuHashMap<u32, u64> = LruPerCpuHashMap::pinned(16_384, 0);
 
 /// The ZX5 tap: sched:sched_stat_runtime. The record is
 /// `comm[16], pid i32 @16, runtime u64 @24` — byte-stable at those
@@ -165,6 +173,56 @@ pub fn sched_stat_runtime(ctx: TracePointContext) -> u32 {
             None => {
                 if runtime_ns.insert(&pid, &runtime, 0).is_err() {
                     if let Some(counter) = loss_stats.get(loss_slots::RUNTIME_OVERFLOW) {
+                        counter.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            }
+        }
+
+        0
+    }
+}
+
+/// The ZX6 tap: sched:sched_stat_wait — the runqueue wait, the
+/// data /proc does not carry (the differentiator). The record is
+/// `comm[16], pid i32 @16, delay u64 @24`, the same stat-template
+/// shape as runtime (byte-stable across 5.15/6.8/6.12/7.4; the
+/// offsets live in event::stat_offsets). The attribution law is
+/// even more load-bearing here: the event fires in the WAKER'S
+/// context (enqueue of the task that waited) — the current-task
+/// helpers would name the waker, the RECORD names the task that
+/// actually waited. The record is the only truth.
+///
+/// The gating law (the honesty lane): this tracepoint family is
+/// compiled to a NOP on kernels built without CONFIG_SCHEDSTATS,
+/// and static-key gated by kernel.sched_schedstats on kernels
+/// that build it. The userspace footer reports the silent-zero
+/// case; the probe never fabricates a wait.
+#[tracepoint(name = "sched_stat_wait", category = "sched")]
+pub fn sched_stat_wait(ctx: TracePointContext) -> u32 {
+    // SAFETY: read_at is bpf_probe_read_kernel over the
+    // tracepoint's own entry record — the verifier re-proves the
+    // bounds; the map operations are the aya-ebpf helpers' own
+    // unsafe surface (same shape as sched_stat_runtime above).
+    unsafe {
+        let Ok(pid) = ctx.read_at::<u32>(stat_offsets::PID) else {
+            return 0;
+        };
+        let Ok(delay) = ctx.read_at::<u64>(stat_offsets::VALUE) else {
+            return 0;
+        };
+
+        if let Some(counter) = loss_stats.get(loss_slots::WAIT_OFFERS) {
+            counter.fetch_add(1, Ordering::Relaxed);
+        }
+
+        match wait_ns.get_ptr_mut(&pid) {
+            Some(slot) => {
+                slot.write_volatile(slot.read_volatile().wrapping_add(delay));
+            }
+            None => {
+                if wait_ns.insert(&pid, &delay, 0).is_err() {
+                    if let Some(counter) = loss_stats.get(loss_slots::WAIT_OVERFLOW) {
                         counter.fetch_add(1, Ordering::Relaxed);
                     }
                 }

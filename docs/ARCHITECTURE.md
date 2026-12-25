@@ -51,10 +51,10 @@ both.
 | probe | milestone | what it adds |
 |---|---|---|
 | sched_process_exec | M0a (shipped) | process exec events |
-| sched_stat_runtime | ZX5 (shipped) | per-task CPU time (the RUNTIME table) |
+| sched_stat_runtime | ZX5 (shipped) | per-task CPU time (the RUNTIME column) |
+| sched_stat_wait | ZX6 (shipped) | runqueue wait (the WAIT column) |
 | sched_process_fork | M0b+ | the tree's edges |
 | sched_process_exit | M0b+ | post-mortem rows |
-| sched_stat_wait | M0c+ | runqueue wait (the WAIT column) |
 | mm_page_alloc | later | page allocation pressure |
 | block I/O | later | block I/O per cgroup (block_bio_queue lane) |
 

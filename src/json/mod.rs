@@ -54,6 +54,8 @@ pub fn status_json(
     state: PinState,
     runtime_offers: u64,
     runtime_overflow: u64,
+    wait_offers: u64,
+    wait_overflow: u64,
 ) -> String {
     let state_str = match state {
         PinState::Complete => "attached",
@@ -62,13 +64,14 @@ pub fn status_json(
     };
     // escape() wraps in quotes itself, so the framing is built by
     // concatenation (no format-string escaping games with it).
-    let mut out = String::with_capacity(160);
+    let mut out = String::with_capacity(192);
     out.push_str("{\"status\":{\"tap\":");
     out.push_str(&escape(state_str));
     out.push_str(&format!(
         ",\"offered\":{offered},\"dropped\":{dropped},\"submitted\":{submitted},\
          \"invariant_holds\":{invariant},\
-         \"runtime\":{{\"offers\":{runtime_offers},\"overflow\":{runtime_overflow}}}}}}}"
+         \"runtime\":{{\"offers\":{runtime_offers},\"overflow\":{runtime_overflow}}},\
+         \"wait\":{{\"offers\":{wait_offers},\"overflow\":{wait_overflow}}}}}}}"
     ));
     out
 }
@@ -110,7 +113,7 @@ mod tests {
 
     #[test]
     fn status_shapes() {
-        let attached = status_json(10, 1, 9, true, PinState::Complete, 500, 0);
+        let attached = status_json(10, 1, 9, true, PinState::Complete, 500, 0, 300, 2);
         assert!(attached.contains("\"tap\":\"attached\""));
         assert!(attached.contains("\"offered\":10"));
         assert!(attached.contains("\"dropped\":1"));
@@ -118,6 +121,10 @@ mod tests {
         assert!(
             attached.contains("\"runtime\":{\"offers\":500,\"overflow\":0}"),
             "the runtime honesty pair rides the status JSON: {attached}"
+        );
+        assert!(
+            attached.contains("\"wait\":{\"offers\":300,\"overflow\":2}"),
+            "the wait honesty pair rides the status JSON: {attached}"
         );
         let detached = status_json_detached();
         assert_eq!(detached, "{\"status\":{\"tap\":\"detached\"}}");

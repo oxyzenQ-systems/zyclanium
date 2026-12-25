@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The default run (ZX5 shape): the runtime table. Every
+//! The default run (ZX5+ZX6 shape): the stat table. Every
 //! `--realtime` seconds (default 1, range 1..=30) the pinned
-//! `runtime_ns` per-CPU map is aggregated (per-pid CPU-time deltas
-//! since the previous tick) and rendered as a table: PID, CPU%,
-//! RUNTIME(ms), COMM, plus the honesty footer (events counted,
-//! overflows, or the "the kernel is not firing the tracepoint"
-//! verdict). Ctrl-C (SIGINT) is the documented exit: the default
-//! handler exits with 130.
+//! `runtime_ns` and `wait_ns` per-CPU maps are aggregated (per-pid
+//! CPU-time and runqueue-wait deltas since the previous tick) and
+//! rendered as a table: PID, CPU%, RUNTIME(ms), WAIT(ms), COMM,
+//! plus the honesty footer (events counted, overflows, or the
+//! "the kernel is not firing the tracepoint" verdicts). Ctrl-C
+//! (SIGINT) is the documented exit: the default handler exits
+//! with 130.
 //!
 //! With `--verbose` the M0a exec-event stream rides between the
 //! ticks: the exec ring is drained (non-blocking; the consumer
@@ -26,11 +27,11 @@ pub fn run(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
 
 #[cfg(feature = "ebpf")]
 fn run_inner(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
-    let mut aggregator = crate::ebpf::runtime::RuntimeAggregator::new();
+    let mut aggregator = crate::ebpf::runtime::StatAggregator::new();
     let interval_ms = realtime * 1000;
     if verbose {
         eprintln!(
-            "zyclanium: runtime table every {realtime}s (Ctrl-C to stop); exec events follow each tick"
+            "zyclanium: stat table every {realtime}s (Ctrl-C to stop); exec events follow each tick"
         );
     }
     loop {
@@ -42,10 +43,7 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
                 "{}",
                 crate::ebpf::runtime::render_table(&tick.rows, interval_ms)
             );
-            println!(
-                "{}",
-                crate::ebpf::runtime::render_footer(tick.offers, tick.overflow)
-            );
+            println!("{}", crate::ebpf::runtime::render_footer(&tick));
         }
         if verbose {
             drain_exec_events();

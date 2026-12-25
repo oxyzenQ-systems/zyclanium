@@ -69,10 +69,21 @@ pub mod loss_slots {
     /// value means the per-pid rows undercount - reported by
     /// status, never hidden.
     pub const RUNTIME_OVERFLOW: u32 = 4;
+    /// The wait probe's offers (ZX6): every sched_stat_wait event
+    /// the kernel handed the tap. The sched_stat family is the
+    /// differentiator (runqueue wait is data /proc does not carry);
+    /// the same silent-zero law as RUNTIME_OFFERS applies, with a
+    /// second gate: this family compiles to a NOP when the kernel
+    /// was built without CONFIG_SCHEDSTATS, and is static-key
+    /// gated by kernel.sched_schedstats on kernels that build it.
+    pub const WAIT_OFFERS: u32 = 5;
+    /// The wait map's failed inserts (ZX6); same law as
+    /// RUNTIME_OVERFLOW.
+    pub const WAIT_OVERFLOW: u32 = 6;
     /// The array's total length (kernel-lane constant: the tap's
     /// Array::with_max_entries reads it; userspace tests assert it).
     #[allow(dead_code)]
-    pub const SLOTS: u32 = 5;
+    pub const SLOTS: u32 = 7;
 }
 
 /// The map names — the pin-name contract with the loader. The
@@ -90,6 +101,8 @@ pub mod map_names {
     pub const LOSS: &str = "loss_stats";
     /// The runtime nanoseconds per-CPU hash (ZX5).
     pub const RUNTIME: &str = "runtime_ns";
+    /// The wait nanoseconds per-CPU hash (ZX6).
+    pub const WAIT: &str = "wait_ns";
 }
 
 /// The tracepoint record offsets the probes read (the ABI contract
@@ -155,7 +168,7 @@ mod tests {
         // The runtime arm of the slot law (the ebpf crate's build
         // carries the kernel-side Array bound; this test pins the
         // userspace mirror).
-        assert_eq!(loss_slots::SLOTS, 5);
+        assert_eq!(loss_slots::SLOTS, 7);
         assert_ne!(loss_slots::OFFERED, loss_slots::DROPPED);
         assert_ne!(loss_slots::OFFERED, loss_slots::SUBMITTED);
         assert_ne!(loss_slots::DROPPED, loss_slots::SUBMITTED);
@@ -163,6 +176,11 @@ mod tests {
             loss_slots::RUNTIME_OFFERS,
             loss_slots::RUNTIME_OVERFLOW,
             "the runtime pair must be distinct slots"
+        );
+        assert_ne!(
+            loss_slots::WAIT_OFFERS,
+            loss_slots::WAIT_OVERFLOW,
+            "the wait pair must be distinct slots"
         );
         // The bound law rides the ebpf crate's Array definition
         // (SLOTS is the max_entries); the userspace mirror checks
@@ -176,6 +194,8 @@ mod tests {
             loss_slots::SUBMITTED,
             loss_slots::RUNTIME_OFFERS,
             loss_slots::RUNTIME_OVERFLOW,
+            loss_slots::WAIT_OFFERS,
+            loss_slots::WAIT_OVERFLOW,
         ];
         assert!(slots.iter().all(|s| *s < loss_slots::SLOTS));
         // The stat-offset contract: comm[16] leads every sched

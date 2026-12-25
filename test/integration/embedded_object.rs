@@ -32,12 +32,12 @@ fn embedded_object() -> &'static [u8] {
 fn embedded_object_parses_with_aya() {
     let bytes = embedded_object();
     let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
-    // The M0a+ZX5 contract: two programs, both tracepoints — the
-    // exec tap and the runtime probe.
+    // The M0a+ZX5+ZX6 contract: three programs, all tracepoints —
+    // the exec tap, the runtime probe, the wait probe.
     assert_eq!(
         parsed.programs.len(),
-        2,
-        "M0a+ZX5 ship exactly two programs, found: {:?}",
+        3,
+        "M0a+ZX5+ZX6 ship exactly three programs, found: {:?}",
         parsed.programs.keys().collect::<Vec<_>>()
     );
     assert!(
@@ -48,7 +48,11 @@ fn embedded_object_parses_with_aya() {
         parsed.programs.contains_key("sched_stat_runtime"),
         "the runtime program must be present"
     );
-    // The three maps, by their ELF names.
+    assert!(
+        parsed.programs.contains_key("sched_stat_wait"),
+        "the wait program must be present"
+    );
+    // The four maps, by their ELF names.
     let map_names: Vec<&str> = parsed.maps.keys().map(|s| s.as_str()).collect();
     assert!(
         map_names.contains(&"exec_events"),
@@ -61,6 +65,10 @@ fn embedded_object_parses_with_aya() {
     assert!(
         map_names.contains(&"runtime_ns"),
         "runtime_ns map missing, found: {map_names:?}"
+    );
+    assert!(
+        map_names.contains(&"wait_ns"),
+        "wait_ns map missing, found: {map_names:?}"
     );
 }
 
@@ -76,7 +84,7 @@ fn embedded_object_parses_with_aya() {
 fn all_maps_declare_pinning_by_name() {
     let bytes = embedded_object();
     let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
-    for name in ["exec_events", "loss_stats", "runtime_ns"] {
+    for name in ["exec_events", "loss_stats", "runtime_ns", "wait_ns"] {
         let map = parsed
             .maps
             .get(name)
@@ -89,25 +97,28 @@ fn all_maps_declare_pinning_by_name() {
     }
 }
 
-/// The ZX5 map-type contract: runtime_ns must be an LRU PERCPU
-/// hash — the shape the aggregator's per-CPU sum and the honesty
-/// lane's overflow semantics depend on. A plain hash or a plain
-/// percpu hash here is a silent-undercount regression.
+/// The ZX5+ZX6 map-type contract: runtime_ns and wait_ns must be
+/// LRU PERCPU hashes — the shape the aggregator's per-CPU sum and
+/// the honesty lane's overflow semantics depend on. A plain hash
+/// or a plain percpu hash here is a silent-undercount regression.
 #[test]
-fn runtime_map_is_lru_percpu_hash() {
+fn stat_maps_are_lru_percpu_hash() {
     let bytes = embedded_object();
     let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
-    let map = parsed.maps.get("runtime_ns").expect("runtime_ns");
-    let kind = map.map_type();
-    // bpf_map_type::BPF_MAP_TYPE_LRU_PERCPU_HASH == 10 (the UAPI
-    // stable enum value: UNSPEC 0, HASH 1, ARRAY 2, PROG_ARRAY 3,
-    // PERF_EVENT_ARRAY 4, PERCPU_HASH 5, PERCPU_ARRAY 6,
-    // STACK_TRACE 7, CGROUP_ARRAY 8, LRU_HASH 9, LRU_PERCPU_HASH
-    // 10; aya-obj's map_type() answers the raw u32).
-    assert_eq!(
-        kind, 10,
-        "runtime_ns must be BPF_MAP_TYPE_LRU_PERCPU_HASH (10), got {kind}"
-    );
+    for name in ["runtime_ns", "wait_ns"] {
+        let map = parsed.maps.get(name).unwrap_or_else(|| panic!("{name}"));
+        let kind = map.map_type();
+        // bpf_map_type::BPF_MAP_TYPE_LRU_PERCPU_HASH == 10 (the
+        // UAPI stable enum value: UNSPEC 0, HASH 1, ARRAY 2,
+        // PROG_ARRAY 3, PERF_EVENT_ARRAY 4, PERCPU_HASH 5,
+        // PERCPU_ARRAY 6, STACK_TRACE 7, CGROUP_ARRAY 8, LRU_HASH
+        // 9, LRU_PERCPU_HASH 10; aya-obj's map_type() answers the
+        // raw u32).
+        assert_eq!(
+            kind, 10,
+            "{name} must be BPF_MAP_TYPE_LRU_PERCPU_HASH (10), got {kind}"
+        );
+    }
 }
 
 #[test]

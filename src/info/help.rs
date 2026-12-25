@@ -112,14 +112,15 @@ const DEFAULT_RUN: Block = Block {
     topic: None,
     synopsis: "zyclanium",
     lines: &[
-        "The default run: the runtime table (ZX5) - per-task CPU time",
-        "aggregated from the sched_stat_runtime tap every --realtime",
-        "seconds: PID, CPU%, RUNTIME(ms), COMM, plus the honesty",
-        "footer. -v adds the exec-event stream after each tick.",
+        "The default run: the stat table (ZX5+ZX6) - per-task CPU time",
+        "and runqueue wait (the data /proc does not carry), aggregated",
+        "from sched_stat_runtime + sched_stat_wait every --realtime",
+        "seconds: PID, CPU%, RUNTIME(ms), WAIT(ms), COMM, plus the",
+        "honesty footer. -v adds the exec-event stream after each tick.",
         "Needs the tap attached. Ctrl-C stops (exit 130).",
     ],
     examples: &[
-        ("the runtime table, 1s ticks", "zyclanium"),
+        ("the stat table, 1s ticks", "zyclanium"),
         ("5s ticks with the exec stream", "zyclanium -v --realtime 5"),
     ],
 };

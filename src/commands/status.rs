@@ -46,11 +46,12 @@ pub fn status(cli: &Cli) -> Result<i32> {
     // a kernel-side accounting bug — reported, never hidden.
     let invariant = offered == submitted.wrapping_add(dropped);
 
-    // The runtime lane's honesty pair (ZX5): offers and map
-    // overflows. The same read-error degradation as the table: a
-    // broken counter read renders 0 and the invariant line stays
-    // honest about what it could read.
-    let (rt_offers, rt_overflow) = read_runtime_counters();
+    // The stat lanes' honesty pairs (ZX5+ZX6): offers and map
+    // overflows per lane. The same read-error degradation as the
+    // table: a broken counter read renders 0 and the invariant
+    // line stays honest about what it could read.
+    let (rt_offers, rt_overflow) = read_stat_counters();
+    let (wait_offers, wait_overflow) = read_wait_counters();
 
     if cli.print_json {
         let json = crate::json::status_json(
@@ -61,12 +62,15 @@ pub fn status(cli: &Cli) -> Result<i32> {
             state,
             rt_offers,
             rt_overflow,
+            wait_offers,
+            wait_overflow,
         );
         println!("{json}");
     } else {
         println!("tap: attached (pins under {})", crate::ebpf::PIN_DIR);
         println!("events: offered={offered} submitted={submitted} dropped={dropped}");
         println!("runtime: offers={rt_offers} overflow={rt_overflow}");
+        println!("wait: offers={wait_offers} overflow={wait_overflow}");
         if dropped > 0 {
             println!(
                 "loss certificate: {dropped} events were dropped (the reader lagged the kernel); \
@@ -109,7 +113,7 @@ fn read_counters() -> Result<(u64, u64, u64)> {
 /// (0, 0) with the table still rendered — the counters are the
 /// footer, not the gate.
 #[cfg(feature = "ebpf")]
-fn read_runtime_counters() -> (u64, u64) {
+fn read_stat_counters() -> (u64, u64) {
     (
         crate::ebpf::loader::read_loss_slot(loss_slots::RUNTIME_OFFERS).unwrap_or(0),
         crate::ebpf::loader::read_loss_slot(loss_slots::RUNTIME_OVERFLOW).unwrap_or(0),
@@ -117,6 +121,20 @@ fn read_runtime_counters() -> (u64, u64) {
 }
 
 #[cfg(not(feature = "ebpf"))]
-fn read_runtime_counters() -> (u64, u64) {
+fn read_stat_counters() -> (u64, u64) {
     unreachable!("the dormant lane returned before the runtime counters")
+}
+
+/// The wait honesty pair (full lane); same degradation law.
+#[cfg(feature = "ebpf")]
+fn read_wait_counters() -> (u64, u64) {
+    (
+        crate::ebpf::loader::read_loss_slot(loss_slots::WAIT_OFFERS).unwrap_or(0),
+        crate::ebpf::loader::read_loss_slot(loss_slots::WAIT_OVERFLOW).unwrap_or(0),
+    )
+}
+
+#[cfg(not(feature = "ebpf"))]
+fn read_wait_counters() -> (u64, u64) {
+    unreachable!("the dormant lane returned before the wait counters")
 }

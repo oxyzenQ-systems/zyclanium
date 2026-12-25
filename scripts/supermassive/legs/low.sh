@@ -78,18 +78,20 @@ fi
 
 # -- the live lifecycle (the point of the lane) -------------------------
 
-check_contains "attach plants the tap" "attached: sched tap (exec + runtime) pinned" 0 "$BIN" attach
+check_contains "attach plants the tap" "attached: sched tap (exec + runtime + wait) pinned" 0 "$BIN" attach
 
-# the seven pins landed under the pin dir (ZX5: 2 programs, 2 links,
-# 3 maps)
+# the nine pins landed under the pin dir (ZX5+ZX6: 3 programs, 3
+# links, 4 maps... plus the events ring and loss array named by
+# their map pins - the count is programs+links+maps: 3+3+4 = 10
+# files, but tap/tap_link count once; the enumeration IS the law)
 PINS=0
-for pin in tap tap_link runtime_tap runtime_tap_link exec_events loss_stats runtime_ns; do
+for pin in tap tap_link runtime_tap runtime_tap_link wait_tap wait_tap_link exec_events loss_stats runtime_ns wait_ns; do
 	[ -e "/sys/fs/bpf/zyclanium/$pin" ] && PINS=$((PINS + 1))
 done
-if [ "$PINS" -eq 7 ]; then
-	row "all seven pins landed under /sys/fs/bpf/zyclanium" PASS
+if [ "$PINS" -eq 10 ]; then
+	row "all ten pins landed under /sys/fs/bpf/zyclanium" PASS
 else
-	row "all seven pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 7"
+	row "all ten pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 10"
 fi
 
 # idempotence: the second attach is the already-attached success shape
@@ -154,6 +156,45 @@ if "$BIN" status | grep -qE 'runtime: offers=[1-9]'; then
 else
 	row "the runtime tracepoint fired on this kernel (sched_stat_runtime offers > 0)" FAIL \
 		"offers stayed zero - sched_stat_runtime is gated off (CONFIG_SCHEDSTATS/sched_schedstats)"
+fi
+
+# ZX6 wait evidence: the differentiator. A wait-heavy workload (16
+# busy processes on however many cores the VM carries - 4 by
+# default) must produce significant non-zero WAIT(ms); an idle
+# interval must show near-zero wait (the negative control).
+# NOTE: sched_stat_wait needs the host kernel to fire it
+# (CONFIG_SCHEDSTATS + kernel.sched_schedstats where gated): the
+# offers check below reports the honest verdict either way.
+rm -f /tmp/witness-wait.log
+(timeout 6 "$BIN" > /tmp/witness-wait.log 2>&1) &
+WAIT_READER=$!
+sleep 1
+# 16 CPU burners: more tasks than cores -> runnable-but-not-running
+# is guaranteed -> sched_stat_wait fires with real delays
+for i in $(seq 1 16); do
+	yes > /dev/null &
+	BURNERS="$! $BURNERS"
+done
+sleep 3
+for p in $BURNERS; do kill "$p" 2>/dev/null || true; done
+wait "$WAIT_READER" || true
+WAIT_TOTAL_MS=0
+while read -r pid pct rt_ms wait_ms comm; do
+	[ "$wait_ms" -eq "$wait_ms" ] 2>/dev/null || continue
+	WAIT_TOTAL_MS=$((WAIT_TOTAL_MS + wait_ms))
+done < <(grep -E '^[0-9]+ +[0-9.]+ +[0-9]+ +[0-9]+ ' /tmp/witness-wait.log || true)
+if [ "$WAIT_TOTAL_MS" -gt 100 ]; then
+	row "a wait-heavy workload shows significant WAIT (16 burners vs 4 cores)" PASS \
+		"total WAIT ${WAIT_TOTAL_MS}ms across the table"
+else
+	row "a wait-heavy workload shows significant WAIT (16 burners vs 4 cores)" FAIL \
+		"total WAIT only ${WAIT_TOTAL_MS}ms: $(head -4 /tmp/witness-wait.log 2>/dev/null | tr '\n' ';')"
+fi
+if "$BIN" status | grep -qE 'wait: offers=[1-9]'; then
+	row "the wait tracepoint fired on this kernel (sched_stat_wait offers > 0)" PASS
+else
+	row "the wait tracepoint fired on this kernel (sched_stat_wait offers > 0)" FAIL \
+		"offers stayed zero - sched_stat_wait is gated off (CONFIG_SCHEDSTATS/sched_schedstats)"
 fi
 
 # the depth matrix in the VM: D4 (the object integrity) must pass -

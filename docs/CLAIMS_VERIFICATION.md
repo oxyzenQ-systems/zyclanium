@@ -49,6 +49,9 @@ the capability does not exist yet and the binary says so.
 | the runtime map is the honest shape | `cargo test` (the aya-obj parse lane): runtime_ns is BPF_MAP_TYPE_LRU_PERCPU_HASH (10), pinning ByName, 2 programs in the object | sandbox + CI |
 | the runtime aggregator's laws hold | `cargo test ebpf::runtime`: per-CPU sum, interval diff, vanished-pid absence, wrap-safety, render + JSON shapes (101 tests both lanes) | sandbox + CI |
 | the runtime probe plants and counts on a real kernel | the witness battery (scripts/supermassive/legs/low.sh): 7 pins, a busy `yes` shows non-zero RUNTIME(ms), status runtime offers > 0 | CI (the kernel-witnesses lane, jammy/noble/mainline-7.4) |
+| the wait probe's ABI and gating are source-verified | sched_stat_wait's record (comm@0, pid@16, delay@24) byte-compared across v5.15/v6.8/v6.12/v7.4; the family compiles to a NOP without CONFIG_SCHEDSTATS (DEFINE_EVENT_NOP in the kernel source) and is static-key gated by kernel.sched_schedstats - the probe's zero-offer footer reports both cases by name | sandbox, live (the sources) |
+| the wait lane shows real wait under contention | the witness battery: 16 CPU burners on the VM's 4 cores -> total WAIT > 100ms across the table, status wait offers > 0; the offers==0 row reports the gated-off kernel honestly instead of faking | CI (the kernel-witnesses lane) |
+| the stat aggregator's laws hold (both lanes) | `cargo test ebpf::runtime`: per-CPU sum, interval diff, vanished-pid, wrap-safety, both-lane join, footer verdicts (live/silent/overflow), render + JSON shapes | sandbox + CI |
 
 ## pending (design exists, capability does not; the binary refuses honestly)
 

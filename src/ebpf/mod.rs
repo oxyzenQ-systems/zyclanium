@@ -42,6 +42,7 @@ pub fn pin_state() -> PinState {
         pins::EVENTS,
         pins::LOSS,
         pins::RUNTIME,
+        pins::WAIT,
     ];
     let present = names.iter().filter(|n| pin_dir.join(n).exists()).count();
     match present {
@@ -80,6 +81,12 @@ pub mod pins {
     /// The runtime probe's link pin (ZX5); same dormant-lane note.
     #[allow(dead_code)]
     pub const RUNTIME_LINK: &str = "runtime_tap_link";
+    /// The wait probe's program pin (ZX6); same dormant-lane note.
+    #[allow(dead_code)]
+    pub const WAIT_PROGRAM: &str = "wait_tap";
+    /// The wait probe's link pin (ZX6); same dormant-lane note.
+    #[allow(dead_code)]
+    pub const WAIT_LINK: &str = "wait_tap_link";
     /// The events ringbuf pin.
     pub const EVENTS: &str = "exec_events";
     /// The loss-certificate array pin.
@@ -87,6 +94,9 @@ pub mod pins {
     /// The runtime per-CPU hash pin (ZX5); same dormant-lane note.
     #[allow(dead_code)]
     pub const RUNTIME: &str = "runtime_ns";
+    /// The wait per-CPU hash pin (ZX6); same dormant-lane note.
+    #[allow(dead_code)]
+    pub const WAIT: &str = "wait_ns";
 }
 
 /// Which eBPF lane this binary carries.
@@ -148,6 +158,7 @@ pub fn attach_pair(prog_name: &str) -> (&'static str, &'static str) {
     match prog_name {
         event::PROGRAM_NAME => (event::TRACEPOINT_CATEGORY, event::TRACEPOINT_EVENT),
         "sched_stat_runtime" => ("sched", "sched_stat_runtime"),
+        "sched_stat_wait" => ("sched", "sched_stat_wait"),
         other => panic!("attach_pair: no tracepoint pair for program {other:?}"),
     }
 }
@@ -241,5 +252,8 @@ mod tests {
         assert_eq!(pins::RUNTIME_PROGRAM, "runtime_tap");
         assert_eq!(pins::RUNTIME_LINK, "runtime_tap_link");
         assert_eq!(pins::RUNTIME, "runtime_ns");
+        assert_eq!(pins::WAIT_PROGRAM, "wait_tap");
+        assert_eq!(pins::WAIT_LINK, "wait_tap_link");
+        assert_eq!(pins::WAIT, "wait_ns");
     }
 }

@@ -112,10 +112,16 @@ const DEFAULT_RUN: Block = Block {
     topic: None,
     synopsis: "zyclanium",
     lines: &[
-        "The default run: stream process exec events from the kernel tap",
-        "(tgid, pid, cgroup id, comm) until Ctrl-C. Needs the tap attached.",
+        "The default run: the runtime table (ZX5) - per-task CPU time",
+        "aggregated from the sched_stat_runtime tap every --realtime",
+        "seconds: PID, CPU%, RUNTIME(ms), COMM, plus the honesty",
+        "footer. -v adds the exec-event stream after each tick.",
+        "Needs the tap attached. Ctrl-C stops (exit 130).",
     ],
-    examples: &[("stream the kernel tap", "zyclanium")],
+    examples: &[
+        ("the runtime table, 1s ticks", "zyclanium"),
+        ("5s ticks with the exec stream", "zyclanium -v --realtime 5"),
+    ],
 };
 
 const TAP_BLOCKS: &[Block] = &[

@@ -46,20 +46,48 @@ both.
   dropped must hold; a drop is counted in the kernel, never
   hidden in userspace
 
-## the future probe family (named, pending, NOT claimed)
+## the probe family (one per milestone, verified before the next)
 
 | probe | milestone | what it adds |
 |---|---|---|
 | sched_process_exec | M0a (shipped) | process exec events |
+| sched_stat_runtime | ZX5 (shipped) | per-task CPU time (the RUNTIME table) |
 | sched_process_fork | M0b+ | the tree's edges |
 | sched_process_exit | M0b+ | post-mortem rows |
-| sched_stat_runtime | M0c+ | per-task CPU time |
 | sched_stat_wait | M0c+ | runqueue wait (the WAIT column) |
 | mm_page_alloc | later | page allocation pressure |
-| block_rq_complete | later | block I/O per process |
+| block I/O | later | block I/O per cgroup (block_bio_queue lane) |
 
 every probe lands with the same discipline: one tracepoint,
 end-to-end, verified, before the next.
+
+## the ZX5 runtime lane (shipped)
+
+the `sched_stat_runtime` tracepoint fires on every CFS accounting
+update with `comm[16], pid i32 @16, runtime u64 @24` — the offsets
+verified byte-identical against the real kernel sources 5.15, 6.8,
+6.12 and 7.4 (5.15 carries a trailing vruntime field 6.1+ dropped;
+it is never read). the probe reads the RECORD's pid (not the
+current-task helper: the event can fire against a remote task on
+another CPU's tick, where the helper would name the wrong process)
+and accumulates into `runtime_ns`, an LRU PERCPU hash
+(pid -> u64 ns, 16384 rows). per-CPU is the correctness core: each
+CPU updates only its own slot, so there is no cross-CPU
+lost-update window; the userspace aggregator (src/ebpf/runtime.rs)
+sums the per-CPU rows and diffs against the previous tick.
+
+the honesty pair rides the loss array: RUNTIME_OFFERS (every event
+the kernel offered — zero on a busy host means the kernel is not
+firing the tracepoint: CONFIG_SCHEDSTATS off, or
+kernel.sched_schedstats=0 where the static key gates it) and
+RUNTIME_OVERFLOW (map inserts that could not land; the rows
+undercount by exactly that count). both surface in `status` (text
+and --print-json) and the table's footer.
+
+the attribution scope, honestly: the runtime map is keyed by pid
+(the task id), not tgid — the kernel tracepoint record carries pid
+only. the table renders one row per task; thread grouping (the
+tree view) is the fork/exit lane's (ZX7) job, not guessed here.
 
 ## the adaptive engine (design goal, honestly labeled)
 

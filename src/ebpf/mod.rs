@@ -10,6 +10,12 @@
 pub mod event;
 #[cfg(feature = "ebpf")]
 pub mod loader;
+// The dormant lane never drives the aggregator (its run arm
+// refuses before the first tick), so the whole module is test-only
+// there — the attr keeps the dormant dead-code lint quiet while
+// every lane still compiles and runs the unit tests.
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
+pub mod runtime;
 
 /// The public pin-state triage (filesystem-only: no aya needed, so
 /// it lives outside the feature gate — doctor/status must work in
@@ -30,7 +36,13 @@ pub fn pin_state() -> PinState {
     if !pin_dir.exists() {
         return PinState::Empty;
     }
-    let names = [pins::PROGRAM, pins::LINK, pins::EVENTS, pins::LOSS];
+    let names = [
+        pins::PROGRAM,
+        pins::LINK,
+        pins::EVENTS,
+        pins::LOSS,
+        pins::RUNTIME,
+    ];
     let present = names.iter().filter(|n| pin_dir.join(n).exists()).count();
     match present {
         0 => PinState::Empty,
@@ -54,15 +66,27 @@ pub const PIN_DIR: &str = "/sys/fs/bpf/zyclanium";
 mod prebuilt;
 
 pub mod pins {
-    /// The eBPF program pin.
+    /// The eBPF program pins (one per attached program; the exec
+    /// tap keeps its M0a name).
     pub const PROGRAM: &str = "tap";
-    /// The bpf_link pin (what keeps the tap firing after attach
+    /// The bpf_link pins (what keeps each tap firing after attach
     /// exits — the daemonless contract).
     pub const LINK: &str = "tap_link";
+    /// The runtime probe's program pin (ZX5). The loader is the
+    /// one reader; the dormant lane compiles this module without
+    /// it, so the allow keeps that lane's dead-code lint quiet.
+    #[allow(dead_code)]
+    pub const RUNTIME_PROGRAM: &str = "runtime_tap";
+    /// The runtime probe's link pin (ZX5); same dormant-lane note.
+    #[allow(dead_code)]
+    pub const RUNTIME_LINK: &str = "runtime_tap_link";
     /// The events ringbuf pin.
     pub const EVENTS: &str = "exec_events";
     /// The loss-certificate array pin.
     pub const LOSS: &str = "loss_stats";
+    /// The runtime per-CPU hash pin (ZX5); same dormant-lane note.
+    #[allow(dead_code)]
+    pub const RUNTIME: &str = "runtime_ns";
 }
 
 /// Which eBPF lane this binary carries.
@@ -111,6 +135,21 @@ fn parse_kernel_version(release: &str) -> Option<(u32, u32)> {
     let major: u32 = parts.next()?.parse().ok()?;
     let minor: u32 = parts.next()?.parse().ok()?;
     Some((major, minor))
+}
+
+/// The tracepoint attach pair for one program name — the loader's
+/// single mapping from an ELF symbol to its (category, event).
+/// Unknown names are a programming error and refuse loudly.
+/// (The dormant lane compiles the module without the loader: the
+/// allow keeps the dormant build's dead-code lint quiet.)
+#[allow(dead_code)]
+#[cfg(feature = "ebpf")]
+pub fn attach_pair(prog_name: &str) -> (&'static str, &'static str) {
+    match prog_name {
+        event::PROGRAM_NAME => (event::TRACEPOINT_CATEGORY, event::TRACEPOINT_EVENT),
+        "sched_stat_runtime" => ("sched", "sched_stat_runtime"),
+        other => panic!("attach_pair: no tracepoint pair for program {other:?}"),
+    }
 }
 
 /// BTF presence: /sys/kernel/btf/vmlinux (the tracepoint program
@@ -199,5 +238,8 @@ mod tests {
         assert_eq!(pins::LINK, "tap_link");
         assert_eq!(pins::EVENTS, "exec_events");
         assert_eq!(pins::LOSS, "loss_stats");
+        assert_eq!(pins::RUNTIME_PROGRAM, "runtime_tap");
+        assert_eq!(pins::RUNTIME_LINK, "runtime_tap_link");
+        assert_eq!(pins::RUNTIME, "runtime_ns");
     }
 }

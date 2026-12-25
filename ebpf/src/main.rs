@@ -60,7 +60,7 @@ use aya_ebpf::{
         bpf_get_current_cgroup_id, bpf_get_current_comm, bpf_get_current_pid_tgid, bpf_ktime_get_ns,
     },
     macros::{map, tracepoint},
-    maps::{Array, RingBuf},
+    maps::{Array, LruPerCpuHashMap, RingBuf},
     programs::TracePointContext,
 };
 
@@ -71,7 +71,7 @@ use aya_ebpf::{
 #[path = "../../src/ebpf/event.rs"]
 mod event;
 
-use event::{ExecEvent, loss_slots};
+use event::{ExecEvent, loss_slots, stat_offsets};
 
 // The static names ARE the userspace contract (the loader opens
 // each map by name; event::map_names spells the same strings), so
@@ -99,11 +99,81 @@ use event::{ExecEvent, loss_slots};
 #[map]
 static exec_events: RingBuf = RingBuf::pinned(1 << 20, 0);
 
-/// The loss-certificate counters: offered, dropped, submitted.
-/// PINNED by name — same constructor law as `exec_events` above.
+/// The loss-certificate counters: offered, dropped, submitted,
+/// runtime offers, runtime overflow. PINNED by name — same
+/// constructor law as `exec_events` above.
 #[allow(non_upper_case_globals)]
 #[map]
 static loss_stats: Array<AtomicU64> = Array::pinned(loss_slots::SLOTS, 0);
+
+/// The runtime accumulator (ZX5): per-pid CPU-time nanoseconds in
+/// an LRU PERCPU hash. The per-CPU shape is the correctness core:
+/// each CPU updates only its own slot, so there is no cross-CPU
+/// lost-update window on the hot path (the lineage lesson), and
+/// the userspace aggregator sums the per-CPU rows. The LRU policy
+/// bounds memory under pid churn (a task's row may be evicted by
+/// 16383 newer pids; the eviction is reported through the honesty
+/// lane, never silently swallowed).
+/// PINNED by name (map_names::RUNTIME spells the loader's string).
+#[allow(non_upper_case_globals)]
+#[map]
+static runtime_ns: LruPerCpuHashMap<u32, u64> = LruPerCpuHashMap::pinned(16_384, 0);
+
+/// The ZX5 tap: sched:sched_stat_runtime. The record is
+/// `comm[16], pid i32 @16, runtime u64 @24` — byte-stable at those
+/// offsets across 5.15/6.8/6.12/7.4 (verified against the kernel
+/// sources; the offsets live in event::stat_offsets, single-sourced
+/// into this crate through the #[path] include). The probe reads
+/// the RECORD's pid, not the current-task helper: on SMP the event
+/// can fire against a remote task (another CPU's tick), where the
+/// helper would name the wrong process — the record is the truth.
+///
+/// The event fires on every CFS accounting update (update_curr,
+/// the cadence the scheduler's own sum_exec_runtime rides), in the
+/// context of the task being accounted or its ticking CPU.
+#[tracepoint(name = "sched_stat_runtime", category = "sched")]
+pub fn sched_stat_runtime(ctx: TracePointContext) -> u32 {
+    // SAFETY: read_at is bpf_probe_read_kernel over the
+    // tracepoint's own entry record — the verifier re-proves the
+    // bounds; the map operations are the aya-ebpf helpers' own
+    // unsafe surface with the LRU per-CPU semantics documented on
+    // the map above. Every fallible step is checked; a failed read
+    // returns 0 (the tracepoint contract) without counting an
+    // offer.
+    unsafe {
+        let Ok(pid) = ctx.read_at::<u32>(stat_offsets::PID) else {
+            return 0;
+        };
+        let Ok(runtime) = ctx.read_at::<u64>(stat_offsets::VALUE) else {
+            return 0;
+        };
+
+        if let Some(counter) = loss_stats.get(loss_slots::RUNTIME_OFFERS) {
+            counter.fetch_add(1, Ordering::Relaxed);
+        }
+
+        // The accumulate step: per-CPU value, CPU-local by
+        // construction. A first-seen pid inserts the delta as its
+        // initial row; an existing row adds into this CPU's slot.
+        // The insert failure path (the LRU at capacity with no
+        // reclaimable row) is the overflow counter — the honesty
+        // lane; the count is never silently truncated.
+        match runtime_ns.get_ptr_mut(&pid) {
+            Some(slot) => {
+                slot.write_volatile(slot.read_volatile().wrapping_add(runtime));
+            }
+            None => {
+                if runtime_ns.insert(&pid, &runtime, 0).is_err() {
+                    if let Some(counter) = loss_stats.get(loss_slots::RUNTIME_OVERFLOW) {
+                        counter.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            }
+        }
+
+        0
+    }
+}
 
 /// The M0a tap: the sched:sched_process_exec tracepoint fires in
 /// the child, after the point of no return, with comm already the

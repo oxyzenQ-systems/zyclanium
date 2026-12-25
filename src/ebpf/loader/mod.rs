@@ -98,68 +98,27 @@ pub fn attach(verbose: bool) -> Result<String> {
             ))
         })?;
 
-    // Take the program by its ELF name, load, attach, pin the link
-    // first, then the program (the chain's proven order).
-    let program: &mut TracePoint = ebpf
-        .program_mut(event::PROGRAM_NAME)
-        .ok_or_else(|| {
-            fail(pin_dir);
-            Error::runtime(format!(
-                "attach refused: the object carries no '{}' program",
-                event::PROGRAM_NAME
-            ))
-        })
-        .and_then(|p| {
-            p.try_into().map_err(|e| {
-                fail(pin_dir);
-                Error::runtime(format!(
-                    "attach refused: '{}' is not a tracepoint program: {e}",
-                    event::PROGRAM_NAME
-                ))
-            })
-        })?;
-    program.load().map_err(|e| {
-        fail(pin_dir);
-        Error::runtime(format!(
-            "attach refused: the verifier rejected the program: {e}"
-        ))
-    })?;
-    let link_id = program
-        .attach(event::TRACEPOINT_CATEGORY, event::TRACEPOINT_EVENT)
-        .map_err(|e| {
-            fail(pin_dir);
-            Error::runtime(format!(
-                "attach refused: cannot attach to {}:{}: {e}",
-                event::TRACEPOINT_CATEGORY,
-                event::TRACEPOINT_EVENT
-            ))
-        })?;
-    let link = program.take_link(link_id).map_err(|e| {
-        fail(pin_dir);
-        Error::runtime(format!("attach refused: cannot take the link: {e}"))
-    })?;
-    let fd_link: FdLink = link.try_into().map_err(|e| {
-        fail(pin_dir);
-        Error::runtime(format!(
-            "attach refused: the tracepoint link is not fd-backed (cannot pin): {e}"
-        ))
-    })?;
-    let link_pin = pin_dir.join(pins::LINK);
-    fd_link.pin(&link_pin).map_err(|e| {
-        fail(pin_dir);
-        Error::runtime(format!("attach refused: the link pin failed: {e}"))
-    })?;
-    let prog_pin = pin_dir.join(pins::PROGRAM);
-    program.pin(&prog_pin).map_err(|e| {
-        fail(pin_dir);
-        Error::runtime(format!("attach refused: the program pin failed: {e}"))
-    })?;
+    // The probe family: (program name, pin stem for link+program).
+    // Every probe rides the same load-attach-pin chain; a failure
+    // of any one fails the whole plant (the fail protocol sweeps).
+    let probes = [
+        (event::PROGRAM_NAME, "tap", "tap_link"),
+        (
+            "sched_stat_runtime",
+            pins::RUNTIME_PROGRAM,
+            pins::RUNTIME_LINK,
+        ),
+    ];
+    for (prog_name, prog_pin, link_pin) in probes {
+        attach_one(&mut ebpf, prog_name, pin_dir, prog_pin, link_pin)?;
+    }
 
     // The maps are already pinned (default_map_pin_directory +
     // PIN_BY_NAME); verify they landed, or fail the whole plant.
     for (name, pin) in [
         (event::map_names::EVENTS, pins::EVENTS),
         (event::map_names::LOSS, pins::LOSS),
+        (event::map_names::RUNTIME, pins::RUNTIME),
     ] {
         if !pin_dir.join(pin).exists() {
             fail(pin_dir);
@@ -175,11 +134,77 @@ pub fn attach(verbose: bool) -> Result<String> {
     // and the default run never need sudo.
     chown_pins_to_invoking_user(pin_dir);
 
-    Ok(format!(
-        "attached: {}:{} tap pinned under {PIN_DIR} (program, link, 2 maps)",
-        event::TRACEPOINT_CATEGORY,
-        event::TRACEPOINT_EVENT
-    ))
+    Ok(
+        "attached: sched tap (exec + runtime) pinned under {PIN_DIR} (2 programs, 2 links, 3 maps)"
+            .to_string(),
+    )
+}
+
+/// One probe's load-attach-pin chain: take the program by ELF name,
+/// load it, attach the tracepoint, pin the link FIRST, then the
+/// program. Shared by every probe in the family so the order law
+/// cannot drift between them.
+fn attach_one(
+    ebpf: &mut aya::Ebpf,
+    prog_name: &str,
+    pin_dir: &Path,
+    prog_pin: &str,
+    link_pin: &str,
+) -> Result<()> {
+    let (category, event_name) = super::attach_pair(prog_name);
+    let program: &mut TracePoint = ebpf
+        .program_mut(prog_name)
+        .ok_or_else(|| {
+            fail(pin_dir);
+            Error::runtime(format!(
+                "attach refused: the object carries no '{prog_name}' program"
+            ))
+        })
+        .and_then(|p| {
+            p.try_into().map_err(|e| {
+                fail(pin_dir);
+                Error::runtime(format!(
+                    "attach refused: '{prog_name}' is not a tracepoint program: {e}"
+                ))
+            })
+        })?;
+    program.load().map_err(|e| {
+        fail(pin_dir);
+        Error::runtime(format!(
+            "attach refused: the verifier rejected {prog_name}: {e}"
+        ))
+    })?;
+    let link_id = program.attach(category, event_name).map_err(|e| {
+        fail(pin_dir);
+        Error::runtime(format!(
+            "attach refused: cannot attach {prog_name} to {category}:{event_name}: {e}"
+        ))
+    })?;
+    let link = program.take_link(link_id).map_err(|e| {
+        fail(pin_dir);
+        Error::runtime(format!(
+            "attach refused: cannot take the {prog_name} link: {e}"
+        ))
+    })?;
+    let fd_link: FdLink = link.try_into().map_err(|e| {
+        fail(pin_dir);
+        Error::runtime(format!(
+            "attach refused: the {prog_name} link is not fd-backed (cannot pin): {e}"
+        ))
+    })?;
+    fd_link.pin(pin_dir.join(link_pin)).map_err(|e| {
+        fail(pin_dir);
+        Error::runtime(format!(
+            "attach refused: the {prog_name} link pin failed: {e}"
+        ))
+    })?;
+    program.pin(pin_dir.join(prog_pin)).map_err(|e| {
+        fail(pin_dir);
+        Error::runtime(format!(
+            "attach refused: the {prog_name} program pin failed: {e}"
+        ))
+    })?;
+    Ok(())
 }
 
 /// Detach: sweep every pin, link first. Interrupt-safe by ordering:

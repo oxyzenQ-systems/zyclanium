@@ -239,7 +239,7 @@ battery - the strict 2-minute local cap), `test`, `clean`, `fmt`,
 
 ```bash
 sudo zyclanium attach          # plant the tap (pins + link, exits)
-zyclanium                     # stream exec events until Ctrl-C
+zyclanium                     # the runtime table until Ctrl-C (ZX5)
 sudo zyclanium detach         # sweep every pin, verify clean
 zyclanium status              # tap state, counter, loss certificate
 zyclanium doctor              # can this host run the tap? evidence-named

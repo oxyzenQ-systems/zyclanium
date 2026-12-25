@@ -57,10 +57,22 @@ pub mod loss_slots {
     pub const DROPPED: u32 = 1;
     /// Events successfully submitted to the ringbuf.
     pub const SUBMITTED: u32 = 2;
+    /// The runtime probe's offers: every sched_stat_runtime event
+    /// the kernel handed the tap, before any map decision. The
+    /// denominator of the runtime lane's honesty: a zero here with
+    /// a busy host means the kernel does not fire the tracepoint
+    /// (CONFIG_SCHEDSTATS off, or kernel.sched_schedstats=0 on
+    /// kernels that gate it), never "no process ran".
+    pub const RUNTIME_OFFERS: u32 = 3;
+    /// The runtime map's failed inserts: the LRU per-CPU hash was
+    /// full at capacity and an update could not land. A non-zero
+    /// value means the per-pid rows undercount - reported by
+    /// status, never hidden.
+    pub const RUNTIME_OVERFLOW: u32 = 4;
     /// The array's total length (kernel-lane constant: the tap's
     /// Array::with_max_entries reads it; userspace tests assert it).
     #[allow(dead_code)]
-    pub const SLOTS: u32 = 3;
+    pub const SLOTS: u32 = 5;
 }
 
 /// The map names — the pin-name contract with the loader. The
@@ -76,6 +88,34 @@ pub mod map_names {
     pub const EVENTS: &str = "exec_events";
     /// The loss/stats counter array.
     pub const LOSS: &str = "loss_stats";
+    /// The runtime nanoseconds per-CPU hash (ZX5).
+    pub const RUNTIME: &str = "runtime_ns";
+}
+
+/// The tracepoint record offsets the probes read (the ABI contract
+/// with the kernel's tracepoint entries, verified against the real
+/// kernel sources 5.15, 6.8, 6.12 and 7.4 — see docs/ARCHITECTURE.md
+/// for the verification table). The records all begin with
+/// `char comm[16]` (TASK_COMM_LEN), so the first scalar field of
+/// every sched tracepoint sits at offset 16.
+///
+/// sched_stat_runtime (5.15, 6.8, 6.12, 7.4 — byte-identical at
+/// these offsets):
+///   offset 16  pid      pid_t (i32)
+///   offset 24  runtime  u64
+/// (5.15 carries a trailing `vruntime` u64 at 32 that 6.1+ dropped;
+/// it is never read, so the layout difference is a non-dependency.)
+///
+/// The kernel-side probe reads `pid` and `runtime` with
+/// `read_at::<u64>` at 16 and 24; these constants are the
+/// single source both sides pin.
+#[allow(dead_code)]
+pub mod stat_offsets {
+    /// `pid` in every sched_stat_* record (after comm[16]).
+    pub const PID: usize = 16;
+    /// `runtime`/`delay` (the u64 the stat family carries; both
+    /// classes place it at 24, after pid and its 4-byte padding).
+    pub const VALUE: usize = 24;
 }
 
 /// The program name — the ELF symbol the loader looks up
@@ -115,22 +155,34 @@ mod tests {
         // The runtime arm of the slot law (the ebpf crate's build
         // carries the kernel-side Array bound; this test pins the
         // userspace mirror).
-        assert_eq!(loss_slots::SLOTS, 3);
+        assert_eq!(loss_slots::SLOTS, 5);
         assert_ne!(loss_slots::OFFERED, loss_slots::DROPPED);
         assert_ne!(loss_slots::OFFERED, loss_slots::SUBMITTED);
         assert_ne!(loss_slots::DROPPED, loss_slots::SUBMITTED);
+        assert_ne!(
+            loss_slots::RUNTIME_OFFERS,
+            loss_slots::RUNTIME_OVERFLOW,
+            "the runtime pair must be distinct slots"
+        );
         // The bound law rides the ebpf crate's Array definition
         // (SLOTS is the max_entries); the userspace mirror checks
         // the same law through runtime values so the pair cannot
         // drift. The slot values pass through locals so clippy's
         // assertions-on-constants lint (correct for dead const
         // asserts) does not fire on a tautology-looking line.
-        let (offered, dropped, submitted, slots) = (
+        let slots = [
             loss_slots::OFFERED,
             loss_slots::DROPPED,
             loss_slots::SUBMITTED,
-            loss_slots::SLOTS,
-        );
-        assert!(offered < slots && dropped < slots && submitted < slots);
+            loss_slots::RUNTIME_OFFERS,
+            loss_slots::RUNTIME_OVERFLOW,
+        ];
+        assert!(slots.iter().all(|s| *s < loss_slots::SLOTS));
+        // The stat-offset contract: comm[16] leads every sched
+        // record, pid rides 16, the u64 stat value 24 (pinned
+        // against the kernel sources; see stat_offsets' doc).
+        let offsets = [stat_offsets::PID, stat_offsets::VALUE];
+        assert_eq!(offsets[0], 16);
+        assert_eq!(offsets[1], 24);
     }
 }

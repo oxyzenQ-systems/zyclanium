@@ -32,18 +32,23 @@ fn embedded_object() -> &'static [u8] {
 fn embedded_object_parses_with_aya() {
     let bytes = embedded_object();
     let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
-    // The M0a contract: exactly one program, the tracepoint.
+    // The M0a+ZX5 contract: two programs, both tracepoints — the
+    // exec tap and the runtime probe.
     assert_eq!(
         parsed.programs.len(),
-        1,
-        "M0a ships exactly one program, found: {:?}",
+        2,
+        "M0a+ZX5 ship exactly two programs, found: {:?}",
         parsed.programs.keys().collect::<Vec<_>>()
     );
     assert!(
         parsed.programs.contains_key("sched_process_exec"),
-        "the one program must be sched_process_exec"
+        "the exec program must be present"
     );
-    // The two maps, by their ELF names.
+    assert!(
+        parsed.programs.contains_key("sched_stat_runtime"),
+        "the runtime program must be present"
+    );
+    // The three maps, by their ELF names.
     let map_names: Vec<&str> = parsed.maps.keys().map(|s| s.as_str()).collect();
     assert!(
         map_names.contains(&"exec_events"),
@@ -53,9 +58,13 @@ fn embedded_object_parses_with_aya() {
         map_names.contains(&"loss_stats"),
         "loss_stats map missing, found: {map_names:?}"
     );
+    assert!(
+        map_names.contains(&"runtime_ns"),
+        "runtime_ns map missing, found: {map_names:?}"
+    );
 }
 
-/// The attach-pin contract (night-masterzen-2): both maps must
+/// The attach-pin contract (night-masterzen-2): every map must
 /// declare `pinning = LIBBPF_PIN_BY_NAME` in the shipped ELF. The
 /// loader's `default_map_pin_directory` only pins maps that carry
 /// the BY_NAME stamp — a map built with a plain constructor stamps
@@ -64,10 +73,10 @@ fn embedded_object_parses_with_aya() {
 /// This assertion reads the real shipped bytes, so the constructor
 /// regression cannot land again silently.
 #[test]
-fn both_maps_declare_pinning_by_name() {
+fn all_maps_declare_pinning_by_name() {
     let bytes = embedded_object();
     let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
-    for name in ["exec_events", "loss_stats"] {
+    for name in ["exec_events", "loss_stats", "runtime_ns"] {
         let map = parsed
             .maps
             .get(name)
@@ -78,6 +87,27 @@ fn both_maps_declare_pinning_by_name() {
             "map {name} must declare LIBBPF_PIN_BY_NAME - a None stamp means aya never pins it and attach refuses on every host"
         );
     }
+}
+
+/// The ZX5 map-type contract: runtime_ns must be an LRU PERCPU
+/// hash — the shape the aggregator's per-CPU sum and the honesty
+/// lane's overflow semantics depend on. A plain hash or a plain
+/// percpu hash here is a silent-undercount regression.
+#[test]
+fn runtime_map_is_lru_percpu_hash() {
+    let bytes = embedded_object();
+    let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
+    let map = parsed.maps.get("runtime_ns").expect("runtime_ns");
+    let kind = map.map_type();
+    // bpf_map_type::BPF_MAP_TYPE_LRU_PERCPU_HASH == 10 (the UAPI
+    // stable enum value: UNSPEC 0, HASH 1, ARRAY 2, PROG_ARRAY 3,
+    // PERF_EVENT_ARRAY 4, PERCPU_HASH 5, PERCPU_ARRAY 6,
+    // STACK_TRACE 7, CGROUP_ARRAY 8, LRU_HASH 9, LRU_PERCPU_HASH
+    // 10; aya-obj's map_type() answers the raw u32).
+    assert_eq!(
+        kind, 10,
+        "runtime_ns must be BPF_MAP_TYPE_LRU_PERCPU_HASH (10), got {kind}"
+    );
 }
 
 #[test]

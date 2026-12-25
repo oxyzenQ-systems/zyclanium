@@ -52,7 +52,7 @@ pub fn dispatch(cli: &Cli) -> Result<i32> {
             "the event stream needs the eBPF lane; this is a dormant build \
              (--no-default-features). refusing honestly",
         )),
-        None => run::run(cli.verbose, cli.print_json),
+        None => run::run(cli.verbose, cli.print_json, cli.realtime),
         Some(Command::Attach) if dormant => Err(crate::error::Error::runtime(
             "attach needs the eBPF lane; this is a dormant build \
              (--no-default-features). refusing honestly",

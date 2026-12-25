@@ -45,6 +45,10 @@ the capability does not exist yet and the binary says so.
 | the GPG pin, the armored key, and every reference agree | `bash scripts/gates/check-signature-assets.sh` (proven red under a tampered pin) | sandbox + CI (gate-keepers) |
 | the depth-matrix signature ladder (sig) | the six depths collect and render; the unit suite pins the rows (the zyntralium row geometry), the facts block, the verdict classes, and the D4 seam's every arm; the masked layers verify (fp=7e9ff677aac06508, status=verified); the -V Depth-matrix line carries the d5 field (commit-sig=verified on a maintainer-signed HEAD, commit-sig=unsigned on a research HEAD - a script gating on full provenance checks status= AND commit-sig=); the sig report prints once and the exit code carries the class (the verdict surface, no second error line) | sandbox + CI (unit suite, live run) |
 | file size caps hold (rust 600, scripts 500) | `bash scripts/gates/check-loc.sh` | sandbox + CI (gate-keepers) |
+| the runtime probe's tracepoint ABI is source-verified | the sched_stat_runtime record offsets (comm@0, pid@16, runtime@24) compared byte-for-byte against the real kernel sources v5.15, v6.8, v6.12, v7.4 (kernel.org tarballs + the torvalds tree); 5.15's trailing vruntime field is never read | sandbox, live (the sources) |
+| the runtime map is the honest shape | `cargo test` (the aya-obj parse lane): runtime_ns is BPF_MAP_TYPE_LRU_PERCPU_HASH (10), pinning ByName, 2 programs in the object | sandbox + CI |
+| the runtime aggregator's laws hold | `cargo test ebpf::runtime`: per-CPU sum, interval diff, vanished-pid absence, wrap-safety, render + JSON shapes (101 tests both lanes) | sandbox + CI |
+| the runtime probe plants and counts on a real kernel | the witness battery (scripts/supermassive/legs/low.sh): 7 pins, a busy `yes` shows non-zero RUNTIME(ms), status runtime offers > 0 | CI (the kernel-witnesses lane, jammy/noble/mainline-7.4) |
 
 ## pending (design exists, capability does not; the binary refuses honestly)
 

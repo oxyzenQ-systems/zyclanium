@@ -46,12 +46,27 @@ pub fn status(cli: &Cli) -> Result<i32> {
     // a kernel-side accounting bug — reported, never hidden.
     let invariant = offered == submitted.wrapping_add(dropped);
 
+    // The runtime lane's honesty pair (ZX5): offers and map
+    // overflows. The same read-error degradation as the table: a
+    // broken counter read renders 0 and the invariant line stays
+    // honest about what it could read.
+    let (rt_offers, rt_overflow) = read_runtime_counters();
+
     if cli.print_json {
-        let json = crate::json::status_json(offered, dropped, submitted, invariant, state);
+        let json = crate::json::status_json(
+            offered,
+            dropped,
+            submitted,
+            invariant,
+            state,
+            rt_offers,
+            rt_overflow,
+        );
         println!("{json}");
     } else {
         println!("tap: attached (pins under {})", crate::ebpf::PIN_DIR);
         println!("events: offered={offered} submitted={submitted} dropped={dropped}");
+        println!("runtime: offers={rt_offers} overflow={rt_overflow}");
         if dropped > 0 {
             println!(
                 "loss certificate: {dropped} events were dropped (the reader lagged the kernel); \
@@ -88,4 +103,20 @@ fn read_counters() -> Result<(u64, u64, u64)> {
 #[cfg(not(feature = "ebpf"))]
 fn read_counters() -> Result<(u64, u64, u64)> {
     unreachable!("the dormant lane returned before the counters")
+}
+
+/// The runtime honesty pair (full lane); a broken read degrades to
+/// (0, 0) with the table still rendered — the counters are the
+/// footer, not the gate.
+#[cfg(feature = "ebpf")]
+fn read_runtime_counters() -> (u64, u64) {
+    (
+        crate::ebpf::loader::read_loss_slot(loss_slots::RUNTIME_OFFERS).unwrap_or(0),
+        crate::ebpf::loader::read_loss_slot(loss_slots::RUNTIME_OVERFLOW).unwrap_or(0),
+    )
+}
+
+#[cfg(not(feature = "ebpf"))]
+fn read_runtime_counters() -> (u64, u64) {
+    unreachable!("the dormant lane returned before the runtime counters")
 }

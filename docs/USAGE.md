@@ -7,7 +7,7 @@
 
 ```
 sudo zyclanium attach        # once, as root: plant the tap
-zyclanium                   # stream exec events (Ctrl-C to stop)
+zyclanium                   # the runtime table every 1s (Ctrl-C to stop)
 zyclanium status            # counters + loss certificate
 sudo zyclanium detach       # once, as root: sweep the tap
 ```
@@ -24,7 +24,7 @@ one.
 
 | command | what it does | M0a |
 |---|---|---|
-| (none) | stream exec events: tgid, pid, cgroup, comm | live |
+| (none) | the runtime table (ZX5): per-task CPU time (PID, CPU%, RUNTIME(ms), COMM) aggregated from sched_stat_runtime, refreshed every --realtime seconds; -v adds the exec-event stream after each tick | live |
 | attach | plant the tap (root) | live |
 | detach | sweep the tap (root) | live |
 | status | pin estate, counters, loss certificate | live |
@@ -47,7 +47,7 @@ print the same block.
 | flag | range/default | M0a |
 |---|---|---|
 | -v, --verbose | off | live (traces) |
-| --realtime SECONDS | 1..30, default 1 | parsed; the TUI cadence is M0b |
+| --realtime SECONDS | 1..30, default 1 | live: the runtime table's tick interval (the TUI cadence rides the same flag at M0b) |
 | --depth N | 1..6, default 6 | parsed; the tree render is M0b |
 | --no-color | off | live: forces both output lanes plain (the report paint, the error line) |
 | --force-color MODE | rgb256, oklab (default), legacy | parsed |

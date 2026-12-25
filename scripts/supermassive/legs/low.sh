@@ -78,17 +78,18 @@ fi
 
 # -- the live lifecycle (the point of the lane) -------------------------
 
-check_contains "attach plants the tap" "attached: sched:sched_process_exec tap pinned" 0 "$BIN" attach
+check_contains "attach plants the tap" "attached: sched tap (exec + runtime) pinned" 0 "$BIN" attach
 
-# the four pins landed under the pin dir
+# the seven pins landed under the pin dir (ZX5: 2 programs, 2 links,
+# 3 maps)
 PINS=0
-for pin in tap tap_link exec_events loss_stats; do
+for pin in tap tap_link runtime_tap runtime_tap_link exec_events loss_stats runtime_ns; do
 	[ -e "/sys/fs/bpf/zyclanium/$pin" ] && PINS=$((PINS + 1))
 done
-if [ "$PINS" -eq 4 ]; then
-	row "all four pins landed under /sys/fs/bpf/zyclanium" PASS
+if [ "$PINS" -eq 7 ]; then
+	row "all seven pins landed under /sys/fs/bpf/zyclanium" PASS
 else
-	row "all four pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 4"
+	row "all seven pins landed under /sys/fs/bpf/zyclanium" FAIL "saw $PINS of 7"
 fi
 
 # idempotence: the second attach is the already-attached success shape
@@ -103,11 +104,10 @@ else
 	row "the loss-certificate invariant holds (offered == submitted + dropped)" FAIL
 fi
 
-# the stream: real exec events off the planted tap. The reader runs
-# in the background while the guest generates execs; the log must
-# carry the header and at least one event line with a comm field.
+# the stream: real exec events off the planted tap (the verbose
+# lane: the runtime table prints first, the exec lines follow).
 rm -f /tmp/witness-events.log
-(timeout 6 "$BIN" > /tmp/witness-events.log 2>&1) &
+(timeout 4 "$BIN" -v > /tmp/witness-events.log 2>&1) &
 READER=$!
 sleep 1
 # generate execs the tap must observe (every bash -c is an exec)
@@ -115,9 +115,9 @@ for i in 1 2 3 4 5 6 7 8; do
 	bash -c "exec /bin/true" || true
 done
 wait "$READER" || true
-if grep -qF "tgid" /tmp/witness-events.log && grep -Eq '^[0-9]+ +[0-9]+ +[0-9]+ ' /tmp/witness-events.log; then
+if grep -qF "exec:" /tmp/witness-events.log && grep -Eq 'exec: [0-9]+ +[0-9]+ +[0-9]+ ' /tmp/witness-events.log; then
 	row "the stream delivers real exec events from the booted kernel" PASS \
-		"$(grep -cE '^[0-9]+ +[0-9]+ +[0-9]+ ' /tmp/witness-events.log) event lines"
+		"$(grep -cE 'exec: [0-9]+ +[0-9]+ +[0-9]+ ' /tmp/witness-events.log) event lines"
 else
 	row "the stream delivers real exec events from the booted kernel" FAIL \
 		"$(head -3 /tmp/witness-events.log 2>/dev/null | tr '\n' ';')"
@@ -128,6 +128,32 @@ if "$BIN" status | grep -qE 'offered=[1-9]'; then
 	row "the counters counted the observed execs" PASS
 else
 	row "the counters counted the observed execs" FAIL "offered stayed zero"
+fi
+
+# ZX5 runtime evidence: a busy workload must move the runtime map.
+# `yes` burns CPU on this core for 2s while the default run ticks;
+# the runtime table must show a non-zero RUNTIME(ms) row and the
+# status must show runtime offers > 0 (the tracepoint fired).
+rm -f /tmp/witness-runtime.log
+(timeout 4 "$BIN" > /tmp/witness-runtime.log 2>&1) &
+RUNTIME_READER=$!
+sleep 1
+yes > /dev/null & YES_PID=$!
+sleep 2
+kill "$YES_PID" 2>/dev/null || true
+wait "$RUNTIME_READER" || true
+if grep -Eq '^[0-9]+ +[0-9.]+ +[1-9][0-9]* ' /tmp/witness-runtime.log; then
+	row "the runtime table shows non-zero CPU time for a busy process" PASS \
+		"$(grep -cE '^[0-9]+ +[0-9.]+ +[1-9][0-9]* ' /tmp/witness-runtime.log) rows with runtime"
+else
+	row "the runtime table shows non-zero CPU time for a busy process" FAIL \
+		"$(head -4 /tmp/witness-runtime.log 2>/dev/null | tr '\n' ';')"
+fi
+if "$BIN" status | grep -qE 'runtime: offers=[1-9]'; then
+	row "the runtime tracepoint fired on this kernel (sched_stat_runtime offers > 0)" PASS
+else
+	row "the runtime tracepoint fired on this kernel (sched_stat_runtime offers > 0)" FAIL \
+		"offers stayed zero - sched_stat_runtime is gated off (CONFIG_SCHEDSTATS/sched_schedstats)"
 fi
 
 # the depth matrix in the VM: D4 (the object integrity) must pass -

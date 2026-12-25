@@ -32,9 +32,9 @@ one.
 | doctor | the diagnostics report: the BUILD block, the kernel/BTF/BPF fs/root/tap rows, the eBPF verdict, the warnings | live |
 | sig | the depth-matrix self-check: six depths, the provenance report. The report is the verdict surface (the zyntralium shape): it prints once and the exit code carries the class - AUTHENTIC exits 0, UNSIGNED and TAMPERED exit 1, no second error line | live |
 | --check-update | release check | honest refusal |
-| show-process PID | focused process view | M0b refusal |
-| show-cgroup ID | focused cgroup view | M0b refusal |
-| list-available-cgroups | cgroup listing | M0b refusal |
+| show-process PID | focused process view: the pid's subtree from /proc's parent map, runtime-annotated, tree-rendered (dead pid = loud refusal) | live |
+| show-cgroup ID | focused cgroup view: the id's page-alloc activity + hot rows (dead id names the fix) | live |
+| list-available-cgroups | cgroup listing | refusal (pending) |
 | help [topic], -h, --help | the reference (the family layout); with a topic or after a command, that command's block alone | live |
 | -V, --version | the version report: build label, commit, signature, depth-matrix | live |
 

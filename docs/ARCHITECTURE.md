@@ -210,15 +210,43 @@ seam) sizes down to top-3 procs/CPU under the 64 MiB budget -
 the engine bounds itself and says so; the design target beyond
 that is untested and labeled as such.
 
-## the theme axes (scaffolds shipped, renderer in M0b)
+## the theme axes (renderers shipped, the M0b interactive loop pending)
 
 --theme-colors is the skin (8 locked palettes, spaceship
 #a855f7 default). --theme-framework is the bones (5 locked
 layouts, deepsea default). the two axes are independent: any
-palette rides any framework. the M0b vision tree renders through
-the custom terminal layer (termios raw mode + an ANSI writer, no
-crossterm/ratatui), sibling-sorted CPU% descending, pan/scroll
-with arrows, t cycles the palette, q quits.
+palette rides any framework.
+
+the render stack, all in-tree, no crossterm/ratatui:
+- src/tui/render.rs - the diff renderer: cell-grid double
+  buffer, dirty map, jump-only-delta emitter, SGR cache, the
+  idle skip (a repeat frame emits zero bytes - unit-pinned);
+- src/tui/view_table.rs - the tabular view (top-N = the
+  viewport's height, the scroll window, the memory rungs);
+- src/tui/view_tree.rs - the vision tree (box connectors, the
+  depth limit 1..=6, sideways pan, the ZX18 sibling law:
+  CPU% desc, tie PID asc, stable);
+- src/theme/colors.rs - the color engine: oklab (the default,
+  Ottosson both ways, the emphasis ladder dims lightness with
+  the hue anchored), the rgb256 cube, the legacy 8; the
+  capability ladder picks the rung (NO_COLOR/--no-color plain;
+  --force-color wins over NO_COLOR);
+- src/theme/framework.rs - the five frames (deepsea's one-line
+  header + rule, spaceship's double rule, sci-fi's double-line
+  box, pro's right-aligned clean tables, boring's no chrome) -
+  pairwise-distinct by test, the CLI refusal names all five.
+
+the focused modes are live (src/commands/focused.rs):
+show-process <PID> builds the subtree from /proc's PPid map,
+annotated by the runtime map (a dead pid is a LOUD refusal
+before the tap is touched); show-cgroup <ID> rides the
+page-alloc map's keys (a dead id names the fix). both render
+through the tree renderer, non-interactive - the interactive
+viewport (raw mode + the key reader + paint/flush per tick, t
+cycles the palette session-only, arrows pan/scroll, q quits) is
+the remaining M0b wiring; the pieces it needs (raw mode, the
+key decoder, TuiState's cycle/pan/scroll) are shipped and
+unit-pinned.
 
 ## the build pipeline
 

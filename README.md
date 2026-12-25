@@ -121,10 +121,15 @@ end-to-end with one probe:
   (checksums-only otherwise, never a silent skip), self-verify the
   extraction. one recipe, two entry points (local and CI).
 
-not yet implemented (M0b/M0c, honest refusals with non-zero exit):
-the vision-tree TUI and its keys, `show-process`, `show-cgroup`,
-`list-available-cgroups`, themes (the flags parse and validate but
-the TUI does not render yet).
+partially shipped (the renderers and focused modes are live;
+the interactive event loop is the remaining M0b wiring): the
+vision-tree renderer, the table view, the diff renderer (zero
+I/O on idle frames), the color engine (oklab/rgb256/legacy),
+and the five framework layouts all render and are unit-pinned;
+`show-process <PID>` and `show-cgroup <ID>` run their focused
+passes (dead targets refuse loudly). still pending: the
+interactive terminal loop (raw mode + keys + per-tick paint),
+and `list-available-cgroups` (still an honest refusal).
 
 ### What makes zyclanium sharp
 
@@ -249,10 +254,12 @@ zyclanium -V                  # the version report: build, signature, depth-matr
 zyclanium --reset-terminal    # the 5-layer emergency rescue
 ```
 
-M0b/M0c surfaces (`show-process`, `show-cgroup`,
-`list-available-cgroups`, the vision-tree TUI, themes) parse and
-validate but answer with honest refusals and a non-zero exit -
-the flag grammar exists, the claim does not pretend to.
+the remaining M0b/M0c surfaces (the interactive TUI loop,
+`list-available-cgroups`) still answer with honest refusals and
+a non-zero exit - the grammar exists, the claim does not pretend
+to. everything else in this phase (the renderers, the focused
+passes, the color engine, the frameworks) is shipped and
+unit-pinned.
 
 ## The Event Line (formats)
 

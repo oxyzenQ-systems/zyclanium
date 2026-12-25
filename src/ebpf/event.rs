@@ -170,6 +170,27 @@ pub mod task_kinds {
     pub const EXIT: u32 = 2;
 }
 
+/// One drained lifecycle batch (ZX10's single-reader law): the
+/// exit exclusion set for the evict detector AND the raw event
+/// records for the -v stream, from ONE ring drain. Two separate
+/// readers on one ringbuf race for the consumer position - the
+/// first drain wins and the second sees nothing (the witness
+/// battery caught exactly that: counters moving, stream empty).
+/// Lives here (not the loader) so both compile lanes share it;
+/// the userspace-only shape (std collections) is gated away from
+/// the no_std kernel crate that compiles this file via #[path].
+#[cfg(not(target_arch = "bpf"))]
+#[allow(dead_code)]
+#[derive(Debug, Default)]
+pub struct LifecycleBatch {
+    /// The pids whose EXIT events arrived in this batch (the
+    /// evict detector's exclusion set).
+    pub exited: std::collections::HashSet<u32>,
+    /// Every event of this batch, in arrival order (the -v
+    /// stream's rows).
+    pub events: Vec<TaskEvent>,
+}
+
 /// The fork/exit record offsets (verified against v5.15, v6.8,
 /// v6.12 and v7.4 sources): sched_process_fork is a C struct of
 /// `char parent_comm[16]; pid_t parent_pid; char child_comm[16];

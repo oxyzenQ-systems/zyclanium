@@ -1,22 +1,22 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The default run (ZX5+ZX6 shape): the stat table. Every
+//! The default run (ZX5-ZX10 shape): the stat table. Every
 //! `--realtime` seconds (default 1, range 1..=30) the pinned
 //! `runtime_ns` and `wait_ns` per-CPU maps are aggregated (per-pid
 //! CPU-time and runqueue-wait deltas since the previous tick) and
-//! rendered as a table: PID, CPU%, RUNTIME(ms), WAIT(ms), COMM,
-//! plus the honesty footer (events counted, overflows, or the
-//! "the kernel is not firing the tracepoint" verdicts). Ctrl-C
+//! rendered as a table: PID, CPU% (one-core cap), RUNTIME(ms),
+//! WAIT(ms), COMM, the page_alloc and block_io rate lines, and the
+//! honesty footer with the complete loss certificate. Ctrl-C
 //! (SIGINT) is the documented exit: the default handler exits
 //! with 130.
 //!
-//! With `--verbose` the M0a exec-event stream rides between the
-//! ticks: the exec ring is drained (non-blocking; the consumer
-//! position lives in the map, so nothing is lost between ticks)
-//! and every event prints its `tgid pid cgroup comm` line after
-//! the table. The table is the default face; the stream is the
-//! diagnostic.
+//! With `--verbose` the lifecycle stream (exec/fork/exit) rides
+//! after each tick. The SINGLE-READER LAW (the witness battery's
+//! lesson): the aggregator drains the lifecycle ring exactly once
+//! per tick - the exit set feeds the evict detector, the raw
+//! events ride the Tick to this renderer. Two readers on one
+//! ringbuf race for the consumer position; one reader cannot.
 
 use crate::error::Result;
 
@@ -31,7 +31,7 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
     let interval_ms = realtime * 1000;
     if verbose {
         eprintln!(
-            "zyclanium: stat table every {realtime}s (Ctrl-C to stop); exec events follow each tick"
+            "zyclanium: stat table every {realtime}s (Ctrl-C to stop); lifecycle events follow each tick"
         );
     }
     loop {
@@ -54,29 +54,23 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
             );
         }
         if verbose {
-            drain_exec_events();
+            render_lifecycle(&tick.lifecycle);
+            if let Some(err) = &tick.ring_error {
+                eprintln!("zyclanium: the lifecycle ring read failed: {err}");
+            }
         }
         std::thread::sleep(std::time::Duration::from_secs(realtime));
     }
 }
 
-/// Drain the lifecycle ring (M0a + ZX7) and print one line per
-/// event. Non-blocking: whatever the kernel queued since the last
-/// drain prints now; the consumer position lives in the map, so
-/// nothing between ticks is lost.
+/// Render one drained lifecycle batch (the -v stream): one line
+/// per event, labeled by kind. The batch is the tick's own drain
+/// (the single-reader law - the aggregator drained the ring once;
+/// this renders what it caught, nothing races).
 #[cfg(feature = "ebpf")]
-fn drain_exec_events() {
-    use crate::ebpf::event::{TaskEvent, task_kinds};
-    let Ok(mut ring) = crate::ebpf::loader::open_events_ring() else {
-        return; // the honest error already surfaced by the table's tick
-    };
-    while let Some(frame) = ring.next() {
-        // SAFETY: the frame is 48-byte aligned-padded TaskEvent
-        // bytes written by the kernel tap; read_unaligned copies
-        // them without any alignment assumption, and the frame
-        // length (48) is the record contract (the layout test in
-        // event.rs pins it).
-        let record: TaskEvent = unsafe { core::ptr::read_unaligned(frame.as_ptr() as *const _) };
+fn render_lifecycle(events: &[crate::ebpf::event::TaskEvent]) {
+    use crate::ebpf::event::task_kinds;
+    for record in events {
         let comm = crate::util::comm_to_display(&record.comm);
         let label = match record.kind {
             k if k == task_kinds::FORK => "fork",

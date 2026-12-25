@@ -215,18 +215,17 @@ fn attach_one(
     Ok(())
 }
 
-/// Drain the pinned lifecycle ring and return the pids whose EXIT
-/// events arrived (the evict detector's exclusion set, ZX10).
-/// Non-blocking: whatever the kernel queued since the last drain
-/// is consumed now; the consumer position lives in the ring's own
-/// map state, so nothing is lost between reads. A read failure
-/// returns an empty set (the detector then over-counts evictions
-/// for one interval - the conservative direction; the certificate
-/// is a lower bound either way).
-pub fn drain_exit_events() -> std::collections::HashSet<u32> {
-    let mut exited = std::collections::HashSet::new();
-    let Ok(mut ring) = open_events_ring() else {
-        return exited;
+/// Drain the pinned lifecycle ring ONCE per tick: all records
+/// since the previous drain, classified. Non-blocking; the
+/// consumer position lives in the ring's own map state. A read
+/// failure yields an empty batch AND the error (the caller
+/// reports it - never silently, the lesson this very function's
+/// predecessor taught).
+pub fn drain_lifecycle() -> (crate::ebpf::event::LifecycleBatch, Option<String>) {
+    let mut batch = crate::ebpf::event::LifecycleBatch::default();
+    let mut ring = match open_events_ring() {
+        Ok(r) => r,
+        Err(e) => return (batch, Some(e.message().to_string())),
     };
     while let Some(frame) = ring.next() {
         // SAFETY: the frame is 48-byte aligned-padded TaskEvent
@@ -237,10 +236,11 @@ pub fn drain_exit_events() -> std::collections::HashSet<u32> {
         let record: crate::ebpf::event::TaskEvent =
             unsafe { core::ptr::read_unaligned(frame.as_ptr() as *const _) };
         if record.kind == crate::ebpf::event::task_kinds::EXIT {
-            exited.insert(record.pid);
+            batch.exited.insert(record.pid);
         }
+        batch.events.push(record);
     }
-    exited
+    (batch, None)
 }
 
 /// Detach: sweep every pin, link first. Interrupt-safe by ordering:

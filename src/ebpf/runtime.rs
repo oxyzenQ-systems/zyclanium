@@ -99,6 +99,12 @@ pub struct Tick {
     /// Ring events dropped since attach (the kernel's exact
     /// DROPPED counter, read at this tick).
     pub drop_count: u64,
+    /// The lifecycle batch drained this tick (the -v stream's
+    /// rows; the exit set has already fed the evict detector).
+    pub lifecycle: Vec<crate::ebpf::event::TaskEvent>,
+    /// The ring read error this tick, if any (reported, never
+    /// swallowed).
+    pub ring_error: Option<String>,
 }
 
 /// The per-pid map snapshot the pure core consumes: pid -> one u64
@@ -183,15 +189,19 @@ impl StatAggregator {
         // maps' key-sets against the previous tick. A vanished pid
         // with no exit event on the lifecycle ring this interval
         // is an eviction (the LRU reclaimed a live task's row).
-        // The ring reader rides the full lane; the dormant lane
-        // never ticks (dispatch refuses before run).
+        //
+        // The SINGLE-READER LAW: the ring is drained exactly once
+        // per tick (the full lane's loader call; the dormant arm
+        // is unreachable - dispatch refuses before the first tick
+        // - and carries the empty shared batch so the pure core
+        // compiles). The exit set feeds the detector below; the
+        // raw events ride the Tick to the -v renderer.
         #[cfg(feature = "ebpf")]
-        let exited: std::collections::HashSet<u32> = crate::ebpf::loader::drain_exit_events();
-        // The dormant arm's placeholder: unreachable in a real run
-        // (dispatch refuses the dormant lane before the first
-        // tick), present only so the pure core compiles.
+        let (lifecycle, ring_error) = crate::ebpf::loader::drain_lifecycle();
         #[cfg(not(feature = "ebpf"))]
-        let exited: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        let (lifecycle, ring_error): (crate::ebpf::event::LifecycleBatch, Option<String>) =
+            (crate::ebpf::event::LifecycleBatch::default(), None);
+        let exited = lifecycle.exited;
         let mut stat_keys: std::collections::HashSet<u32> = runtime_cpu
             .iter()
             .map(|(pid, _)| *pid)
@@ -345,6 +355,8 @@ impl StatAggregator {
             block,
             evictions: self.evictions,
             drop_count,
+            lifecycle: lifecycle.events,
+            ring_error,
         })
     }
 }

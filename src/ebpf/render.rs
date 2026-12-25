@@ -245,6 +245,8 @@ mod tests {
             block: vec![],
             evictions: 2,
             drop_count: 0,
+            lifecycle: vec![],
+            ring_error: None,
         };
         let footer = render_footer(&both_live);
         assert!(footer.contains("runtime: 100 events counted, 0 lost"));
@@ -269,6 +271,8 @@ mod tests {
             block: vec![],
             evictions: 5,
             drop_count: 7,
+            lifecycle: vec![],
+            ring_error: None,
         };
         let footer = render_footer(&overflowing);
         assert!(footer.contains("runtime: 5 map inserts overflowed"));
@@ -328,6 +332,8 @@ mod tests {
             )],
             evictions: 0,
             drop_count: 0,
+            lifecycle: vec![],
+            ring_error: None,
         };
         let json = render_json(&tick);
         assert!(

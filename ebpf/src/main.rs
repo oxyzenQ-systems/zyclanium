@@ -306,7 +306,7 @@ pub fn sched_process_exit(ctx: TracePointContext) -> u32 {
     // one bounded record read for the dying comm.
     unsafe {
         let (cgroup_id, tgid, pid, _comm) = current_identity();
-        let Ok(comm) = ctx.read_at::<[u8; 16]>(0) else {
+        let Ok(comm) = ctx.read_at::<[u8; 16]>(fork_offsets::EXIT_COMM) else {
             return 0;
         };
         submit_event(TaskEvent {

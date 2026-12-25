@@ -199,14 +199,21 @@ pub struct LifecycleBatch {
 /// (prio i32@20, never read).
 #[allow(dead_code)]
 pub mod fork_offsets {
-    /// parent_pid in the fork record.
-    pub const PARENT_PID: usize = 16;
-    /// child_comm[16] in the fork record.
-    pub const CHILD_COMM: usize = 20;
-    /// child_pid in the fork record.
-    pub const CHILD_PID: usize = 36;
-    /// pid in the exit record (after comm[16]).
-    pub const EXIT_PID: usize = 16;
+    /// parent_pid in the fork record. The eBPF tracepoint context
+    /// is the SEQ-packed record the format file prints: the
+    /// trace_entry header (8 bytes) leads, parent_comm[16]
+    /// follows at 8, parent_pid lands at 24 (the raw-struct
+    /// offsets misread the fields - the witness battery caught
+    /// ASCII pids and trillion-ms runtimes).
+    pub const PARENT_PID: usize = 24;
+    /// child_comm[16] in the fork record (after parent_pid).
+    pub const CHILD_COMM: usize = 28;
+    /// child_pid in the fork record (after child_comm[16]).
+    pub const CHILD_PID: usize = 44;
+    /// pid in the exit record (entry[8] + comm[16] + pid).
+    pub const EXIT_PID: usize = 24;
+    /// The exit record's comm (entry[8] + comm).
+    pub const EXIT_COMM: usize = 8;
 }
 
 /// The mm_page_alloc record offsets (verified against v5.15,
@@ -217,8 +224,9 @@ pub mod fork_offsets {
 /// tracepoint fires in the allocating task's own context).
 #[allow(dead_code)]
 pub mod page_offsets {
-    /// `order` in the mm_page_alloc record (after pfn u64).
-    pub const ORDER: usize = 8;
+    /// `order` in the mm_page_alloc record (SEQ-packed: entry[8] +
+    /// pfn u64 + order u32).
+    pub const ORDER: usize = 16;
 }
 
 /// The block_bio_queue record offsets (verified against v5.15,
@@ -239,12 +247,13 @@ pub mod page_offsets {
 /// I/O bytes per cgroup - stated, never implied as completed.
 #[allow(dead_code)]
 pub mod block_offsets {
-    /// `nr_sector` in the block_bio_queue record (after dev + pad
-    /// + sector).
-    pub const NR_SECTOR: usize = 16;
-    /// The read/write flag byte in rwbs[8] (offset 0 of the array:
-    /// 'R' read, 'W' write; the lane splits read from write bytes).
-    pub const RWBS: usize = 20;
+    /// `nr_sector` in the block_bio_queue record (SEQ-packed:
+    /// entry[8] + dev u32 + pad + sector u64 + nr_sector u32).
+    pub const NR_SECTOR: usize = 24;
+    /// The read/write flag byte in rwbs[8] (SEQ-packed: after
+    /// nr_sector; 'R' read, 'W' write - the lane splits read from
+    /// write bytes).
+    pub const RWBS: usize = 28;
 }
 
 /// The map names — the pin-name contract with the loader. The
@@ -289,11 +298,16 @@ pub mod map_names {
 /// single source both sides pin.
 #[allow(dead_code)]
 pub mod stat_offsets {
-    /// `pid` in every sched_stat_* record (after comm[16]).
-    pub const PID: usize = 16;
-    /// `runtime`/`delay` (the u64 the stat family carries; both
-    /// classes place it at 24, after pid and its 4-byte padding).
-    pub const VALUE: usize = 24;
+    /// `pid` in every sched_stat_* record. The eBPF tracepoint
+    /// context is the SEQ-packed record the format file prints:
+    /// entry[8] + comm[16] + pid at 24. The raw-struct offsets
+    /// (16/24) read vruntime-as-runtime and ASCII bytes as pids -
+    /// the witness battery's trillion-ms tables caught it; the
+    /// format-file offsets are the ctx's truth.
+    pub const PID: usize = 24;
+    /// `runtime`/`delay` (the u64 the stat family carries; SEQ-
+    /// packed at 32: pid's 4 bytes + 4 of alignment).
+    pub const VALUE: usize = 32;
 }
 
 /// The program name — the ELF symbol the loader looks up
@@ -348,8 +362,9 @@ mod tests {
             fork_offsets::CHILD_COMM,
             fork_offsets::CHILD_PID,
             fork_offsets::EXIT_PID,
+            fork_offsets::EXIT_COMM,
         ];
-        assert_eq!(fork_layout, [16, 20, 36, 16]);
+        assert_eq!(fork_layout, [24, 28, 44, 24, 8]);
     }
 
     #[test]
@@ -401,14 +416,14 @@ mod tests {
             loss_slots::BLOCK_OVERFLOW,
         ];
         assert!(slots.iter().all(|s| *s < loss_slots::SLOTS));
-        assert_eq!(block_offsets::NR_SECTOR, 16);
-        assert_eq!(block_offsets::RWBS, 20);
-        assert_eq!(page_offsets::ORDER, 8);
-        // The stat-offset contract: comm[16] leads every sched
-        // record, pid rides 16, the u64 stat value 24 (pinned
-        // against the kernel sources; see stat_offsets' doc).
+        assert_eq!(block_offsets::NR_SECTOR, 24);
+        assert_eq!(block_offsets::RWBS, 28);
+        assert_eq!(page_offsets::ORDER, 16);
+        // The stat-offset contract (SEQ-packed): entry[8] +
+        // comm[16], pid rides 24, the u64 stat value 32 (pinned
+        // to the format file's offsets; see stat_offsets' doc).
         let offsets = [stat_offsets::PID, stat_offsets::VALUE];
-        assert_eq!(offsets[0], 16);
-        assert_eq!(offsets[1], 24);
+        assert_eq!(offsets[0], 24);
+        assert_eq!(offsets[1], 32);
     }
 }

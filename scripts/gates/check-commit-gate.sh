@@ -19,12 +19,13 @@
 #      files to; a commit message is a tracked artifact's voice).
 #
 # The template delta, honestly: zyntralium's commit gate enforces
-# the prebuilt eBPF parity contract (its ebpf-prebuilt/ lane);
-# zyclanium ships the source-built lane only - no prebuilt dir
-# exists - so this gate carries the commit-law arm alone. The ebpf
-# freshness itself is held by the build-time arm (build.rs builds
-# it from source every time) and the two-route byte-identity proof
-# in scripts/release/package-release.sh.
+# the prebuilt eBPF parity contract (its ebpf-prebuilt/ lane) here;
+# zyclanium holds the same contract one layer earlier, where every
+# lane already runs it - the parity tests in src/ebpf/prebuilt.rs
+# ride every cargo test (the object's BLAKE3 against its manifest
+# row, the ebpf/ tree pin against the live tree), and
+# scripts/gates/check-prebuilt-parity.sh carries the structural
+# rows. This gate therefore carries the commit-law arm alone.
 #
 # Escape hatches, by design: git's own --no-verify (a local WIP
 # commit), and ZYCLANIUM_SKIP_COMMIT_GATE=1 (the same spirit as

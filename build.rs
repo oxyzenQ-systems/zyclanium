@@ -24,6 +24,13 @@
 //!
 //! A dormant build (feature off — `--no-default-features`) never
 //! enters the nightly path at all.
+//!
+//! The prebuilt lane (NIGHT-ask-2, the family's ebpf-prebuilt/ shape):
+//! a registry tarball carries no ebpf/ tree, and the release lane
+//! opts in through ZYCLANIUM_USE_PREBUILT_EBPF=1 - both stage the
+//! manifest-pinned object tracked in ebpf-prebuilt/ (build/prebuilt.rs
+//! verifies the pins before anything is embedded). A checkout that has
+//! the ebpf/ sources always builds them from source.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -44,6 +51,9 @@ mod gpg;
 // dependency-free (the Cargo.toml comment block's law).
 #[path = "build/blake3.rs"]
 mod blake3;
+
+#[path = "build/prebuilt.rs"]
+mod prebuilt;
 
 /// The dated nightly pin driving the nested cross-build — mirrors
 /// ebpf/rust-toolchain.toml and the pin bootstrap-ebpf.sh installs.
@@ -277,9 +287,39 @@ fn build_ebpf_objects() {
         println!("cargo:rerun-if-changed={}", ebpf_dir.join(rel).display());
     }
 
+    println!("cargo:rerun-if-env-changed=ZYCLANIUM_USE_PREBUILT_EBPF");
+    // The prebuilt lane's two files, watched on every lane: the
+    // source-built lane reads the manifest for its freshness arm.
+    for file in [
+        "ebpf-prebuilt/manifest.toml",
+        "ebpf-prebuilt/zyclanium-ebpf.o",
+    ] {
+        println!(
+            "cargo:rerun-if-changed={}",
+            manifest_dir.join(file).display()
+        );
+    }
+
     // Only the ebpf feature needs the object.
     if std::env::var_os("CARGO_FEATURE_EBPF").is_none() {
         println!("cargo:rustc-env=ZYCLANIUM_EBPF_LANE=dormant (not compiled)");
+        return;
+    }
+
+    // The registry lane: a tarball extract carries no nested ebpf/
+    // workspace, and cargo stamps a registry package with
+    // .cargo_vcs_info.json. Either sign stages the tracked object.
+    let packaged = manifest_dir.join(".cargo_vcs_info.json").is_file();
+    if !ebpf_dir.join("Cargo.toml").is_file() || packaged {
+        prebuilt::stage_prebuilt_object(&manifest_dir, "registry-prebuilt");
+        return;
+    }
+
+    // The release lane opts into the same tracked bytes, so a release
+    // binary and a registry install embed identical objects.
+    if std::env::var_os("ZYCLANIUM_USE_PREBUILT_EBPF").as_deref() == Some(std::ffi::OsStr::new("1"))
+    {
+        prebuilt::stage_prebuilt_object(&manifest_dir, "release-prebuilt");
         return;
     }
 
@@ -371,6 +411,8 @@ fn build_ebpf_objects() {
     let dst = out_dir.join("zyclanium-ebpf.o");
     std::fs::write(&dst, &data)
         .unwrap_or_else(|e| panic!("failed to stage {} into OUT_DIR: {e}", dst.display()));
+    // The advisory arm of the prebuilt lane's freshness contract.
+    prebuilt::check_lane_freshness(&manifest_dir, &data);
 
     println!("cargo:rustc-env=ZYCLANIUM_EBPF_LANE=source-built");
 }

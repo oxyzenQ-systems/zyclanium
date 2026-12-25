@@ -50,6 +50,9 @@ pub const KERNEL_FLOOR: (u32, u32) = (5, 15);
 pub const PIN_DIR: &str = "/sys/fs/bpf/zyclanium";
 
 /// The pin names (files under PIN_DIR).
+#[cfg(test)]
+mod prebuilt;
+
 pub mod pins {
     /// The eBPF program pin.
     pub const PROGRAM: &str = "tap";
@@ -82,7 +85,8 @@ pub fn lane() -> Lane {
     }
 }
 
-/// The lane stamp from the build (source-built or dormant), for
+/// The lane stamp from the build (source-built, release-prebuilt,
+/// registry-prebuilt, or dormant), for
 /// `-V` and `sig`.
 pub fn lane_stamp() -> &'static str {
     option_env!("ZYCLANIUM_EBPF_LANE").unwrap_or("unknown (not stamped)")

@@ -24,6 +24,8 @@
 #  12. YAML parse (python3, best-effort; CI carries yamllint)
 #  13. Hook self-install (core.hooksPath=.githooks, the commit
 #      law gate goes live on the committing machine; skipped in CI)
+#  14. Prebuilt eBPF parity, the structural rows
+#      (check-prebuilt-parity.sh; the BLAKE3 rows ride cargo test)
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -56,6 +58,7 @@ run_gate "version-parity" bash scripts/gates/check-version-parity.sh
 run_gate "readme-prices" bash scripts/gates/check-readme-prices.sh
 run_gate "actions-pins" bash scripts/gates/check-actions-pins.sh
 run_gate "fuzz-includes" bash scripts/gates/check-fuzz-includes.sh
+run_gate "prebuilt-parity" bash scripts/gates/check-prebuilt-parity.sh
 
 echo "--- gate: sh-syntax"
 SH_FAIL=0

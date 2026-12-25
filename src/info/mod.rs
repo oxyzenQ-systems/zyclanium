@@ -78,7 +78,9 @@ pub(crate) fn ebpf_lane() -> &'static str {
 /// the lane is not full: a dormant build never quotes a manifest.
 fn signature_line(manifest: &str) -> String {
     match ebpf_lane() {
-        "source-built" => format!("{SIGNATURE_LINE} — {manifest}"),
+        "source-built" | "release-prebuilt" | "registry-prebuilt" => {
+            format!("{SIGNATURE_LINE} — {manifest}")
+        }
         _ => SIGNATURE_DORMANT_LINE.to_owned(),
     }
 }

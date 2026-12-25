@@ -83,6 +83,10 @@ src/
     mod.rs             — shared helpers: comm bytes to String (lossless,
                          control-character sanitized), number parsing
   ebpf/
+    prebuilt.rs        — the ebpf-prebuilt/ lane's reader: the manifest
+                         parser, the ebpf/ tree pin, the parity tests
+                         (and the ignored writer test behind
+                         scripts/release/refresh-prebuilt.sh)
     mod.rs             — userspace eBPF lane: pin directory contract,
                          kernel floor probe, lane stamp; re-exports
     embedded.rs        — the embedded eBPF object (include_bytes! from
@@ -324,9 +328,11 @@ line 100), the 1000-line scripts LOC cap (check-scripts-loc.sh,
 NIGHT-lts-2), and the release -C parity gate
 (check-release-parity.sh, NIGHT-lts-9: the local pro-linux-amd64-*
 aliases match the release matrix's codegen tokens), and the prebuilt
-eBPF parity gate (check-prebuilt-parity.sh, NIGHT-ask-2: the
-ebpf-prebuilt/ objects match their manifest and pin the live ebpf/
-tree hash, so any ebpf/ change fails the gates until
+eBPF parity gate (check-prebuilt-parity.sh, NIGHT-ask-2: the lane's
+structural rows — the manifest parses, every object is an ELF of the
+size its manifest row pins; the BLAKE3 rows, object and ebpf/ tree,
+are held by the parity tests in src/ebpf/prebuilt.rs that ride every
+cargo test, so any ebpf/ change fails CI until
 refresh-prebuilt.sh regenerates the lane). And the README price-echo
 gate (check-readme-prices.sh, night-master-hardening-1): the
 COMMERCIAL_LICENSE.md tier matrix is the one home for every price
@@ -334,11 +340,8 @@ figure — the README carries the story and the pointer, never the
 numbers, and a re-echoed figure reds the push. The script's first run on
 a clone also self-installs .githooks/pre-commit (NIGHT-dinner-1:
 git config core.hooksPath=.githooks, repo-local) — from then on
-every commit executes scripts/gates/check-commit-gate.sh: the
-fail-closed prebuilt lane (parity on the staged tree + the ebpf/
-<-> ebpf-prebuilt/ pairing rule — an ebpf/ change cannot be
-committed without its refreshed lane even when the wholesale gates
-are forgotten) and the advisory CI actions-pin health arm
+every commit executes scripts/gates/check-commit-gate.sh (the
+commit-law arm) and the advisory CI actions-pin health arm
 (NIGHT-improve-40: check-actions-pins.sh reads every `uses:` pin's
 freshness against upstream at commit time, classifies what it finds
 MAJOR/MINOR/PATCH, and prints the verdict — current costs one line

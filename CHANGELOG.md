@@ -31,6 +31,19 @@ version, one tag, when the owner cuts it)
   and `warnings` (additive). The exit contract is unchanged: the
   report answers 1 on a failing hard verdict (night-masterzen-3).
 
+### added
+
+- the `ebpf-prebuilt/` lane (the family shape): the maintainer-built
+  eBPF object with its provenance manifest (BLAKE3 pins for the
+  object and the ebpf/ source tree). A registry tarball and the
+  release lane (`ZYCLANIUM_USE_PREBUILT_EBPF=1`) stage the tracked
+  object after build/prebuilt.rs verifies its pins; a checkout with
+  the ebpf/ sources always builds from source, with an advisory
+  warning when the built object no longer matches the lane. Writer:
+  scripts/release/refresh-prebuilt.sh; the parity tests ride every
+  cargo test and scripts/gates/check-prebuilt-parity.sh carries the
+  structural rows (night-masterzen-3).
+
 ### fixed
 
 - the eBPF maps now declare `pinning = LIBBPF_PIN_BY_NAME` in the

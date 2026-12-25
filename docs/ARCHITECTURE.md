@@ -95,6 +95,14 @@ with arrows, t cycles the palette, q quits.
   stripped), stages and structurally validates the object into
   OUT_DIR, stamps the identity (git hash, UTC build time via
   Hinnant's algorithm, SOURCE_DATE_EPOCH honored)
+- ebpf-prebuilt/: the maintainer-built object + manifest.toml
+  (BLAKE3 pins for the object and the ebpf/ source tree). A
+  registry tarball (no ebpf/ tree) and the release lane
+  (ZYCLANIUM_USE_PREBUILT_EBPF=1) stage the tracked object after
+  build/prebuilt.rs verifies its pins; a checkout with the ebpf/
+  sources always builds from source. Writer:
+  scripts/release/refresh-prebuilt.sh; the parity tests in
+  src/ebpf/prebuilt.rs ride every cargo test
 - the dormant lane (--no-default-features) compiles the honest
   refusals instead of the loader; every eBPF-touching command
   refuses loudly

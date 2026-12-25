@@ -325,6 +325,9 @@ ebpf/            the pure-Rust datapath (aya-ebpf, no_std, dated
 build.rs         drives the nested nightly cross-compile hermeti-
                  cally (the parent's rustflags can never leak in)
                  and embeds the validated object into the binary
+ebpf-prebuilt/   the maintainer-built eBPF object + its provenance
+                 manifest: what a registry tarball ships and the
+                 release lane embeds (ZYCLANIUM_USE_PREBUILT_EBPF=1)
 src/cli          the hand-rolled parser (no clap): one file, the
                  whole M0a grammar
 src/commands     attach/detach/run/status/doctor/sig + the honest

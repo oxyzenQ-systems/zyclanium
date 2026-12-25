@@ -380,6 +380,8 @@ claims discipline:
 
 ## Philosophy
 
+Natural growth, No marketing, No hype
+
 ### What zyclanium IS
 
 A monitor that tells the truth about what it sees, sized by the

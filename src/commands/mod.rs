@@ -24,7 +24,7 @@ pub fn dispatch(cli: &Cli) -> Result<i32> {
 
     // help/version short-circuits (already stripped by the parser).
     if cli.help_requested {
-        print!("{}", crate::info::help_text());
+        crate::info::help::print_reference(cli.help_topic.as_deref());
         return Ok(0);
     }
     if cli.version_requested {

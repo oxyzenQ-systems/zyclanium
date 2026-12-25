@@ -4,16 +4,21 @@
 //! The hand-rolled CLI surface: no clap, no suggestions crate — the
 //! parser is exact, tested, and boring. The grammar:
 //!
-//!   zyclanium [FLAGS] [COMMAND [ARGS]]
+//!   zyclanium [COMMAND] [FLAGS] [ARGS]
 //!
 //! Commands: sig, --check-update, doctor, status, attach, detach,
 //! show-process <PID>, show-cgroup <ID>, list-available-cgroups,
-//! help/-h/--help, -V/--version. No command = the default run
+//! help [TOPIC]/-h/--help, -V/--version. No command = the default run
 //! (the event stream).
 //!
-//! Flags (global, any position before/after the command is NOT
-//! allowed — flags first, then the command; strictness is cheaper
-//! than ambiguity):
+//! Flags are global and ride any position around the command (the
+//! family spelling: `zyclanium status --print-json`):
+//!   -v/--verbose, --realtime <1..30>, --depth <1..6>,
+//!   --no-color, --force-color <rgb256|oklab|legacy>,
+//!   --reset-terminal, --print-json,
+//!   --theme-colors <name>, --theme-framework <name>
+//!
+//! One command per invocation; a second word is a usage error.
 //!   -v/--verbose, --realtime <1..30>, --depth <1..6>,
 //!   --no-color, --force-color <rgb256|oklab|legacy>,
 //!   --reset-terminal, --print-json,
@@ -49,6 +54,9 @@ pub struct Cli {
     pub theme_framework: String,
     /// -h/--help/help was present (short-circuits everything).
     pub help_requested: bool,
+    /// The help door's topic: `help status` and `status -h` both name
+    /// the status block. None = the whole reference.
+    pub help_topic: Option<String>,
     /// -V/--version was present (short-circuits everything).
     pub version_requested: bool,
 }
@@ -103,6 +111,21 @@ pub const THEME_COLORS: [&str; 8] = [
 /// The legal theme-framework names (5, the owner's locked set).
 pub const THEME_FRAMEWORKS: [&str; 5] = ["deepsea", "spaceship", "sci-fi", "pro", "boring"];
 
+/// The words `help <topic>` and `<topic> -h` accept (the reference's
+/// per-command doors). The default run has no word of its own, so it
+/// rides the whole reference.
+pub const HELP_TOPICS: [&str; 9] = [
+    "attach",
+    "detach",
+    "status",
+    "doctor",
+    "sig",
+    "show-process",
+    "show-cgroup",
+    "list-available-cgroups",
+    "--check-update",
+];
+
 impl Default for Cli {
     fn default() -> Self {
         Self {
@@ -117,6 +140,7 @@ impl Default for Cli {
             theme_colors: "spaceship".to_string(),
             theme_framework: "deepsea".to_string(),
             help_requested: false,
+            help_topic: None,
             version_requested: false,
         }
     }
@@ -131,17 +155,22 @@ impl Cli {
         S: Into<String>,
     {
         let mut cli = Self::default();
-        let mut args: Vec<String> = args.into_iter().map(Into::into).collect();
+        let args: Vec<String> = args.into_iter().map(Into::into).collect();
 
         // help/version short-circuit before flag validation: -h,
         // --help, help work with any other tokens present (the
-        // universal convention).
+        // universal convention). A command word riding along names
+        // the door's topic (`help status`, `status -h`).
         if args
             .iter()
             .any(|a| a == "-h" || a == "--help" || a == "help")
         {
             cli.command = None;
             cli.help_requested = true;
+            cli.help_topic = args
+                .iter()
+                .find(|a| HELP_TOPICS.contains(&a.as_str()))
+                .cloned();
             return Ok(cli);
         }
         if args.iter().any(|a| a == "-V" || a == "--version") {
@@ -150,9 +179,11 @@ impl Cli {
             return Ok(cli);
         }
 
-        // Flags first, then at most one command with its own args.
+        // Global flags ride any position (before or after the command
+        // - the family's `zyclanium status --print-json` spelling).
         // A flag that takes a value consumes TWO tokens; the loop
-        // advances past them explicitly.
+        // advances past them explicitly. A word that is not a flag
+        // is the command (once) or the command's own positional.
         let mut idx = 0;
         while idx < args.len() {
             let token = args[idx].clone();
@@ -220,63 +251,62 @@ impl Cli {
                     ensure_no_command(&cli)?;
                     cli.command = Some(Command::CheckUpdate);
                 }
-                _ => break,
+                _ => {
+                    if cli.command.is_some() {
+                        let extra = args[idx..].join(" ");
+                        return Err(Error::usage(format!(
+                            "unexpected extra argument(s): {extra}"
+                        )));
+                    }
+                    let (command, positional) = command_from(&token, args.get(idx + 1))?;
+                    cli.command = Some(command);
+                    idx += positional;
+                }
             }
             idx += 1;
         }
 
-        // What follows the flags is the command + its args.
-        if idx < args.len() {
-            let token = args.remove(idx);
-            let command = match token.as_str() {
-                "sig" => Command::Sig,
-                "doctor" => Command::Doctor,
-                "status" => Command::Status,
-                "attach" => Command::Attach,
-                "detach" => Command::Detach,
-                "show-process" => {
-                    let pid = args
-                        .get(idx)
-                        .ok_or_else(|| Error::usage("show-process: missing PID argument"))?;
-                    let pid = pid
-                        .parse::<u32>()
-                        .map_err(|_| Error::usage(format!("show-process: '{pid}' is not a PID")))?;
-                    Command::ShowProcess { pid }
-                }
-                "show-cgroup" => {
-                    let id = args
-                        .get(idx)
-                        .ok_or_else(|| Error::usage("show-cgroup: missing CGROUP_ID argument"))?;
-                    let id = id.parse::<u64>().map_err(|_| {
-                        Error::usage(format!("show-cgroup: '{id}' is not a cgroup id"))
-                    })?;
-                    Command::ShowCgroup { cgroup_id: id }
-                }
-                "list-available-cgroups" => Command::ListAvailableCgroups,
-                other => {
-                    return Err(Error::usage(format!(
-                        "unknown command '{other}'{}",
-                        near_miss(other)
-                    )));
-                }
-            };
-            // The command consumed args[idx] (its value argument,
-            // if any); anything left is extra.
-            let consumed = matches!(
-                command,
-                Command::ShowProcess { .. } | Command::ShowCgroup { .. }
-            ) as usize;
-            if args.len() > idx + consumed {
-                let extra = args[idx + consumed..].join(" ");
-                return Err(Error::usage(format!(
-                    "unexpected extra argument(s): {extra}"
-                )));
-            }
-            cli.command = Some(command);
-        }
-
         Ok(cli)
     }
+}
+
+/// Resolve one command word with its optional positional (the PID of
+/// show-process, the id of show-cgroup). Returns the command and how
+/// many tokens AFTER the word it consumed.
+fn command_from(token: &str, next: Option<&String>) -> Result<(Command, usize)> {
+    let command = match token {
+        "sig" => Command::Sig,
+        "doctor" => Command::Doctor,
+        "status" => Command::Status,
+        "attach" => Command::Attach,
+        "detach" => Command::Detach,
+        "show-process" => {
+            let pid = next.ok_or_else(|| Error::usage("show-process: missing PID argument"))?;
+            let pid = pid
+                .parse::<u32>()
+                .map_err(|_| Error::usage(format!("show-process: '{pid}' is not a PID")))?;
+            Command::ShowProcess { pid }
+        }
+        "show-cgroup" => {
+            let id = next.ok_or_else(|| Error::usage("show-cgroup: missing CGROUP_ID argument"))?;
+            let id = id
+                .parse::<u64>()
+                .map_err(|_| Error::usage(format!("show-cgroup: '{id}' is not a cgroup id")))?;
+            Command::ShowCgroup { cgroup_id: id }
+        }
+        "list-available-cgroups" => Command::ListAvailableCgroups,
+        other => {
+            return Err(Error::usage(format!(
+                "unknown command '{other}'{}",
+                near_miss(other)
+            )));
+        }
+    };
+    let positional = usize::from(matches!(
+        command,
+        Command::ShowProcess { .. } | Command::ShowCgroup { .. }
+    ));
+    Ok((command, positional))
 }
 
 fn ensure_no_command(cli: &Cli) -> Result<()> {
@@ -467,5 +497,57 @@ mod tests {
     fn extra_arguments_rejected() {
         assert!(Cli::parse(["doctor", "extra"]).is_err());
         assert!(Cli::parse(["show-process", "1", "2"]).is_err());
+        assert!(
+            Cli::parse(["status", "doctor"]).is_err(),
+            "one command only"
+        );
+        assert!(
+            Cli::parse(["doctor", "--bogus"]).is_err(),
+            "unknown flag named"
+        );
+    }
+
+    /// The family spelling: global flags ride after the command too.
+    #[test]
+    fn flags_ride_after_the_command() {
+        let cli = Cli::parse(["status", "--print-json"]).unwrap();
+        assert!(cli.print_json);
+        assert_eq!(cli.command, Some(Command::Status));
+        let cli = Cli::parse(["doctor", "--verbose", "--depth", "2"]).unwrap();
+        assert!(cli.verbose && cli.depth == 2);
+        assert_eq!(cli.command, Some(Command::Doctor));
+        // Around the command's own positional.
+        let cli = Cli::parse(["show-process", "42", "--print-json"]).unwrap();
+        assert!(cli.print_json);
+        assert_eq!(cli.command, Some(Command::ShowProcess { pid: 42 }));
+        let cli = Cli::parse(["--print-json", "show-cgroup", "7"]).unwrap();
+        assert_eq!(cli.command, Some(Command::ShowCgroup { cgroup_id: 7 }));
+        // A flag value never doubles as the positional.
+        assert!(Cli::parse(["show-process", "--depth", "3"]).is_err());
+    }
+
+    /// The help doors: `help <topic>` and `<topic> -h` name the same
+    /// block; bare help carries no topic.
+    #[test]
+    fn help_doors_name_their_topic() {
+        assert_eq!(Cli::parse(["help"]).unwrap().help_topic, None);
+        assert_eq!(Cli::parse(["-h"]).unwrap().help_topic, None);
+        assert_eq!(
+            Cli::parse(["help", "status"])
+                .unwrap()
+                .help_topic
+                .as_deref(),
+            Some("status")
+        );
+        assert_eq!(
+            Cli::parse(["status", "-h"]).unwrap().help_topic.as_deref(),
+            Some("status")
+        );
+        assert_eq!(
+            Cli::parse(["-h", "doctor"]).unwrap().help_topic.as_deref(),
+            Some("doctor")
+        );
+        // An unknown topic still opens the whole reference (never an error).
+        assert_eq!(Cli::parse(["help", "zzz"]).unwrap().help_topic, None);
     }
 }

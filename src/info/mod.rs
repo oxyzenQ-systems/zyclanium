@@ -20,6 +20,7 @@
 //! verifies it - the identifier lives on in the docs).
 
 pub(crate) mod commit_sig;
+pub mod help;
 pub(crate) mod provenance;
 pub(crate) mod signature;
 
@@ -239,48 +240,10 @@ pub fn print_version_report() {
     }
 }
 
-/// Render --help. The full M0a surface, honest about what is not
-/// implemented yet (the stub family's wording matches the runtime
-/// refusals).
-pub fn help_text() -> String {
-    let themes_colors = crate::cli::THEME_COLORS.join("|");
-    let frameworks = crate::cli::THEME_FRAMEWORKS.join("|");
-    format!(
-        "zyclanium {VERSION} - {DESCRIPTION}\n\
-         \n\
-         usage: zyclanium [flags] [command]\n\
-         \n\
-         the default run (no command) streams process exec events from\n\
-         the kernel tap until Ctrl-C.\n\
-         \n\
-         commands:\n\
-         \x20 attach                      plant the eBPF tap (root, once)\n\
-         \x20 detach                      sweep the tap (root)\n\
-         \x20 status                      pin state, counters, loss certificate\n\
-         \x20 doctor                      environment verdicts (kernel, BTF, bpffs, caps)\n\
-         \x20 sig                         depth-matrix self-check (the provenance report)\n\
-         \x20 --check-update              check for a newer release (pending: honest stub)\n\
-         \x20 show-process <PID>          focused view (M0b: not implemented)\n\
-         \x20 show-cgroup <CGROUP_ID>     focused view (M0b: not implemented)\n\
-         \x20 list-available-cgroups      cgroup listing (M0b: not implemented)\n\
-         \x20 help | -h | --help          this reference\n\
-         \x20 -V | --version              version report\n\
-         \n\
-         flags:\n\
-         \x20 -v, --verbose              verbose traces\n\
-         \x20 --realtime <1..30>         refresh seconds (default 1, M0b)\n\
-         \x20 --depth <1..6>             tree depth (default 6, M0b)\n\
-         \x20 --no-color                 disable color\n\
-         \x20 --force-color <mode>       rgb256|oklab|legacy (default oklab)\n\
-         \x20 --reset-terminal           emergency 5-layer terminal recovery (immediate)\n\
-         \x20 --print-json               JSON output for one-shot commands\n\
-         \x20 --theme-colors <name>      {themes_colors} (default spaceship)\n\
-         \x20 --theme-framework <name>   {frameworks} (default deepsea)\n\
-         \n\
-         exit codes: 0 ok, 1 runtime failure, 2 usage error\n\
-         source: {SOURCE_URL}"
-    )
-}
+/// The illegal spellings of the name, held by the one module that
+/// may spell them so every render test can assert their absence.
+#[cfg(test)]
+pub(crate) const ILLEGAL_FORMS: [&str; 2] = ["Zyclanium", "ZYCLANIUM"];
 
 #[cfg(test)]
 mod tests {
@@ -322,10 +285,11 @@ mod tests {
     fn version_report_never_capitalizes_the_name() {
         // the lowercase law: the capitalized form must not appear in any render
         let report = version_report();
-        assert!(!report.contains("Zyclanium"));
-        assert!(!report.contains("ZYCLANIUM"));
-        let help = help_text();
-        assert!(!help.contains("Zyclanium") && !help.contains("ZYCLANIUM"));
+        let help = help::plain_text(None);
+        for form in ILLEGAL_FORMS {
+            assert!(!report.contains(form), "the report spells {form}");
+            assert!(!help.contains(form), "the help spells {form}");
+        }
     }
 
     /// The retired Architecture line stays retired (the sibling's
@@ -338,7 +302,7 @@ mod tests {
 
     #[test]
     fn help_names_every_m0a_surface() {
-        let help = help_text();
+        let help = help::plain_text(None);
         for token in [
             "attach",
             "detach",

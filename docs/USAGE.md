@@ -34,10 +34,15 @@ one.
 | show-process PID | focused process view | M0b refusal |
 | show-cgroup ID | focused cgroup view | M0b refusal |
 | list-available-cgroups | cgroup listing | M0b refusal |
-| help, -h, --help | the reference | live |
+| help [topic], -h, --help | the reference (the family layout); with a topic or after a command, that command's block alone | live |
 | -V, --version | the version report: build label, commit, signature, depth-matrix | live |
 
 ## flags
+
+a flag rides before or after the command - `zyclanium
+--print-json status` and `zyclanium status --print-json` are
+the same line. `zyclanium help status` and `zyclanium status -h`
+print the same block.
 
 | flag | range/default | M0a |
 |---|---|---|

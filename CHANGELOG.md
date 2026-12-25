@@ -12,6 +12,18 @@ is owner-owned (no agent bumps versions or tags).
 (the masterzen-1 sections live under [v1.0.0] - the landing is one
 version, one tag, when the owner cuts it)
 
+### changed
+
+- `--help` renders the family reference layout (the zyntralium
+  shape): the banner, the pitch, usage, examples, the commands
+  grouped by role, the global options table, the read-only
+  contract, the scripting and rescue pairs - hand-rolled, clap
+  stays banned. Global flags now ride after the command too
+  (`zyclanium status --print-json`), `help <topic>` and
+  `<command> -h` print that command's block alone, and the long
+  reports print pipe-safe (`zyclanium --help | head` no longer
+  panics with exit 101) (night-masterzen-3).
+
 ### fixed
 
 - the eBPF maps now declare `pinning = LIBBPF_PIN_BY_NAME` in the

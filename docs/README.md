@@ -8,6 +8,8 @@ the dragon's papers. read in this order for the full picture:
 | document | what it holds |
 |---|---|
 | [RULES.md](RULES.md) | the laws: the template skeleton (tree layout, size caps, toolchain pin, tell once, test discipline) over zyclanium's never-be, lowercase, diet, commit, honesty, platform laws |
+| [BRANDING.md](BRANDING.md) | the brand contract: the #A855F7 law, the semantic color tiers, the 8 palettes and 5 frameworks, the lowercase law, the logo |
+| [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md) | the skinny-diet audit: every direct dependency's justification, the ban enforcement, the accepted risks |
 | [PHILOSOPHY.md](PHILOSOPHY.md) | boring and serious; why every refusal is a feature |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | oxyzenQ-77ADC: the M0a chain end-to-end, the future probe family, adaptive sizing |
 | [USAGE.md](USAGE.md) | every command and flag, exit codes, examples |

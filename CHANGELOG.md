@@ -51,6 +51,22 @@ version, one tag, when the owner cuts it)
 
 ### added
 
+- docs/BRANDING.md (the family shape): the brand contract - the
+  #A855F7 law with the capability-tier encodings, the five semantic
+  color tiers, the 8 locked palettes and 5 locked frameworks with
+  their defaults, the per-surface color map, the lowercase law, and
+  the logo's provenance (night-focus-1).
+- docs/DEPENDENCY_AUDIT.md: the skinny-diet audit - every direct
+  dependency's live call-site justification (aya, libc, nix, the
+  dev-only aya-obj, the exact-pinned aya-ebpf), the ban enforcement
+  (deny.toml + the dep-ban gate), the accepted risks, and the
+  policy for adding anything new (night-focus-1).
+- scripts/gates/check-branding-law.sh (gate-keepers section 15):
+  docs/BRANDING.md's palette rows are pinned against the code
+  constants - the brand color, the five semantic tiers, the 8
+  palettes, the 5 frameworks, and the defaults - so the doc and the
+  code cannot drift apart (night-focus-1).
+
 - the `ebpf-prebuilt/` lane (the family shape): the maintainer-built
   eBPF object with its provenance manifest (BLAKE3 pins for the
   object and the ebpf/ source tree). A registry tarball and the

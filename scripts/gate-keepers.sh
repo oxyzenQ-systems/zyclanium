@@ -26,6 +26,8 @@
 #      law gate goes live on the committing machine; skipped in CI)
 #  14. Prebuilt eBPF parity, the structural rows
 #      (check-prebuilt-parity.sh; the BLAKE3 rows ride cargo test)
+#  15. Branding law (check-branding-law.sh: docs/BRANDING.md's
+#      palette rows pinned against the code constants)
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -59,6 +61,7 @@ run_gate "readme-prices" bash scripts/gates/check-readme-prices.sh
 run_gate "actions-pins" bash scripts/gates/check-actions-pins.sh
 run_gate "fuzz-includes" bash scripts/gates/check-fuzz-includes.sh
 run_gate "prebuilt-parity" bash scripts/gates/check-prebuilt-parity.sh
+run_gate "branding-law" bash scripts/gates/check-branding-law.sh
 
 echo "--- gate: sh-syntax"
 SH_FAIL=0

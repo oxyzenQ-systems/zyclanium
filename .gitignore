@@ -39,3 +39,17 @@ scripts/supermassive/scratch/
 resource-contract-report.json
 /crash-*
 *.bak
+
+# Secrets law: no credential file of any name shape ever lands in
+# the tree. The patterns are broad on purpose - a fine-grained PAT,
+# an environment export, or a private key staged by accident must
+# be invisible to `git add` before it is invisible to a reviewer.
+.env
+.env.*
+.secret
+*.secret
+secrets/
+*.pem
+*.key
+id_rsa*
+id_ed25519*

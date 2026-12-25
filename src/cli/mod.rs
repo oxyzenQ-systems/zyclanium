@@ -42,6 +42,8 @@ pub struct Cli {
     pub depth: u8,
     /// --no-color
     pub no_color: bool,
+    /// --force-color was given explicitly (beats NO_COLOR).
+    pub color_forced: bool,
     /// --force-color mode (default oklab).
     pub color_mode: ColorMode,
     /// --reset-terminal
@@ -134,6 +136,7 @@ impl Default for Cli {
             realtime: 1,
             depth: 6,
             no_color: false,
+            color_forced: false,
             color_mode: ColorMode::default(),
             reset_terminal: false,
             print_json: false,
@@ -224,6 +227,7 @@ impl Cli {
                             )));
                         }
                     };
+                    cli.color_forced = true;
                 }
                 "--theme-colors" => {
                     let (value, next) = value_of("--theme-colors", idx)?;

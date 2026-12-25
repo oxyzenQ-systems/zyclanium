@@ -21,12 +21,49 @@
 use crate::error::Result;
 
 /// The default run: tick, aggregate, render, sleep; until Ctrl-C.
-pub fn run(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
-    run_inner(verbose, print_json, realtime)
+pub fn run(cli: &crate::cli::Cli) -> Result<i32> {
+    run_inner(cli.verbose, cli.print_json, cli.realtime, cli)
+}
+
+/// The header's (accent, reset) pair, resolved through the
+/// capability ladder: NO_COLOR or --no-color -> ("", ""); the
+/// terminal's truecolor -> the oklab/forced pipeline; 256-color
+/// -> the cube; a dumb pipe -> plain. --force-color WINS over
+/// NO_COLOR when set explicitly (forced-explicit-beats-implicit).
+/// Full-lane only: the dormant run never renders a table.
+#[cfg(feature = "ebpf")]
+pub(crate) fn header_style(cli: &crate::cli::Cli) -> (String, &'static str) {
+    use crate::cli::ColorMode;
+    // The forced ladder: --no-color is the explicit off.
+    if cli.no_color {
+        return (String::new(), "");
+    }
+    let no_color_env = std::env::var("NO_COLOR").is_ok();
+    // --force-color beats NO_COLOR (the owner's law); without a
+    // force, NO_COLOR wins over any terminal capability.
+    if no_color_env && !cli.color_forced {
+        return (String::new(), "");
+    }
+    // The pipeline: the forced mode when given; else the
+    // terminal's own rung (truecolor -> oklab; 256 -> cube;
+    // else legacy).
+    let mode = if cli.color_forced {
+        cli.color_mode
+    } else {
+        match crate::output::stdout_capability() {
+            crate::output::ColorCapability::TrueColor => ColorMode::Oklab,
+            crate::output::ColorCapability::Color256 => ColorMode::Rgb256,
+            _ => ColorMode::Legacy,
+        }
+    };
+    match crate::theme::colors::resolve(&cli.theme_colors, 0) {
+        Some(c) => (c.sgr(mode), "\x1b[0m"),
+        None => (String::new(), ""),
+    }
 }
 
 #[cfg(feature = "ebpf")]
-fn run_inner(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
+fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::Cli) -> Result<i32> {
     // The pre-tick sentinel (the ZX12 hunt's last blind spot): the
     // tracer's first line only prints AFTER the first map open,
     // so a hang BEFORE the tick left no trace. This line prints
@@ -48,10 +85,33 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64) -> Result<i32> {
         if print_json {
             println!("{}", crate::ebpf::runtime::render_json(&tick));
         } else {
-            print!(
-                "{}",
-                crate::ebpf::runtime::render_table(&tick.rows, interval_ms)
-            );
+            // The ZX20 surface: the table's header wears the
+            // palette's accent at the pipeline the ladder chose
+            // (the rung honors NO_COLOR, --no-color, and the
+            // forced mode - the style is empty when color is
+            // off, and NOTHING changes in the numbers).
+            let (accent, reset) = header_style(cli);
+            let table = crate::ebpf::runtime::render_table(&tick.rows, interval_ms);
+            let table = if accent.is_empty() {
+                table
+            } else {
+                // The header line wears the accent; the body stays
+                // plain (the rows' readability law).
+                let mut lines = table.lines();
+                let mut out = String::with_capacity(table.len() + 32);
+                if let Some(h) = lines.next() {
+                    out.push_str(&accent);
+                    out.push_str(h);
+                    out.push_str(reset);
+                }
+                for l in lines {
+                    out.push('\n');
+                    out.push_str(l);
+                }
+                out.push('\n');
+                out
+            };
+            print!("{table}");
             println!("{}", crate::ebpf::runtime::render_footer(&tick));
             println!(
                 "{}",
@@ -94,7 +154,12 @@ fn render_lifecycle(events: &[crate::ebpf::event::TaskEvent]) {
 }
 
 #[cfg(not(feature = "ebpf"))]
-fn run_inner(_verbose: bool, _print_json: bool, _realtime: u64) -> Result<i32> {
+fn run_inner(
+    _verbose: bool,
+    _print_json: bool,
+    _realtime: u64,
+    _cli: &crate::cli::Cli,
+) -> Result<i32> {
     // Unreachable in practice: dispatch refuses the dormant lane
     // before calling run. This arm exists so the module compiles
     // in a dormant build without dead references into the loader.

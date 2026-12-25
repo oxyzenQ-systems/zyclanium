@@ -20,6 +20,16 @@
 
 set -Eeuo pipefail
 
+# The silent-death tracer: a battery that dies under set -e
+# between two row prints leaves no diagnosis in the serial log.
+# Every command rides an xtrace to the trace file; the runner's
+# log-dump step prints it whenever the verdict is FAIL, so the
+# death point names itself.
+TRACE=/tmp/witness-trace.log
+exec 19>"$TRACE"
+BASH_XTRACEFD=19
+set -x
+
 BIN=./zyclanium
 if [ "${1:-}" = "--bin" ]; then
 	BIN="${2:?--bin wants a path}"
@@ -294,11 +304,12 @@ done
 sleep 3
 for p in $BURNERS; do kill "$p" 2>/dev/null || true; done
 wait "$WAIT_READER" || true
-WAIT_TOTAL_MS=0
-while read -r pid pct rt_ms wait_ms comm; do
-	[ "$wait_ms" -eq "$wait_ms" ] 2>/dev/null || continue
-	WAIT_TOTAL_MS=$((WAIT_TOTAL_MS + wait_ms))
-done < <(grep -E '^[0-9]+ +[0-9.]+ +[0-9]+ +[0-9]+ ' /tmp/witness-wait.log || true)
+# Sum the WAIT(ms) column with awk: no bash arithmetic edge cases
+# (an empty field in a matched line once killed the whole battery
+# under set -e - the arithmetic expansion failed and the shell
+# exited between two row prints, the silent death the 9e80f88
+# witness run left behind).
+WAIT_TOTAL_MS=$(awk '/^[0-9]+ +[0-9.]+ +[0-9]+ +[0-9]+ /{sum+=$4} END{print sum+0}' /tmp/witness-wait.log 2>/dev/null || echo 0)
 if [ "$WAIT_TOTAL_MS" -gt 100 ]; then
 	row "a wait-heavy workload shows significant WAIT (16 burners vs 4 cores)" PASS \
 		"total WAIT ${WAIT_TOTAL_MS}ms across the table"

@@ -385,6 +385,13 @@ fi
 # -- the verdict (the sentinel lines are the contract) ------------------
 echo "-- sandbox verdicts --"
 grep -E '^SANDBOX-(RESULT|VERDICT)|^WITNESS:' "${VM_LOG}" || true
+# The silent-death diagnosis: when the battery dies between two
+# row prints, the xtrace tail names the exact command (the tracer
+# lives in the battery itself; this relays its last lines).
+if grep -q 'SANDBOX-VERDICT: FAIL' "${VM_LOG}" 2>/dev/null; then
+	echo "--- battery xtrace tail (the death point) ---"
+	grep -a 'bash-xtrace\|^+ ' "${VM_LOG}" 2>/dev/null | tail -8 || true
+fi
 if grep -q '^SANDBOX-VERDICT: PASS' "${VM_LOG}"; then
 	echo "[sandbox] OK: the payload ran green inside the ${LANE}-lane micro-VM"
 	exit 0

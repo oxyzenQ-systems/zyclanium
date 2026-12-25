@@ -170,25 +170,59 @@ const MONITOR_BLOCKS: &[Block] = &[
         topic: Some("show-process"),
         synopsis: "zyclanium show-process <pid>",
         lines: &[
-            "The focused view of one process and its subtree.",
-            "M0b: refuses honestly today, by name - never a silent no-op.",
+            "The process tree under one pid, from /proc's parent map,",
+            "each task annotated with the CPU time the runtime map",
+            "holds for it. Needs the tap attached. A pid that is not",
+            "live is refused by name (exit 1), never a silent no-op.",
         ],
-        examples: &[],
+        examples: &[
+            (
+                "the subtree under pid 1, depth 3",
+                "zyclanium show-process 1 --depth 3",
+            ),
+            (
+                "the same tree as one JSON object",
+                "zyclanium show-process 1 --print-json",
+            ),
+        ],
     },
     Block {
         topic: Some("show-cgroup"),
         synopsis: "zyclanium show-cgroup <cgroup_id>",
         lines: &[
-            "The focused view of one cgroup and its subtree.",
-            "M0b: refuses honestly today, by name.",
+            "The tasks of one cgroup, each annotated with the CPU time",
+            "the runtime map holds for it. The id is the kernel's own",
+            "cgroup id; list-available-cgroups names the live ones.",
+            "An id that is live nowhere is refused by name (exit 1).",
         ],
-        examples: &[],
+        examples: &[
+            ("the tasks of one cgroup", "zyclanium show-cgroup 4521"),
+            (
+                "the same rows as one JSON object",
+                "zyclanium show-cgroup 4521 --print-json",
+            ),
+        ],
     },
     Block {
         topic: Some("list-available-cgroups"),
         synopsis: "zyclanium list-available-cgroups",
-        lines: &["The cgroup listing. M0b: refuses honestly today, by name."],
-        examples: &[],
+        lines: &[
+            "The cgroup v2 tree of this host, read from the cgroupfs",
+            "walk: the id show-cgroup takes, the process count, and",
+            "the path. No root and no tap needed; works in a dormant",
+            "build. A host with no cgroup v2 hierarchy is refused by",
+            "name (exit 1). --verbose adds a trace on stderr only.",
+        ],
+        examples: &[
+            (
+                "the live cgroup ids and paths",
+                "zyclanium list-available-cgroups",
+            ),
+            (
+                "the same tree as one JSON object",
+                "zyclanium list-available-cgroups --print-json",
+            ),
+        ],
     },
 ];
 
@@ -260,7 +294,7 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
     (
         "--print-json",
         "One sorted-key JSON object for status, doctor, show-process,",
-        Some("show-cgroup, and a one-shot snapshot of the default run"),
+        Some("show-cgroup, list-available-cgroups, and a one-shot snapshot of the default run"),
     ),
     ("--no-color", "Disable color", None),
     (
@@ -270,13 +304,13 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
     ),
     (
         "--realtime SEC",
-        "The refresh cadence: 1s..30s, default 1s (the TUI is M0b)",
-        None,
+        "The refresh cadence: 1s..30s, default 1s (the table and the",
+        Some("interactive viewport both tick at this rate)"),
     ),
     (
         "--depth N",
-        "The vision-tree depth: 1..6, default 6 (the TUI is M0b)",
-        None,
+        "The tree depth: 1..6, default 6 (the interactive tree view",
+        Some("and the focused views both cap at it)"),
     ),
     (
         "--theme-colors NAME",

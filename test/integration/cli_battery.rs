@@ -193,6 +193,81 @@ fn the_json_lane_is_one_sorted_object_per_surface() {
     assert!(!out.stderr.is_empty());
 }
 
+/// The cgroup v2 listing (ZX24) is filesystem reads only: it must
+/// answer the same way in a dormant build as in the full one. The
+/// host decides the verdict, never the lane: a cgroup v2 host
+/// lists its tree (table and JSON agree), any other host is
+/// refused by name. Neither answer may mention the dormant lane.
+#[test]
+fn the_cgroup_listing_needs_no_ebpf_lane() {
+    let out = run(&["list-available-cgroups"]);
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let err = String::from_utf8_lossy(&out.stderr).to_string();
+    let both = format!("{text}{err}");
+    assert!(
+        !both.contains("dormant"),
+        "the listing never blames the lane: {both}"
+    );
+    if out.status.code() == Some(1) {
+        assert!(
+            both.contains("no cgroup v2 hierarchy is mounted"),
+            "the refusal names the reason: {both}"
+        );
+        return;
+    }
+    assert_eq!(out.status.code(), Some(0), "{both}");
+    let mut lines = text.lines();
+    assert_eq!(lines.next(), Some("ID                 PROCS  PATH"));
+    let rows: Vec<&str> = lines.collect();
+    assert!(rows.len() >= 2, "root plus at least one child: {text}");
+    for row in &rows {
+        let id: u64 = row
+            .split_whitespace()
+            .next()
+            .and_then(|t| t.parse().ok())
+            .unwrap_or_else(|| panic!("a row starts with a numeric id: {row}"));
+        assert!(id > 0);
+    }
+    assert!(
+        rows.iter().any(|r| r.ends_with(" /")),
+        "the root is `/`: {text}"
+    );
+    let procs_of = |path: &str| -> usize {
+        rows.iter()
+            .find(|r| r.ends_with(&format!(" {path}")))
+            .and_then(|r| r.split_whitespace().nth(1))
+            .and_then(|t| t.parse().ok())
+            .unwrap_or_else(|| panic!("a procs count for {path}: {text}"))
+    };
+    let kernel = std::fs::read_to_string("/sys/fs/cgroup/cgroup.procs")
+        .map(|body| body.lines().filter(|l| !l.trim().is_empty()).count())
+        .unwrap_or(0);
+    assert_eq!(
+        procs_of("/"),
+        kernel,
+        "the root's proc count is the kernel's"
+    );
+
+    // The JSON lane carries the same tree, strictly sorted.
+    let out = run(&["list-available-cgroups", "--print-json"]);
+    assert_eq!(out.status.code(), Some(0));
+    let json = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(
+        json.starts_with("{\"cgroups\":{\"cgroups\":[{\"cgroup_id\":"),
+        "{json}"
+    );
+    assert!(parses_strictly(&json), "listing JSON: {json}");
+    assert!(out.stderr.is_empty(), "stdout is the object alone");
+
+    // A typo in the door word names the near miss, exit 2.
+    let out = run(&["shw-process"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("did you mean 'show-process'?"),
+        "the near-miss tip names the fix"
+    );
+}
+
 /// The capability ladder in the BUILT binary (ZX23): `--help` is
 /// the inked surface, so the bytes a pipe receives under each
 /// environment name the rung the binary picked. Without a force

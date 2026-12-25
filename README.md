@@ -125,16 +125,14 @@ end-to-end with one probe:
   (checksums-only otherwise, never a silent skip), self-verify the
   extraction. one recipe, two entry points (local and CI).
 
-partially shipped (the renderers and focused modes are live;
-the interactive event loop is the remaining M0b wiring): the
-vision-tree renderer, the table view, the diff renderer (zero
+shipped in this phase: the vision-tree renderer, the table view, the diff renderer (zero
 I/O on idle frames), the color engine (oklab/rgb256/legacy),
 and the five framework layouts all render and are unit-pinned;
 `show-process <PID>` and `show-cgroup <ID>` run their focused
-passes (dead targets refuse loudly). the interactive terminal loop is LIVE on a TTY (raw mode, t /
-arrows / q, per-tick delta painting; a pipe keeps the byte-clean
-default). still pending: `list-available-cgroups` (still an
-honest refusal).
+passes (dead targets refuse loudly), `list-available-cgroups`
+lists the host's cgroup v2 tree. the interactive terminal loop
+runs on a TTY (raw mode, t / arrows / q, per-tick delta
+painting; a pipe keeps the byte-clean default).
 
 ### What makes zyclanium sharp
 
@@ -257,14 +255,15 @@ zyclanium sig                 # the depth-matrix self-check (six depths)
 zyclanium --print-json status # the one-shot commands speak JSON
 zyclanium -V                  # the version report: build, signature, depth-matrix
 zyclanium --reset-terminal    # the 5-layer emergency rescue
+zyclanium show-process 1     # the subtree under one pid
+zyclanium list-available-cgroups   # the live cgroup ids and paths
 ```
 
-the remaining M0b/M0c surfaces (the interactive TUI loop,
-`list-available-cgroups`) still answer with honest refusals and
-a non-zero exit - the grammar exists, the claim does not pretend
-to. everything else in this phase (the renderers, the focused
-passes, the color engine, the frameworks) is shipped and
-unit-pinned.
+every command of the grammar answers with real work. the refusals
+that remain are conditions, not placeholders: a dead pid, a cgroup
+id that is live nowhere, a host with no cgroup v2 hierarchy, a
+detached tap, or a missing kernel capability - each names its
+reason and exits 1.
 
 ## The Event Line (formats)
 
@@ -286,9 +285,10 @@ there.
 
 ## Limitations (honest)
 
-- **M0a is one probe** - exec events only. fork/exit, per-cgroup
-  aggregation, the vision-tree TUI are M0b/M0c, listed in the
-  claims ledger as pending, refused honestly by the binary today.
+- **the event tap is one probe** - it traces exec, fork and
+  exit; the per-task numbers come from the stat maps. anything
+  beyond that is listed in the claims ledger as pending, never
+  claimed by the binary.
 - **the kernel floor is 5.15** - `doctor` fails loudly on older
   hosts instead of guessing.
 - **the multi-kernel verification matrix is pending** - the KVM
@@ -345,14 +345,13 @@ ebpf-prebuilt/   the maintainer-built eBPF object + its provenance
                  manifest: what a registry tarball ships and the
                  release lane embeds (ZYCLANIUM_USE_PREBUILT_EBPF=1)
 src/cli          the hand-rolled parser (no clap): one file, the
-                 whole M0a grammar
-src/commands     attach/detach/run/status/doctor/sig + the honest
-                 stubs
+                 whole grammar
+src/commands     attach/detach/run/status/doctor/sig, the focused
+                 views, the cgroup v2 listing
 src/ebpf         the loader: parse the embedded object, load,
                  attach, pin - or sweep and exit on any failure
 src/json         the hand-rolled writer (no serde)
-src/theme        8 palettes, 5 frameworks (parse + validate; the
-                 TUI render is M0b)
+src/theme        8 palettes, 5 frameworks (the render stack)
 ```
 
 The full story: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The

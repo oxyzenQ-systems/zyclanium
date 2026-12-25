@@ -5,7 +5,7 @@
 //! `show-cgroup <ID>`. One pass over the live tap's maps, the
 //! target's subtree filtered out, rendered as the vision tree
 //! (the ZX17 renderer, no interaction needed - the interactive
-//! viewport is the M0b event loop's lane).
+//! viewport rides the session loop on a terminal).
 //!
 //! The parent map is built from /proc's PPid for LIVE tasks
 //! (the snapshot truth: parents that predate the tap) - the
@@ -21,16 +21,28 @@ use crate::tui::render::DiffGrid;
 use crate::tui::view_tree::{TreeNode, paint_tree};
 
 /// One live task's /proc row (the snapshot the tree builds from).
-struct ProcRow {
-    pid: u32,
-    ppid: u32,
-    comm: String,
+pub(crate) struct ProcRow {
+    pub(crate) pid: u32,
+    pub(crate) ppid: u32,
+    pub(crate) comm: String,
+    /// The task's cgroup v2 path (`0::/...` in /proc/<pid>/cgroup);
+    /// empty on a host with no v2 hierarchy.
+    pub(crate) cgroup: String,
+}
+
+/// The `0::<path>` line of a /proc/<pid>/cgroup body (the v2
+/// membership), empty when the body carries none.
+fn v2_path(body: &str) -> String {
+    body.lines()
+        .find_map(|l| l.strip_prefix("0::"))
+        .unwrap_or("")
+        .to_string()
 }
 
 /// Read /proc's task list (the live snapshot; unfiltered source
 /// of the parent map). Tasks whose /proc/<pid> vanishes mid-read
 /// are skipped - the estate is live, rows race, that is normal.
-fn snapshot_proc() -> Vec<ProcRow> {
+pub(crate) fn snapshot_proc() -> Vec<ProcRow> {
     let mut rows = Vec::new();
     // Under miri's isolation the filesystem is unreachable
     // (opendir is an unsupported op) - the honest empty snapshot:
@@ -72,7 +84,15 @@ fn snapshot_proc() -> Vec<ProcRow> {
         };
         let comm = stat[stat.find('(').map(|i| i + 1).unwrap_or(0)..stat.rfind(')').unwrap_or(0)]
             .to_string();
-        rows.push(ProcRow { pid, ppid, comm });
+        let cgroup = std::fs::read_to_string(format!("/proc/{pid}/cgroup"))
+            .map(|body| v2_path(&body))
+            .unwrap_or_default();
+        rows.push(ProcRow {
+            pid,
+            ppid,
+            comm,
+            cgroup,
+        });
     }
     rows
 }
@@ -181,44 +201,70 @@ pub fn show_cgroup(cgroup_id: u64, depth: u8, print_json: bool) -> Result<i32> {
     if print_json {
         println!(
             "{}",
-            crate::json::show_cgroup_json(cgroup_id, depth, &root.children)
+            crate::json::show_cgroup_json(cgroup_id, depth, attribution(&root), &root.children)
         );
         return Ok(0);
     }
     render_focused(root, depth, &format!("cgroup {cgroup_id}"))
 }
 
-/// The cgroup view's data pass: the synthetic root with the hot
-/// rows as its children, or the loud refusal.
-fn cgroup_members(cgroup_id: u64) -> Result<TreeNode> {
-    // A detached tap refuses FIRST (its own honest error), and a
-    // dead id is distinguished from a detached tap by the same
-    // read: the map opens, the id is simply not in it.
-    let pages = crate::ebpf::runtime::read_cgroup_map_pub("page_alloc")?;
-    let in_pages = pages.iter().any(|(id, _)| *id == cgroup_id);
-    if !in_pages {
-        return Err(Error::runtime(format!(
-            "show-cgroup refused: cgroup id {cgroup_id} has no page-alloc activity under the tap and no live rows. run list-available-cgroups for the live ids (the id is the kernel's bpf_get_current_cgroup_id value)"
-        )));
+/// What the cgroup pass could vouch for: real members (the id
+/// resolved to a v2 path) or the runtime map's hot rows.
+fn attribution(root: &TreeNode) -> &'static str {
+    if root.name.contains("id ") {
+        "members"
+    } else {
+        "hot-rows"
     }
-    // The member render: a synthetic root (the cgroup id) with
-    // the pids the runtime map saw - the honest subset (the map
-    // holds the HOT tasks, the loss certificate says the rest).
-    let runtime = read_stat_map_pub("runtime_ns")?;
+}
+
+/// The cgroup view's data pass. When the id names a live cgroup of
+/// the v2 tree, the members are that cgroup's REAL members (every
+/// live task whose /proc/<pid>/cgroup names the same path),
+/// annotated with the runtime map's interval; a task the map has
+/// not seen still lists, with a zero. When the host carries no v2
+/// tree to resolve the id against, the pass falls back to the hot
+/// rows the page map can vouch for, labelled as such. An id that
+/// is live nowhere is refused loudly with the fix.
+fn cgroup_members(cgroup_id: u64) -> Result<TreeNode> {
+    let path = crate::commands::cgroups::path_of(cgroup_id);
     let mut root = TreeNode {
         pid: 0,
         name: format!("cgroup {cgroup_id}"),
         cpu_pct: 0.0,
         children: Vec::new(),
     };
+    if let Some(path) = &path {
+        let runtime = read_stat_map_pub("runtime_ns")?;
+        let runtime_of = |pid: u32| -> u64 {
+            runtime
+                .iter()
+                .find(|(p, _)| *p == pid)
+                .map(|(_, cpus)| cpus.iter().sum::<u64>())
+                .unwrap_or(0)
+        };
+        root.name = format!("cgroup {path} (id {cgroup_id})");
+        for row in snapshot_proc().into_iter().filter(|r| &r.cgroup == path) {
+            root.children.push(TreeNode {
+                pid: row.pid,
+                name: row.comm,
+                cpu_pct: runtime_of(row.pid) as f64,
+                children: Vec::new(),
+            });
+        }
+        root.sort_siblings();
+        return Ok(root);
+    }
+    // No v2 path for this id: the tap's own evidence decides.
+    let pages = crate::ebpf::runtime::read_cgroup_map_pub("page_alloc")?;
+    if !pages.iter().any(|(id, _)| *id == cgroup_id) {
+        return Err(Error::runtime(format!(
+            "show-cgroup refused: cgroup id {cgroup_id} is not a live cgroup of this host's v2 tree and has no page-alloc activity under the tap. run list-available-cgroups for the live ids (the id is the kernel's bpf_get_current_cgroup_id value)"
+        )));
+    }
+    let runtime = read_stat_map_pub("runtime_ns")?;
     for (pid, cpus) in runtime.iter() {
         let rt = cpus.iter().sum::<u64>() as f64;
-        // Membership truth: the /proc/<pid>/cgroup file carries
-        // the PATH, not the id; the id-to-membership map is the
-        // event stream's own attribution. First pass: the rows
-        // the runtime map holds, attributed honestly as "hot
-        // rows", until the event stream's cgroup field rides the
-        // focused render.
         root.children.push(TreeNode {
             pid: *pid,
             name: "hot-row".to_string(),
@@ -248,7 +294,7 @@ fn render_focused(tree: TreeNode, depth: u8, title: &str) -> Result<i32> {
     } else {
         // Emit as plain lines for the non-interactive pass: the
         // grid's painted rows, not the jump stream (a pipe is not
-        // a terminal; the diff stream is for the event loop).
+        // a terminal; the diff stream is for the session loop).
         for r in 0..rows {
             let line = grid.painted_row(r);
             let t = line.trim_end();
@@ -261,8 +307,7 @@ fn render_focused(tree: TreeNode, depth: u8, title: &str) -> Result<i32> {
 }
 
 /// The terminal size (rows, cols) from the ioctl, 24x80 when not
-/// a tty (the non-interactive default; the event loop rides the
-/// resize handler).
+/// a tty (the non-interactive default).
 pub(crate) fn term_size_pub() -> (usize, usize) {
     term_size()
 }

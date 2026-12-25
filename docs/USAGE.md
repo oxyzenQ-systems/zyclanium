@@ -22,7 +22,7 @@ one.
 
 ## commands
 
-| command | what it does | M0a |
+| command | what it does | status |
 |---|---|---|
 | (none) | the stat table (ZX5-ZX9): per-task CPU time AND runqueue wait (PID, CPU%, RUNTIME(ms), WAIT(ms), COMM) plus the per-cgroup page_alloc and block_io (queued r/w bytes) rate lines, refreshed every --realtime seconds; -v adds the lifecycle event stream (exec/fork/exit) after each tick | live |
 | attach | plant the tap (root) | live |
@@ -33,8 +33,8 @@ one.
 | sig | the depth-matrix self-check: six depths, the provenance report. The report is the verdict surface (the zyntralium shape): it prints once and the exit code carries the class - AUTHENTIC exits 0, UNSIGNED and TAMPERED exit 1, no second error line | live |
 | --check-update | release check: one plain-HTTP exchange with the release host (refuses as root, exit 1) | live, with one honest limit: GitHub answers plain HTTP with a redirect to https, and the build carries no TLS stack, so against today's release host the command exits 1 and names that reason instead of guessing |
 | show-process PID | focused process view: the pid's subtree from /proc's parent map, runtime-annotated, tree-rendered (dead pid = loud refusal) | live |
-| show-cgroup ID | focused cgroup view: the id's page-alloc activity + hot rows (dead id names the fix) | live |
-| list-available-cgroups | cgroup listing | refusal (pending) |
+| show-cgroup ID | focused cgroup view: the cgroup's live tasks (every task whose /proc/<pid>/cgroup names the cgroup's v2 path), each annotated with the runtime map's CPU time; on a host with no cgroup v2 hierarchy it falls back to the page-alloc map's hot rows and labels them; an id live nowhere is a loud refusal naming the fix | live |
+| list-available-cgroups | the cgroup v2 tree from the cgroupfs walk: ID (the kernel's cgroup id, which is the cgroup directory's inode number), process count, path; needs no root and no tap; refuses by name on a host with no cgroup v2 hierarchy (a v1 or hybrid layout); -v traces on stderr only | live |
 | help [topic], -h, --help | the reference (the family layout); with a topic or after a command, that command's block alone | live |
 | -V, --version | the version report: build label, commit, signature, depth-matrix | live |
 
@@ -45,15 +45,15 @@ a flag rides before or after the command - `zyclanium
 the same line. `zyclanium help status` and `zyclanium status -h`
 print the same block.
 
-| flag | range/default | M0a |
+| flag | range/default | status |
 |---|---|---|
 | -v, --verbose | off | live (traces) |
-| --realtime SECONDS | 1..30, default 1 | live: the runtime table's tick interval (the TUI cadence rides the same flag at M0b) |
-| --depth N | 1..6, default 6 | parsed; the tree render is M0b |
+| --realtime SECONDS | 1..30, default 1 | live: the tick interval of the table and of the interactive viewport |
+| --depth N | 1..6, default 6 | live: the depth cap of the interactive tree view and of the focused views |
 | --no-color | off | live: forces both output lanes plain (the report paint, the error line) |
 | --force-color MODE | rgb256, oklab (default), legacy | parsed |
 | --reset-terminal | - | live: the emergency 5-layer recovery |
-| --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
+| --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup, list-available-cgroups) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
 | --theme-colors NAME | 8 names, spaceship default | parsed + validated |
 | --theme-framework NAME | 5 names, deepsea default | parsed + validated |
 
@@ -128,8 +128,12 @@ $ zyclanium show-process 1 --print-json
 {"show_process":{"depth":6,"pid":1,"root":{"children":[...],"comm":"systemd","pid":1,"runtime_ns":...}}}
 
 $ zyclanium show-cgroup 4521 --print-json
-{"show_cgroup":{"attribution":"hot-rows","cgroup_id":4521,"depth":6,
+{"show_cgroup":{"attribution":"members","cgroup_id":4521,"depth":6,
                 "members":[{"children":[],"comm":"alacritty","pid":1834,"runtime_ns":...},...]}}
+
+$ zyclanium list-available-cgroups --print-json
+{"cgroups":{"count":12,"cgroups":[{"cgroup_id":4521,"path":"/user.slice","procs":42},...],
+            "root":"/sys/fs/cgroup"}}
 ```
 
 `--print-json` turns the default run into a one-shot: one
@@ -139,6 +143,11 @@ The snapshot's `rows` keep the table's order (CPU time
 descending, at most 20 rows); the focused views keep the tree's
 sibling order (runtime descending, pid ascending on a tie).
 
+`show-cgroup`'s `attribution` says what `members` are: "members"
+when the id resolved to a path of the host's cgroup v2 tree (every
+live task of that cgroup), "hot-rows" when the host carries no v2
+tree and the rows are the tasks the runtime map saw instead.
+
 A refusal under `--print-json` is still JSON: stdout carries
 `{"error":{"exit_code":1,"message":"..."}}`, stderr stays empty,
 and the exit code is the error's own (1 for a refusal such as a
@@ -147,9 +156,9 @@ parser reports as prose before the flag is honored).
 
 ## Ctrl-C
 
-the M0a stream exits on Ctrl-C (SIGINT), the universal
-convention. the M0b TUI adds q as the in-app quit; Ctrl-C keeps
-working there.
+the stream exits on Ctrl-C (SIGINT), the universal
+convention. the interactive viewport adds q as the in-app quit;
+Ctrl-C keeps working there.
 
 ## the package lane (build a release package, end to end)
 

@@ -9,7 +9,7 @@
 //! Commands: sig, --check-update, doctor, status, attach, detach,
 //! show-process <PID>, show-cgroup <ID>, list-available-cgroups,
 //! help [TOPIC]/-h/--help, -V/--version. No command = the default run
-//! (the event stream).
+//! (the stat table, or the interactive viewport on a terminal).
 //!
 //! Flags are global and ride any position around the command (the
 //! family spelling: `zyclanium status --print-json`):
@@ -19,10 +19,6 @@
 //!   --theme-colors <name>, --theme-framework <name>
 //!
 //! One command per invocation; a second word is a usage error.
-//!   -v/--verbose, --realtime <1..30>, --depth <1..6>,
-//!   --no-color, --force-color <rgb256|oklab|legacy>,
-//!   --reset-terminal, --print-json,
-//!   --theme-colors <name>, --theme-framework <name>
 //!
 //! Unknown anything = usage error, exit 2, with a message that
 //! names the token and the near-miss if one exists.

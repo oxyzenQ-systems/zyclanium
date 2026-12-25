@@ -216,12 +216,14 @@ pub fn show_process_json(pid: u32, depth: u8, root: &crate::tui::view_tree::Tree
 }
 
 /// `show-cgroup --print-json`: the cgroup id, the depth cap, and
-/// the member rows the runtime map holds. `attribution` names what
-/// the members are: "hot-rows" (the tasks the map saw, not a
-/// membership census).
+/// the member rows. `attribution` names what the members are:
+/// "members" (every live task of the cgroup, resolved through the
+/// v2 tree) or "hot-rows" (the tasks the runtime map saw, when the
+/// host has no v2 tree to resolve the id against).
 pub fn show_cgroup_json(
     cgroup_id: u64,
     depth: u8,
+    attribution: &str,
     members: &[crate::tui::view_tree::TreeNode],
 ) -> String {
     let rows: Vec<Json> = members.iter().map(node_json).collect();
@@ -230,7 +232,7 @@ pub fn show_cgroup_json(
         jobj! {
             "cgroup_id" => cgroup_id,
             "depth" => depth,
-            "attribution" => "hot-rows",
+            "attribution" => attribution,
             "members" => Json::Array(rows),
         },
     )
@@ -324,7 +326,7 @@ mod tests {
         );
         let members = vec![leaf(9)];
         assert_eq!(
-            show_cgroup_json(42, 1, &members),
+            show_cgroup_json(42, 1, "hot-rows", &members),
             "{\"show_cgroup\":{\"attribution\":\"hot-rows\",\"cgroup_id\":42,\"depth\":1,\"members\":[{\"children\":[],\"comm\":\"p9\",\"pid\":9,\"runtime_ns\":10}]}}"
         );
     }

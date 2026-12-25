@@ -17,7 +17,10 @@ the capability does not exist yet and the binary says so.
 | the CLI parses the full M0a surface | `cargo test` (19 parser tests) | sandbox + CI |
 | range enforcement (realtime 1..30, depth 1..6) | `zyclanium --realtime 0` -> exit 2 | sandbox, live |
 | theme names validated against the locked sets | `zyclanium --theme-colors nope status` -> exit 2 | sandbox, live |
-| honest refusal: show-process/show-cgroup/list | `zyclanium show-process 1` -> exit 1, refusal text | sandbox, live |
+| the focused views are live and refuse honestly | `zyclanium show-process 1` -> exit 0, the rendered subtree; a dead pid -> exit 1, "is not live"; `show-cgroup <id>` lists the cgroup's live tasks, an id live nowhere -> exit 1 with the fix named | sandbox, live + CI |
+| list-available-cgroups lists the cgroup v2 tree | the witness battery: the row count equals `find /sys/fs/cgroup -type d`, the root's proc count equals the kernel's `cgroup.procs`, every top-level name systemd-cgls reports is a row, and every cgroup id the attached tap's page-alloc map holds is a row (the id is the cgroup directory's inode) | CI (v2 hosts) |
+| a cgroup v1 or hybrid host refuses the listing by name | `zyclanium list-available-cgroups` on a hybrid v1 host -> exit 1, "no cgroup v2 hierarchy is mounted" | sandbox, live |
+| --verbose never writes to stdout | `zyclanium list-available-cgroups -v 2>/dev/null` carries the table and nothing else | CI |
 | --check-update is a real, honest release check | `zyclanium --check-update` as root -> exit 1, "running as root" (the witness battery, root); unprivileged against the live host -> exit 1, "requires TLS" (GitHub answers plain HTTP with a 301 to https; `git ls-remote --tags` shows no release tags yet); the unit suite drives the whole lane against a loopback listener: a 200 release body, a same-scheme redirect, the https redirect, a 404, an unreadable body, a closed port, and the root law as a pure function | sandbox + CI |
 | doctor names kernel floor violations | `zyclanium doctor` on a 5.10 host -> the kernel row names the 5.15 minimum, `eBPF: NOT SUPPORTED`, a kernel warning, exit 1 | sandbox, live |
 | status reports detached honestly | `zyclanium status` -> "detached", exit 0 | sandbox, live |
@@ -75,9 +78,7 @@ the capability does not exist yet and the binary says so.
 | surface | status |
 |---|---|
 | live attach on a 5.15+ host | PROVEN, recorded: the netrunner root leg attached live on the hosted 5.15 runner (7/7 arbitration) and the witness battery planted/streamed/detached on 5.15.0-25, 6.8.0-31, and 7.4.0-070400 - three kernel generations, 23/23 rows each |
-| the vision-tree TUI (themes render, arrows, t, q) | M0b |
-| show-process / show-cgroup / list-available-cgroups | M0b |
-| --check-update network fetch | later milestone |
+| a release version --check-update can read over plain HTTP | the lane is live and verified against a loopback release host; GitHub redirects plain HTTP to https and the build carries no TLS stack, so today the command exits 1 and names that limit. an owner decision: a plain-HTTP release endpoint, or a TLS dependency |
 | multi-kernel KVM witness runs | GREEN, recorded: jammy GA 5.15.0-25, noble GA 6.8.0-31, mainline 7.4.0-070400 - each 23/23 battery rows with the live attach, stream (29 event lines), and detach (run 51636879597 on 522217b; CROSS_DISTRO_RESULTS.md carries the table) |
 | full-binary reproducible byte-identity | the eBPF object's two-route identity is verified above; the full tarball still embeds gzip timestamps - pending until the tarball is mtime-normalized |
 | crates.io publication | owner-owned, after ~10 commits, not yet |

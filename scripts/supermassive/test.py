@@ -86,6 +86,10 @@ def main() -> int:
             # TLS stack by design) refuses with that reason - exit 1.
             # Never a silent success, never a crash.
             (["--check-update"], 1, "--check-update:"),
+            # ZX24: the cgroup v2 tree (the runner is a v2 host) and
+            # the typo tip (edit distance 2, exit 2).
+            (["list-available-cgroups"], 0, "PROCS"),
+            (["shw-process"], 2, "did you mean 'show-process'?"),
             (["--realtime", "0"], 2, "out of range"),
         ]
         battery_ok = True

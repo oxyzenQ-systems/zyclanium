@@ -148,7 +148,7 @@ number is reported:
 
 status renders `loss: drop=N evict=<reader-session> overflow=K`
 (the status one-shot cannot see a running reader's session count;
-the live number rides the default run's footer and the tick JSON),
+the live number rides the default run's footer and the one-shot snapshot),
 and --print-json carries the loss block. the witness battery
 asserts the line renders and that a drop>0 burst is REPORTED (the
 point is the honesty, not the drop: drop=0 under the burst is
@@ -210,7 +210,7 @@ seam) sizes down to top-3 procs/CPU under the 64 MiB budget -
 the engine bounds itself and says so; the design target beyond
 that is untested and labeled as such.
 
-## the theme axes (renderers shipped, the M0b interactive loop pending)
+## the theme axes (the renderers and the interactive loop)
 
 --theme-colors is the skin (8 locked palettes, spaceship
 #a855f7 default). --theme-framework is the bones (5 locked
@@ -239,14 +239,27 @@ the render stack, all in-tree, no crossterm/ratatui:
 the focused modes are live (src/commands/focused.rs):
 show-process <PID> builds the subtree from /proc's PPid map,
 annotated by the runtime map (a dead pid is a LOUD refusal
-before the tap is touched); show-cgroup <ID> rides the
-page-alloc map's keys (a dead id names the fix). both render
-through the tree renderer, non-interactive - the interactive
-viewport (raw mode + the key reader + paint/flush per tick, t
-cycles the palette session-only, arrows pan/scroll, q quits) is
-the remaining M0b wiring; the pieces it needs (raw mode, the
-key decoder, TuiState's cycle/pan/scroll) are shipped and
-unit-pinned.
+before the tap is touched); show-cgroup <ID> lists the cgroup's
+live tasks - every task whose /proc/<pid>/cgroup names the
+cgroup's v2 path, resolved through the listing below - and falls
+back to the page-alloc map's hot rows, labelled as such, on a
+host with no v2 tree (an id live nowhere names the fix). both
+render through the tree renderer, non-interactive. the
+interactive viewport (raw mode + the key reader + paint/flush
+per tick, t cycles the palette session-only, arrows pan/scroll, q
+quits) rides src/tui/session.rs on a terminal; a pipe keeps the
+one-shot render.
+
+list-available-cgroups (src/commands/cgroups.rs) reads the cgroup
+v2 tree from the cgroupfs walk: the root is the `cgroup2` mount
+of /proc/self/mountinfo, every directory under it is a cgroup,
+its id is the directory's inode number (the kernel numbers a
+cgroup with its kernfs node id, which on a 64-bit-inode host is
+the inode - so the listing needs no BPF call and no privilege),
+and its process count is the lines of `cgroup.procs`. the witness
+battery proves the id law live on every matrix kernel: every id
+the attached tap reports must be a row of the listing. a host
+with no `cgroup2` mount is refused by name.
 
 ## the build pipeline
 

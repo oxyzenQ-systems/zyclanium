@@ -4,12 +4,12 @@
 //! The command dispatch: argv (already parsed by cli) to handler.
 //! Every handler returns an exit code; main only renders errors.
 
+pub mod cgroups;
 pub mod doctor;
 pub mod focused;
 pub mod run;
 pub mod sig;
 pub mod status;
-pub mod stubs;
 
 use crate::cli::{Cli, Command};
 use crate::error::Result;
@@ -92,6 +92,8 @@ pub fn dispatch(cli: &Cli) -> Result<i32> {
         Some(Command::ShowCgroup { cgroup_id }) => {
             focused::show_cgroup(*cgroup_id, cli.depth, cli.print_json)
         }
-        Some(Command::ListAvailableCgroups) => stubs::not_implemented(cli),
+        // Filesystem reads only: the listing answers in a dormant
+        // build too (it names the ids show-cgroup takes).
+        Some(Command::ListAvailableCgroups) => cgroups::list(cli),
     }
 }

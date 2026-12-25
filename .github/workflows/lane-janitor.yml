@@ -51,10 +51,10 @@ jobs:
       - name: Close expired lane PRs
         run: ./scripts/ci/lane-expiry.sh
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           LANE_EXPIRY_SEC: ${{ github.event.inputs.expiry_sec }}
 
       - name: Sweep unclaimed lane branches
         run: ./scripts/ci/lane-janitor.sh
         env:
-          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}

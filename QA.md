@@ -69,7 +69,7 @@ name.
 
 Three layers, one law: `deny.toml` (cargo-deny: the banned-crate
 list, yanked denial, source restriction), `scripts/gates/check-dep-bans.sh`
-(the pre-commit arm — serde, tokio, clap, crossterm, ratatui,
+(the gate-keepers arm — serde, tokio, clap, crossterm, ratatui,
 anyhow, chrono never enter the graph), and the weekly maintenance
 lane (security-sweep pre/post/verdict + update-deps over every
 committed lockfile, scope-locked to lockfiles by the diff gate).

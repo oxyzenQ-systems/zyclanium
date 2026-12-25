@@ -426,7 +426,7 @@ acceptance gate (`Signed-off-by` on every commit, or the agreeing
 comment CLA.md names - the lane enforces it, exemptions are
 deliberate and documented), the wholesale gates, and the full CI
 set. One task, one commit, the message law enforced at commit time
-by the pre-commit hook.
+by the commit-msg hook.
 
 ## Security
 

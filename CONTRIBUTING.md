@@ -153,7 +153,7 @@ scripts/
   gate-keepers.sh      — the wholesale non-code gates (headers, perms,
                          emoji ban, dep bans, lowercase law, src-root
                          law, language discipline; self-installs the
-                         pre-commit hook)
+                         commit-msg hook)
   gates/               — the individual gate scripts
   setup.sh             — the lazy one-command pipeline (bootstrap +
                          release tier + self-test + hook wiring)
@@ -266,8 +266,10 @@ IP-EVIDENCE/           — provenance manifests (hashes only of files
    literals are pure English (chat may be mixed-language; committed
    artifacts never are). Non-Latin scripts appear only as
    marker-declared Unicode fixtures (`// NON_LATIN_FIXTURE:`).
-   Enforced by `scripts/gates/check-language.sh` (gate-keepers section 14;
-   the CI `gatekeepers` job runs the whole script wholesale).
+   The tree-wide sweep that holds this today is the emoji/symbol
+   gate (`scripts/gates/check-emoji.sh`, gate-keepers section 3; the CI
+   Gate-keepers workflow runs the whole script wholesale); this tree
+   carries no separate English-only script gate.
 
 ## Pre-commit
 
@@ -276,22 +278,16 @@ IP-EVIDENCE/           — provenance manifests (hashes only of files
 ./scripts/gate-keepers.sh
 ```
 
-`build.sh check-all` runs the Rust-side gates: toolchain check, cargo fmt
---check, cargo clippy --all-targets --all-features -D warnings, cargo test,
-cargo audit + cargo deny (both skip with a warning when not installed),
-the repository policy check (check-policy.py), and the version-string
-anti-pattern check. The `-q` / `--quiet` option cuts the output down to
-the essentials — per-check OK lines, warnings, failures, no banners — and is
-the exact shape the CI "build.sh check-all -q" job runs (NIGHT-boost-7;
-renamed from "Lint & Test" in NIGHT-boost-11): the gate
-CI enforces and the gate the owner runs before a commit are one
-invocation, so the two can never drift apart. One environment note for
-shallow clones (`--depth=1`): cargo-deny reads `.git/FETCH_HEAD` for the
-commit timestamp, and the clone only writes it on its first fetch —
-run `git fetch` once before the first deny check. `check-all` now names
-that fix up front instead of letting the cryptic
-"failed to get 'FETCH_HEAD' metadata" error surface (the
-night-verdict-closure-T8 find).
+`build.sh check-all` runs the Rust-side gates: rustfmt --check, clippy
+and the test suite on both lanes (full and dormant), and the musl
+release build. The `-q` / `--quiet` option cuts the output down to the
+essentials — per-check OK lines, warnings, failures, no banners — and is
+the exact shape the CI "build.sh check-all -q" job runs: the gate CI
+enforces and the gate the owner runs before a commit are one invocation,
+so the two can never drift apart. The whole run is held to the owner's
+2-minute cap; CI owns the heavy lifting. cargo-audit and cargo-deny are
+not part of check-all — they ride their own lane (audit.yml) on every
+push.
 
 Tests are hermetic by contract (the night-peak-lts closure review's
 CLAR-2): every color/term environment variable a test depends on is
@@ -303,150 +299,68 @@ the shell.
 
 `gate-keepers.sh` runs the numbered non-code gate sections (the script
 header is the living inventory): SPDX license headers (check-headers.sh),
-file permission guard (644 files / 755 executables and directories), the
-repo-wide emoji sweep, the dependency bans (check-dep-bans.sh), file
-naming case (check-name-case.py), the src-root law (check-src-root.sh),
-the 600-line Rust LOC cap (check-loc.sh), the script LOC caps with the
-LOC_EXEMPT marker mechanism (check-scripts-loc.sh), the toolchain-pin
-sync check (check-rust-version-sync.sh - both pin families, the stable
-toolchain and the eBPF nightly, NIGHT-lts-9), signature assets
-(check-signature-assets.sh), version parity across every own-version
-sibling manifest and lock (check-version-parity.sh), README/license
-price parity (check-readme-prices.sh), the actions-pin health advisory
-(check-actions-pins.sh), and the fuzz include law (check-fuzz-includes.sh),
-plus the syntax sub-checks (bash -n over shell scripts, TOML and YAML
-parse validation), rustfmt on the ebpf/ crate (the exact
-CI-parity command the Gate-keepers workflow runs — the former
-clang-format gate retired with the C sources in NIGHT-improve-1
-phase 3), the documentation disclaimer
-check (inject-disclaimer.sh), the test-tree discipline (NIGHT-hunt-17:
-every .rs test file under the single `test/` tree), the English-only
-language gate (check-language.sh), the python lint + format gate
-(ruff, NIGHT-improve-13 cosmostrix parity: ruff check with the explicit
-.ruff.toml rule set + ruff format --check at the scripts/ house width,
-line 100), the 1000-line scripts LOC cap (check-scripts-loc.sh,
-NIGHT-lts-2), and the release -C parity gate
-(check-release-parity.sh, NIGHT-lts-9: the local pro-linux-amd64-*
-aliases match the release matrix's codegen tokens), and the prebuilt
-eBPF parity gate (check-prebuilt-parity.sh, NIGHT-ask-2: the lane's
-structural rows — the manifest parses, every object is an ELF of the
-size its manifest row pins; the BLAKE3 rows, object and ebpf/ tree,
-are held by the parity tests in src/ebpf/prebuilt.rs that ride every
-cargo test, so any ebpf/ change fails CI until
-refresh-prebuilt.sh regenerates the lane). And the README price-echo
-gate (check-readme-prices.sh, night-master-hardening-1): the
-COMMERCIAL_LICENSE.md tier matrix is the one home for every price
-figure — the README carries the story and the pointer, never the
-numbers, and a re-echoed figure reds the push. The script's first run on
-a clone also self-installs .githooks/pre-commit (NIGHT-dinner-1:
-git config core.hooksPath=.githooks, repo-local) — from then on
-every commit executes scripts/gates/check-commit-gate.sh (the
-commit-law arm) and the advisory CI actions-pin health arm
-(NIGHT-improve-40: check-actions-pins.sh reads every `uses:` pin's
-freshness against upstream at commit time, classifies what it finds
-MAJOR/MINOR/PATCH, and prints the verdict — current costs one line
-(zero in auto mode), behind prints the table with its heal
-commands; the verdict is
-cached in .git/zyclanium/ keyed on the workflows' content, so a
-fresh commit costs nothing. Advisory by default because pin
-freshness is a remote fact — a laptop without network, quota, or
-the tools skips with a note instead of pretending; strict is an
-opt-in: git config zyclanium.actionsHealthCheck strict blocks on a
-known-stale verdict; auto re-verifies cold, heals via the sweep's
---apply, stages the healed pins, and asks for exactly one
-re-commit (the re-commit reads current and is silent);
-ZYCLANIUM_ACTIONS_HEALTH=off silences it, and
---no-verify skips every hook as git itself promises). Missing tools
-are skipped with a warning locally; the
-Gate-keepers workflow (.github/workflows/gate-keepers.yml, unfiltered —
-every push, docs-only included) runs the entire script wholesale with
-every tool installed, so each section — current and future — is
-enforced on every push. The build workflows carry the complementary
-contract (NIGHT-boost-9, cosmostrix filter lineage): ci.yml's
-`paths:` filter covers the surfaces its jobs compile or execute —
-the Rust trees, the cargo manifests, deny.toml, and the whole
-`scripts/**` tree as ONE directory glob (never a list of hardcoded
-filenames: every new script a CI step consumes is covered without a
-filter edit, and a missed edit would mean a silently skipped run);
-every other change (docs, lint configs) rides the Gate-keepers
-workflow alone and skips the compilers it cannot affect.
+the file permission guard (644 files, 755 executables), the repo-wide
+emoji sweep, the dependency bans (check-dep-bans.sh), file naming case
+(check-name-case.py), the src-root law (check-src-root.sh), the Rust
+LOC cap (check-loc.sh), the toolchain-pin sync check
+(check-rust-version-sync.sh), signature assets (check-signature-assets.sh),
+the script LOC cap (check-scripts-loc.sh), version parity
+(check-version-parity.sh), README/license price parity
+(check-readme-prices.sh), the actions-pin check (check-actions-pins.sh,
+advisory in its default mode), the fuzz include law
+(check-fuzz-includes.sh), the prebuilt eBPF parity gate
+(check-prebuilt-parity.sh - the structural rows; the BLAKE3 rows ride
+every cargo test), the branding law (check-branding-law.sh), the
+doc-link law (check-doc-links.sh), the scale-claims law
+(check-scale-claims.sh), the harness-reference law
+(check-harness-refs.py), the commit-gate self-test
+(check-commit-gate.sh --self-test: the verdict matrix plus a live
+commit-msg hook rehearsal in a fresh throwaway repository), the
+evidence manifest (check-evidence-manifest.sh - the manifest covers
+the tree and the generator reproduces it), plus the syntax
+sub-checks (bash -n over shell scripts, TOML and YAML parse
+validation). The script's first run on a clone also self-installs
+the commit-msg hook (git config core.hooksPath=.githooks, repo-local)
+— from then on every commit executes scripts/gates/check-commit-gate.sh
+with the message file git hands the hook (the commit-law arm: the
+`Internal research:` prefix, the maintainer sign-off, the language law).
+The Gate-keepers workflow (.github/workflows/gate-keepers.yml,
+unfiltered — every push, docs-only included) runs the entire script
+wholesale, so each section is enforced on every push.
 
-The third contract is the Supermassive workflow
-(.github/workflows/supermassive.yml, NIGHT-ultimate-3's re-issued
-label consolidated in NIGHT-improve-31; see the retired e2e.yml /
-e2e-kernel-floor.yml headers in git history for the two-workflow
-era): where the other workflows prove the CI-shaped surfaces with
-CI-shaped steps, supermassive.yml proves the OWNER-FACING path —
-it runs `scripts/setup.sh` itself (rustup resolving the toolchain
-pin, bootstrap installing the dated nightly + bpf-linker into
-$HOME, then the static musl flagship build — the only libc shape,
-night-dragon-maintenance-6) and then BOTH supermassive
-batteries inside a KVM micro-VM, under two resource envelopes
-DERIVED from the runner at boot time (NIGHT-improve-33, the owner's
-"cpu core, ram, etc don't set fixed let dynamic"; the small
-envelope is renamed low — NIGHT-blade-3) — low specs (a quarter of
-the cores floored at 1 + an eighth of the RAM floored at 1024 MB,
-booting the TRUE documented floor kernel: Alpine's linux-lts 6.6
-LTS line, fetched live from the v3.20 branch (no frozen mirror)) and
-best specs (every core +
-three quarters of the RAM, booting the archive's LATEST kernel,
-resolved dynamically at run time — the dists index, each Release's
-Date+Codename, the two newest distinct codenames, and the newest
-generic unsigned image across their main + -updates pockets wins
-via sort -V) — so the kernel span (the 6.6 floor to latest head) and
-the machine span are proven per push. The payload is the static
-musl flagship on the frozen ubuntu:22.04 userland (NIGHT-blade-12
-once crossed the envelopes with the payload's libc, {low, best} x
-{gnu, musl}; night-dragon-maintenance-6 retired the gnu legs with
-the gnu packaging — the era's same-distro 24.04-rootfs runs and
-their full-battery verdicts stand in the history). Since
-night-dragon-maintenance-2 the lane rides every push UNFILTERED —
-the former estate-wide glob spelling's sync tax outgrew the
-runner minutes it saved, so any change to anything burns every
-leg (the night-hunt-34 rule's whole-tree shape); `workflow_dispatch`
-fires all four legs on demand — the pre-release machine-qualification
-run. Since night-frontier-Z27 the lane also carries the rootless
-`sensitivity-census` job: the harness-sensitivity census seeds
-real faults into the law files and the committed proof records
-and requires every instrument to catch its own (D27 — the one
-green verdict that means the other instruments can be red),
-riding the ci.yml musl lane's own toolchain recipe with the
-musl cache restored via restore-keys.
+The third contract is the supermassive proof lane
+(.github/workflows/supermassive.yml): on every push to `main` and every
+pull request the runner executes the same checks the owner runs
+locally, unfiltered — the static gates (gate-keepers.sh), the full
+test suite on both lanes, the CLI battery against the built binary,
+and the attach smoke test, which is skipped and REPORTED when the
+unprivileged runner cannot attach (a skip is never hidden). The
+sibling lanes complete the span: supermassive-alpine.yml (the static
+tripwire plus a smoke run inside a digest-pinned alpine rootfs),
+supermassive-container.yml, and supermassive-kernel-witnesses.yml (the
+KVM witness matrix over three kernel generations; the recorded
+verdicts live in docs/CROSS_DISTRO_RESULTS.md).
 
 The fourth contract is the release pipeline itself
-(.github/workflows/release.yml, hardened in NIGHT-lts-9): a tag
-push builds the four arch-baseline packages under invariants the
-workflow enforces by itself, fail-closed. The version contract
-holds at TWO levels — Cargo.toml's package version must equal the
-tag BEFORE any compile cost is spent (the pre-build check), and
-the built artifact must name the tag's version in its own self
-report AFTER the build (the v3 legs execute `-V` and grep the
-`zyclanium: vX.Y.Z` header; the AVX-512 v4 legs, which a runner may
-be unable to execute, grep the embedded version literal in the
-bytes). The toolchain contract covers BOTH pin families: the
-stable toolchain via RUST_VERSION (checked by
-check-rust-version-sync.sh) and the dated eBPF nightly across
-every site it lives in — the workflow installs, build.rs's
-EBPF_TOOLCHAIN const, scripts/dev/bootstrap-ebpf.sh,
-scripts/package/uninstall.sh, and
-ebpf/rust-toolchain.toml as the authority (a half-bumped pin means
-CI installs one nightly while build.rs invokes another). The
-signing contract confines the GPG passphrase to the two steps that
-use it — it never enters GITHUB_ENV, so no later step (including
-the third-party upload-artifact action) ever sees it; only the
-public key id crosses steps. And the parity contract
-(check-release-parity.sh, gate 17) keeps the local
-`cargo pro-linux-amd64-*` aliases' -C codegen tokens equal to the
-release matrix's rustflags, so the README's "a local build
-reproduces the release artifact's optimization tier" is enforced,
-not asserted.
+(.github/workflows/release.yml): a `v*` tag push validates the tag
+against Cargo.toml's package version before any compile cost is
+spent, waits for the tagged commit's branch CI to be green
+(scripts/release/wait-for-ci.sh), runs the one package recipe
+(scripts/release/package-release.sh), and creates the GitHub release
+from the asserted asset inventory. The toolchain contract covers BOTH
+pin families: the stable pin and the dated eBPF nightly
+(build.rs's EBPF_TOOLCHAIN const, ebpf/rust-toolchain.toml as the
+authority), held in step by check-rust-version-sync.sh (a half-bumped
+pin means CI installs one nightly while build.rs invokes another).
+The signing contract: when the ZYCLANIUM_GPG_SEC secret is configured
+the tarball is detached-signed with the maintainer key - the secret is
+read by the one step that uses it and never enters GITHUB_ENV; without
+it the release ships checksums-only, loudly - never a silent skip.
 
 ## Branch Strategy
 
 The branch table lives once in the
-[README](README.md#branches) — `main`, pure eBPF v11.x, maintenance
-mode (branch history and the retired `intergalaxion` note are in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+[README](README.md#branches).
 
 <!-- ZYCLANIUM-DISCLAIMER -->
 <!--

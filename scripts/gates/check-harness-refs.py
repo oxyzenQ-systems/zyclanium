@@ -7,7 +7,7 @@
 #
 # The proofs and fuzz harnesses reach the code they protect through
 # #[path] includes of real source files (the same-bytes law; the
-# fuzz-includes gate pins the wiring). Nothing in the pre-commit
+# fuzz-includes gate pins the wiring). Nothing in the commit-time
 # path compiles those harnesses, so a source item that is removed
 # or renamed leaves the harnesses calling a function that no longer
 # exists - the CI lanes turn red two pushes after the break.

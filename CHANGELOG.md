@@ -123,6 +123,22 @@ version, one tag, when the owner cuts it)
 
 ### fixed
 
+- the commit-message gate works at commit time: it rode the
+  `pre-commit` hook, which git runs BEFORE the message of a `-m`/`-F`
+  commit exists, so in a fresh clone every commit was refused ("no
+  staged message to verify") and wherever a stale COMMIT_EDITMSG
+  lingered the gate judged the previous commit's message instead of
+  the one being written (reproduced in a scratch clone). The gate now
+  rides the `commit-msg` hook with the real message file as its
+  argument, its emoji rule matches the tree-wide gate's class (the
+  check-mark emoji at U+2705 passed the old U+3000 threshold), and
+  `check-commit-gate.sh --self-test` (gate-keepers section 18, CI on
+  every push) runs 8 verdict cases plus 4 live hook rehearsals in a
+  throwaway repository: a lawless first commit is refused and leaves
+  no HEAD, a lawful one is accepted, a lawless amend is refused.
+  docs/CONTRIBUTING.md's gate, CI and release paragraphs are rewritten
+  to this tree's real inventory (they described sibling gates and
+  lanes that do not exist here) (night-focus-6).
 - the eBPF maps now declare `pinning = LIBBPF_PIN_BY_NAME` in the
   shipped ELF: the plain constructors stamped `PinningType::None`, so
   aya never pinned the maps and every attach on every host refused at

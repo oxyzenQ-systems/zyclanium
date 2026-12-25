@@ -208,4 +208,6 @@ related lanes:
 - `bash scripts/ci/cla-dco-gate.sh --self-test` - the CLA/DCO
   verdict matrix (11 cases + the live-mode rehearsal)
 - `bash scripts/gates/check-commit-gate.sh` - the commit-message
-  law (prefix + sign-off + language), live as the pre-commit hook
+  law (prefix + sign-off + language), live as the commit-msg hook
+  (`.githooks/commit-msg`); `--self-test` runs the verdict matrix
+  and a live hook rehearsal in a throwaway repository

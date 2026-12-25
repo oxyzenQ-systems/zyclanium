@@ -169,8 +169,8 @@ message (the commit gate checks both surfaces).
 
 ### enforcement
 
-`scripts/gates/check-emoji.sh` fails the tree; the pre-commit
-hook (`.githooks/pre-commit`) fails the message.
+`scripts/gates/check-emoji.sh` fails the tree; the commit-msg
+hook (`.githooks/commit-msg`) fails the message.
 
 ## project name casing
 
@@ -196,7 +196,7 @@ one task = one commit. the message starts with
 and ends with the maintainer Signed-off-by trailer. no emoji in
 any repo file. versions, tags, and publishes are owner-owned: an
 agent never bumps, never tags, never publishes. the message law
-is enforced at commit time (the pre-commit hook), not reviewed
+is enforced at commit time (the commit-msg hook), not reviewed
 after the fact.
 
 ## manual workflow
@@ -204,8 +204,11 @@ after the fact.
 the owner loop, before every commit: `./scripts/build.sh
 check-all -q` (the 2-minute local cap) and
 `./scripts/gate-keepers.sh` - a skipped gate is a failed gate.
-the pre-commit hook self-installs on the first gate-keepers run
-(core.hooksPath=.githooks) and holds the message law. the
+the commit-msg hook self-installs on the first gate-keepers run
+(core.hooksPath=.githooks) and holds the message law - it judges
+the message file git hands it, where a pre-commit hook runs before
+the message exists (the gate's self-test, gate-keepers section 18,
+proves the hook live in a throwaway repository). the
 package lane is one command (`./scripts/build.sh package`) and
 carries its own proof.
 

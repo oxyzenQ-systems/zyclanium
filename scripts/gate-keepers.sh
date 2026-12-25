@@ -4,10 +4,11 @@
 # OS: Linux only - zyclanium is a Linux eBPF tool; no other OS is supported.
 #
 # GATE-KEEPERS: the wholesale non-code gates. Run before every
-# commit (the pre-commit hook - .githooks/pre-commit, the
+# commit (the commit-msg hook - .githooks/commit-msg, the
 # commit-message law - self-installs on first run via
-# core.hooksPath). Pure stdlib - no external linters required for
-# the M0a set.
+# core.hooksPath, and section 18 proves it live in a throwaway
+# repository). Pure stdlib - no external linters required for the
+# M0a set.
 #
 # Sections:
 #   1. SPDX license headers (scripts/gates/check-headers.sh)
@@ -36,6 +37,10 @@ run_gate "scale claims" bash scripts/gates/check-scale-claims.sh
 #      still a pub item of the included file)
 #  17. Evidence manifest (check-evidence-manifest.sh: the manifest
 #      covers the tree and the generator reproduces it)
+#  18. Commit-gate self-test (check-commit-gate.sh --self-test: the
+#      verdict matrix + a live commit-msg hook rehearsal in a fresh
+#      throwaway repository - the shape that exposed the pre-commit
+#      defect, so the hook is proven, not assumed)
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -72,6 +77,7 @@ run_gate "prebuilt-parity" bash scripts/gates/check-prebuilt-parity.sh
 run_gate "branding-law" bash scripts/gates/check-branding-law.sh
 run_gate "doc-links" bash scripts/gates/check-doc-links.sh
 run_gate "harness-refs" python3 scripts/gates/check-harness-refs.py
+run_gate "commit-gate self-test" bash scripts/gates/check-commit-gate.sh --self-test
 run_gate "evidence-manifest" bash scripts/gates/check-evidence-manifest.sh
 
 echo "--- gate: sh-syntax"
@@ -98,7 +104,7 @@ fi
 if [ "$YAML_FAIL" -gt 0 ]; then FAILED_SECTIONS+=("yaml"); fi
 
 echo "--- gate: hook self-install"
-# The pre-commit hook (the commit-message law) self-installs on
+# The commit-msg hook (the commit-message law) self-installs on
 # first run: core.hooksPath=.githooks (the zyntralium template
 # shape). A CI checkout skips it - a read-only lane never commits.
 if [ -n "${GITHUB_ACTIONS:-}" ]; then

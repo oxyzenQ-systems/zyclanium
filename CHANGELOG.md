@@ -139,6 +139,19 @@ version, one tag, when the owner cuts it)
   docs/CONTRIBUTING.md's gate, CI and release paragraphs are rewritten
   to this tree's real inventory (they described sibling gates and
   lanes that do not exist here) (night-focus-6).
+- the dirty-state law (`.gitignore`): three compiled python modules
+  (`__pycache__/*.pyc` under scripts/dev and scripts/supermassive)
+  were tracked tree members; they are untracked, and the rule now
+  precedes the next leak instead of following it - interpreter
+  bytecode and virtualenvs, node_modules, kani/coverage scratch,
+  profiler and core dumps, editor and OS noise, merge/backup/log
+  junk, and the wider credential shapes are invisible to `git add`.
+  Every rule is checked against the tracked tree (`git ls-files -i
+  -c --exclude-standard` prints nothing, so no rule can hide a real
+  member; `build/` and the prebuilt object stay tracked). The first
+  proof of the rule was not designed: a core dump from a one-byte
+  tamper probe landed in the checkout during this task, and the new
+  `core` rule held it out of the tree (night-focus-6).
 - the eBPF maps now declare `pinning = LIBBPF_PIN_BY_NAME` in the
   shipped ELF: the plain constructors stamped `PinningType::None`, so
   aya never pinned the maps and every attach on every host refused at

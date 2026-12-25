@@ -2,28 +2,117 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
 # zyclanium - the adaptive dragon. This .gitignore extends the stock
-# Rust ignores the initial commit carried with the project's own
-# build artifacts. The eBPF crate builds into its own detached
-# target tree (ebpf/target) so the nested nightly cross-compile
-# never fights the root stable build for lock or artifact space.
+# Rust ignores with the project's own build artifacts. The eBPF crate
+# builds into its own detached target tree (ebpf/target) so the
+# nested nightly cross-compile never fights the root stable build for
+# lock or artifact space.
+#
+# THE DIRTY-STATE LAW: a source tree is the only thing that ships.
+# Cache, bytecode, scratch, coverage, profiler dumps and editor noise
+# are host state - they are produced on the machine that builds and
+# never ride a commit. Three compiled python modules did ride one
+# before this law was written (night-focus-6); the rule now precedes
+# the next leak instead of following it. Every pattern below is
+# checked against the tracked tree: `git ls-files -i -c
+# --exclude-standard` must print nothing, so no rule can ever hide a
+# real tree member.
 
 # Cargo
 debug
 target
+**/target/
 **/*.rs.bk
 
 # The nested eBPF workspace's own build tree (ebpf/Cargo.toml owns
 # its freshness; build.rs watches the sources, not the outputs).
 ebpf/target/
 
-# Scratch and editor noise
+# rustc internal error dumps
+rustc-ice-*.txt
+rustc-ice-*
+
+# ── interpreter caches and environments ─────────────────────────
+# python: bytecode dirs are produced by the first import of any
+# script under scripts/ (the harnesses, the gates, the engines).
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+# virtualenvs are host state, never a vendored dependency
+.venv/
+venv/
+*.egg-info/
+# node: no javascript rides this tree today; the rule exists before
+# the first package.json does
+node_modules/
+.npm/
+*.tsbuildinfo
+
+# ── tool scratch (rust instrumentation, fuzzing, coverage) ────────
+# kani and loom write their working tree and report into the cwd
+kani-target/
+kani-report.html
+# miri / sanitizer / coverage builds
+/coverage/
+*.lcov
+*.gcda
+*.gcno
+*.gcov
+*.profraw
+.rustc_info.json
+# fuzz corpora are discoveries of THIS machine (fuzz/.gitignore owns
+# the nested tree; the rule here catches a root-level stray)
+fuzz/corpus/
+fuzz/artifacts/
+
+# ── profiler and debugger dumps ──────────────────────────────────
+perf.data
+perf.data.*
+vgcore.*
+flamegraph.svg
+core
+core.[0-9]*
+*.stackdump
+# ctags / cscope / clangd indexes are regenerated at will
+tags
+cscope.*
+compile_commands.json
+.cache/
+.direnv/
+
+# ── editor and OS noise ──────────────────────────────────────────
 *.swp
+*.swo
 *~
 .idea/
 .vscode/
+.zed/
+.sublime-workspace
+.DS_Store
+Thumbs.db
+desktop.ini
 
-# rustc internal error dumps
-rustc-ice-*.txt
+# ── junk: failed merges, backups, logs, temp files ────────────────
+*.orig
+*.rej
+*.bak
+*.old
+*.tmp
+*.temp
+*.log
+# scratch and temp trees are by definition not tree members (the
+# supermassive harnesses write their reports under one)
+scratch/
+tmp/
+temp/
 
 # Local experiment output (never committed; supermassive harnesses
 # write their reports under a gitignored scratch name).
@@ -38,18 +127,41 @@ scripts/supermassive/scratch/
 # CI uploads them as workflow artifacts instead)
 resource-contract-report.json
 /crash-*
-*.bak
+*.out
 
-# Secrets law: no credential file of any name shape ever lands in
+# ── Secrets law: no credential file of any name shape ever lands in
 # the tree. The patterns are broad on purpose - a fine-grained PAT,
-# an environment export, or a private key staged by accident must
-# be invisible to `git add` before it is invisible to a reviewer.
+# an environment export, or a private key staged by accident must be
+# invisible to `git add` before it is invisible to a reviewer.
 .env
 .env.*
 .secret
 *.secret
 secrets/
+# explicit config shapes only (a bare `secrets.*` rule would one day
+# hide a source module such as secrets.rs from `git add`)
+secrets.json
+secrets.yaml
+secrets.yml
+secrets.toml
+credentials.json
+service-account*.json
 *.pem
 *.key
+*.p12
+*.pfx
+*.keystore
+*.kdbx
+*.ppk
+*.token
+*.pat
 id_rsa*
 id_ed25519*
+id_ecdsa*
+id_dsa*
+.ssh/
+.gnupg/
+.netrc
+.npmrc
+.aws/
+.azure/

@@ -291,10 +291,11 @@ there.
   claimed by the binary.
 - **the kernel floor is 5.15** - `doctor` fails loudly on older
   hosts instead of guessing.
-- **the multi-kernel verification matrix is pending** - the KVM
-  lane is named, not faked;
-  [docs/CROSS_DISTRO_RESULTS.md](docs/CROSS_DISTRO_RESULTS.md)
-  stays empty until real runs land in it.
+- **the kernel witness matrix covers three kernels, not every
+  kernel** - the battery is recorded on 5.15.0-25, 6.8.0-31 and
+  7.4.0-070400 in
+  [docs/CROSS_DISTRO_RESULTS.md](docs/CROSS_DISTRO_RESULTS.md);
+  other kernels are untested until a run lands there.
 - **full-binary reproducibility is pending** - the eBPF object's
   two-route byte-identity is proven per build; the tarball still
   embeds gzip timestamps.

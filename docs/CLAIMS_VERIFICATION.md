@@ -43,7 +43,7 @@ the capability does not exist yet and the binary says so.
 | uninstall sweeps kernel enforcement first | `bash scripts/package/uninstall.sh` on a pinless host -> clean exit 0 | sandbox, live |
 | the toolchain pins agree on every surface | `bash scripts/gates/check-rust-version-sync.sh` | sandbox + CI (gate-keepers) |
 | the GPG pin, the armored key, and every reference agree | `bash scripts/gates/check-signature-assets.sh` (proven red under a tampered pin) | sandbox + CI (gate-keepers) |
-| the depth-matrix signature ladder (sig) | the six depths collect and render; the unit suite pins the rows, the facts block, the verdict classes, and the D4 seam's every arm; the masked layers verify (fp=7e9ff677aac06508, status=verified) | sandbox + CI (unit suite, live run) |
+| the depth-matrix signature ladder (sig) | the six depths collect and render; the unit suite pins the rows (the zyntralium row geometry), the facts block, the verdict classes, and the D4 seam's every arm; the masked layers verify (fp=7e9ff677aac06508, status=verified); the -V Depth-matrix line carries the d5 field (commit-sig=verified on a maintainer-signed HEAD, commit-sig=unsigned on a research HEAD - a script gating on full provenance checks status= AND commit-sig=); the sig report prints once and the exit code carries the class (the verdict surface, no second error line) | sandbox + CI (unit suite, live run) |
 | file size caps hold (rust 600, scripts 500) | `bash scripts/gates/check-loc.sh` | sandbox + CI (gate-keepers) |
 
 ## pending (design exists, capability does not; the binary refuses honestly)

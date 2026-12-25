@@ -456,10 +456,26 @@ pub(crate) fn provenance_view() -> ProvenanceView {
     let status = if verified { "verified" } else { "tampered" };
     // The runtime-depth hint: the line itself proves only the
     // artifact-byte depths (d0-d3), so the hint appends AFTER the
-    // pinned layers and names where the remaining two depths verify -
-    // the `sig` verb, at runtime.
+    // pinned layers and names where the d4 object row verifies - the
+    // `sig` verb, at runtime. night-focus-1 (the zyntralium parity,
+    // its own night-focus-1 honesty fix): the d5 commit-signature
+    // verdict joins the line as its own field - the bare state word
+    // build/gpg.rs stamped at build time (`verified:<fpr>` renders as
+    // `verified`; the evidence fpr stays in the `sig` report's D5
+    // row). Without it, status=verified read as a full-provenance
+    // pass while `sig` exited 1 on an unsigned commit - a script
+    // parsing this one line believed the whole ladder green. The
+    // field appends AFTER the pinned layers suffix, so the line's
+    // leading shape stays byte-stable for the fingerprint-token
+    // parsers: `status=` covers the runtime depths (d0-d3) only,
+    // `commit-sig=` is the d5 build-time verdict, and a script
+    // gating on FULL provenance checks BOTH fields.
+    let commit_sig = super::vcs_commit_sig()
+        .split(':')
+        .next()
+        .unwrap_or("unstamped");
     let depth_line = format!(
-        "Depth-matrix: fp={MANIFEST_FINGERPRINT:016x} status={status} anchor=b3:{} layers=d0:masked-words,d1:masked-words,d2:dual-fingerprint,d3:blake3-anchor (runtime depths; d4/d5 ride zyclanium sig)",
+        "Depth-matrix: fp={MANIFEST_FINGERPRINT:016x} status={status} anchor=b3:{} layers=d0:masked-words,d1:masked-words,d2:dual-fingerprint,d3:blake3-anchor (runtime depths; d4 rides zyclanium sig) commit-sig={commit_sig}",
         hex32(&runtime_anchor)
     );
 

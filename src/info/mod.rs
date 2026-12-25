@@ -295,6 +295,63 @@ mod tests {
         }
     }
 
+    /// night-focus-1 (the zyntralium parity, its own night-focus-1
+    /// honesty fix): the Depth-matrix line carries the d5
+    /// commit-signature state as its own field, appended after the
+    /// pinned layers suffix so the line's leading shape stays
+    /// byte-stable for the token parsers. `status=` covers the
+    /// runtime depths (d0-d3) only; `commit-sig=` is the d5
+    /// build-time verdict - without it, status=verified read as a
+    /// full-provenance pass while `sig` exited 1 on an unsigned
+    /// commit. The pin takes the FIELD SHAPE, not one environment's
+    /// value: a maintainer-signed HEAD stamps commit-sig=verified,
+    /// an unsigned research HEAD stamps commit-sig=unsigned - both
+    /// must pass here.
+    #[test]
+    fn the_depth_line_carries_the_commit_sig_field() {
+        let view = provenance::provenance_view();
+        let depth = &view.depth_line;
+        let fp_pos = depth.find(" fp=").expect("fp token");
+        let status_pos = depth.find(" status=").expect("status token");
+        let anchor_pos = depth.find(" anchor=b3:").expect("anchor token");
+        let layers_pos = depth.find(" layers=").expect("layers token");
+        let commit_sig_pos = depth.find(" commit-sig=").expect("commit-sig token");
+        assert!(
+            fp_pos < status_pos
+                && status_pos < anchor_pos
+                && anchor_pos < layers_pos
+                && layers_pos < commit_sig_pos,
+            "token order: fp, status, anchor, layers, commit-sig: {depth}"
+        );
+        assert!(depth.contains(
+            "layers=d0:masked-words,d1:masked-words,d2:dual-fingerprint,d3:blake3-anchor"
+        ));
+        assert!(
+            depth.contains("(runtime depths; d4 rides zyclanium sig)"),
+            "the hint names the d4 lane now that d5 has its own field: {depth}"
+        );
+        // The field carries ONE bare stamp word - build/gpg.rs's
+        // states, never the evidence fpr.
+        let commit_sig = &depth[commit_sig_pos + " commit-sig=".len()..];
+        assert!(
+            !commit_sig.is_empty() && !commit_sig.contains(' ') && !commit_sig.contains(':'),
+            "the d5 field carries one bare state word: {commit_sig}"
+        );
+        assert_eq!(
+            commit_sig,
+            commit_sig::commit_signature_state(vcs_commit_sig()),
+            "the field is the stamp's own state word"
+        );
+        assert!(
+            depth.starts_with("Depth-matrix: fp="),
+            "the leading shape stays byte-stable: {depth}"
+        );
+        assert!(
+            version_report().lines().any(|l| l == depth),
+            "the -V report carries the line whole"
+        );
+    }
+
     /// The retired Architecture line stays retired (the sibling's
     /// law: its story moved into the Signature line).
     #[test]

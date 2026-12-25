@@ -83,6 +83,27 @@ fn the_report_renders_the_estate_shape() {
     ] {
         assert!(report.contains(&format!("{label} {name}")), "{label} row");
     }
+    // night-focus-1 (the zyntralium row geometry): `D<n> ` then the
+    // name left-padded to column 21 (`{:<18}` + the separator
+    // space), status word at column 23 - the estate's shared
+    // columns, byte-identical structure across the siblings.
+    for (index, row) in matrix.rows.iter().enumerate() {
+        let line = report
+            .lines()
+            .nth(index + 1)
+            .unwrap_or_else(|| panic!("row {index} missing: {report}"));
+        assert!(line.starts_with(&format!("D{index} ")), "{line}");
+        assert_eq!(
+            &line[3..21],
+            &format!("{:<18}", row.name),
+            "the name field pads to column 21: {line}"
+        );
+        assert_eq!(line.as_bytes()[21], b' ', "the separator: {line}");
+        assert!(
+            line[22..].starts_with(&format!("{} — ", row.status.word())),
+            "the status word rides column 23: {line}"
+        );
+    }
     assert!(report.contains("identity    rezky_nightky (oxyzenQ)"));
     assert!(report.contains("contact     oxyzenQ@proton.me"));
     assert!(report.contains("fingerprint fp=7e9ff677aac06508 (fnv1a64, dual-layer)"));

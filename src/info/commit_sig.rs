@@ -4,7 +4,18 @@
 //! The D5 commit-signature policy (the zejtron night-netrunner-Z1
 //! design, ported whole): the runtime half of the GPG commit binding,
 //! pure over the build-time stamp so every verdict class is
-//! unit-testable without a keyring.
+//! unit-testable without a keyring. night-focus-1 (the zyntralium
+//! parity): the verdict sentences are byte-identical to
+//! github.com/oxyzenQ-systems/zyntralium's src/commands/
+//! sig_commit_sig.rs - the one pass sentence and the seven refusal
+//! sentences (a foreign VALIDSIG, a wrong key, an uncovered
+//! signature, a failed cryptographic check, an unsigned commit, a
+//! VCS-less snapshot, and the fail-closed unknown), em dashes
+//! included; the only structural difference is the return type -
+//! zyclanium's matrix speaks `(DepthStatus, String)` where
+//! zyntralium's ladder speaks `(bool, String)` (the honest-
+//! unavailable split zyclanium's rows carry), the words themselves
+//! untouched by it.
 //!
 //! The gap this row closes (the supply-chain hole the estate's
 //! adversarial review named): D0-D2 prove the ownership claim, D3
@@ -98,7 +109,7 @@ pub(crate) fn commit_signature_verdict(stamp: &str, commit_sha: &str) -> (DepthS
                 (
                     DepthStatus::Refused,
                     format!(
-                        "commit {commit_sha} is signed by {} - NOT the pinned \
+                        "commit {commit_sha} is signed by {} — NOT the pinned \
                          maintainer key {}",
                         short_fpr(fpr),
                         short_fpr(PINNED_MAINTAINER_KEY_FPR)
@@ -109,7 +120,7 @@ pub(crate) fn commit_signature_verdict(stamp: &str, commit_sha: &str) -> (DepthS
         "wrong-key" => (
             DepthStatus::Refused,
             format!(
-                "commit {commit_sha} carries a valid GPG signature by {} - NOT the \
+                "commit {commit_sha} carries a valid GPG signature by {} — NOT the \
                  pinned maintainer key {}",
                 short_fpr(evidence.unwrap_or("an unknown key")),
                 short_fpr(PINNED_MAINTAINER_KEY_FPR)
@@ -119,7 +130,7 @@ pub(crate) fn commit_signature_verdict(stamp: &str, commit_sha: &str) -> (DepthS
             DepthStatus::Refused,
             format!(
                 "commit {commit_sha} carries a signature the pinned maintainer key \
-                 does not cover{} - not the maintainer's signature",
+                 does not cover{} — not the maintainer's signature",
                 evidence
                     .map(|fpr| format!(" (signed by {fpr})"))
                     .unwrap_or_default()
@@ -135,7 +146,7 @@ pub(crate) fn commit_signature_verdict(stamp: &str, commit_sha: &str) -> (DepthS
         "unsigned" => (
             DepthStatus::Refused,
             format!(
-                "commit {commit_sha} carries NO GPG signature - the provenance \
+                "commit {commit_sha} carries NO GPG signature — the provenance \
                  chain stops at an unbound commit; bind releases to signed \
                  commits/tags"
             ),
@@ -157,7 +168,7 @@ pub(crate) fn commit_signature_verdict(stamp: &str, commit_sha: &str) -> (DepthS
         // pass.
         other => (
             DepthStatus::Refused,
-            format!("no commit-signature verdict ({other}) - fail-closed"),
+            format!("no commit-signature verdict ({other}) — fail-closed"),
         ),
     }
 }

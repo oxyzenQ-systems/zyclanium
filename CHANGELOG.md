@@ -14,6 +14,23 @@ version, one tag, when the owner cuts it)
 
 ### changed
 
+- `-V`'s Depth-matrix line carries the d5 commit-signature state
+  as its own field (`commit-sig=verified|unsigned`, the bare state
+  word): `status=` covers the runtime depths only, so a script
+  gating on full provenance now checks both fields (the zyntralium
+  night-focus-1 honesty fix, ported; the hint names the d4 lane
+  now that d5 has its own field) (night-focus-1).
+- `sig` renders the zyntralium row geometry (the name field pads
+  to column 21, the status word rides column 23 - one column wider
+  than the old combined pad) and the report is the verdict surface:
+  it prints once and the exit code carries the class, with no
+  second labeled error line repeating the verdict (night-focus-1).
+- the D5 verdict sentences are byte-identical to zyntralium's
+  (the one pass sentence and the seven refusal sentences, em
+  dashes included); a lineage comment in src/info/signature.rs and
+  src/info/commit_sig.rs names the diff against the reference
+  (night-focus-1).
+
 - `--help` renders the family reference layout (the zyntralium
   shape): the banner, the pitch, usage, examples, the commands
   grouped by role, the global options table, the read-only

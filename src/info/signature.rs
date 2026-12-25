@@ -449,13 +449,31 @@ impl SigMatrix {
 /// padding, the facts block, and the verdict plus the self-hash note
 /// as the closing lines - the estate's exact render shape, every
 /// sibling tool byte-identical in structure.
+///
+/// The row geometry is the zyntralium law (night-focus-1, the
+/// lineage diff against src/info/signature.rs + commit_sig.rs of
+/// github.com/oxyzenQ-systems/zyntralium): `D<n> ` then the name
+/// left-padded to column 21 (`{:<18}` + the one separator space),
+/// so the status word starts at column 23 - zyclanium's rows rode a
+/// `{:<21}` combined pad, one column tighter, before this parity.
+/// What deliberately stays zyclanium's own: the status word set is
+/// three-voiced (pass / unavailable / refused - the honest
+/// unavailable split, so a dormant lane or the miri lane names its
+/// absence instead of zyntralium's flat FAIL), and the authentic
+/// verdict's `; <ids> unavailable on this host` tail carries the
+/// same law on the verdict line.
 #[must_use]
 pub(crate) fn matrix_report(matrix: &SigMatrix) -> String {
     let mut out = crate::output::banner("zyclanium signature — depth matrix");
     out.push('\n');
-    for row in &matrix.rows {
-        out.push_str(&format!("{:<21}", format!("{} {}", row.id, row.name)));
-        out.push_str(&format!("{} — {}\n", row.status.word(), row.detail));
+    for (index, row) in matrix.rows.iter().enumerate() {
+        out.push_str(&format!(
+            "D{} {:<18} {} — {}\n",
+            index,
+            row.name,
+            row.status.word(),
+            row.detail
+        ));
     }
     out.push('\n');
     out.push_str(&format!("{:<12}{}\n", "identity", matrix.identity));
@@ -480,7 +498,7 @@ pub(crate) fn matrix_report(matrix: &SigMatrix) -> String {
     if matrix.verdict == SigVerdict::Unsigned {
         out.push_str(
             "note: an unsigned commit is a missing provenance link, not a\n\
-             modification - every integrity depth above verifies; releases\n\
+             modification — every integrity depth above verifies; releases\n\
              still bind to signed commits/tags.\n",
         );
     }

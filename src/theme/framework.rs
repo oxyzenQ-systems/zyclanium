@@ -183,17 +183,22 @@ mod tests {
         let host = stats::HostStats {
             cpu_pct: Some(23.0),
             mem_pct: Some(41.0),
+            swap_pct: None,
+            mem_bytes: None,
+            swap_bytes: None,
             load1: Some(0.42),
             load5: Some(0.31),
             load15: Some(0.28),
             runqueue: Some((2, 8)),
+            per_core: Vec::new(),
             knob: stats::Knob::On,
         };
         let ticks = stats::TickStats::default();
         let mut firsts = Vec::new();
         for name in ["oQs", "spaceship", "focus", "cyberblade"] {
             let mut grid = DiffGrid::new(24, 80);
-            let header = chrome::header_lines(name, "zyclanium", &host, &ticks, 1.0, 80, &mono());
+            let header =
+                chrome::header_lines(name, "zyclanium", &host, &ticks, 1.0, 80, &mono(), false);
             let footer = chrome::footer_line("oQs", &host, &ticks, 80, &mono());
             let (top, _budget) = paint_frame(&mut grid, name, &header, Some(&footer), &mono());
             let _ = grid.flush();

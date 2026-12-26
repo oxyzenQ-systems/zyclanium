@@ -319,6 +319,11 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
         Some("and the focused views both cap at it)"),
     ),
     (
+        "--precision",
+        "The interactive viewport renders exact counters: SI bytes",
+        Some("and exact rates instead of the default percentages"),
+    ),
+    (
         "--theme-colors NAME",
         "The palette (the names ride the next line): default oQs",
         None,
@@ -508,6 +513,7 @@ mod tests {
             "--force-color",
             "--reset-terminal",
             "--print-json",
+            "--precision",
             "--theme-colors",
             "--theme-framework",
             "--verbose",

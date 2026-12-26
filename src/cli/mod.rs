@@ -25,6 +25,9 @@
 
 use crate::error::{Error, Result};
 
+mod suggest;
+use suggest::near_miss;
+
 /// The parsed command line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cli {
@@ -49,7 +52,11 @@ pub struct Cli {
     /// --expect-b3: the published release hash the sig command's D3
     /// row compares the running image against (lowercase hex).
     pub expect_b3: Option<String>,
-    /// --theme-colors (default spaceship).
+    /// --precision: the interactive viewport renders the exact
+    /// counters (SI bytes, exact rates) instead of the default
+    /// percentages. No effect outside the realtime lane.
+    pub precision: bool,
+    /// --theme-colors (default oQs).
     pub theme_colors: String,
     /// --theme-framework (default deepsea).
     pub theme_framework: String,
@@ -141,6 +148,7 @@ impl Default for Cli {
             color_mode: ColorMode::default(),
             reset_terminal: false,
             print_json: false,
+            precision: false,
             expect_b3: None,
             theme_colors: "oQs".to_string(),
             theme_framework: "oQs".to_string(),
@@ -204,6 +212,7 @@ impl Cli {
                 "--no-color" => cli.no_color = true,
                 "--reset-terminal" => cli.reset_terminal = true,
                 "--print-json" => cli.print_json = true,
+                "--precision" => cli.precision = true,
                 "--expect-b3" => {
                     let (value, next) = value_of("--expect-b3", idx)?;
                     idx = next;
@@ -337,47 +346,6 @@ fn ensure_no_command(cli: &Cli) -> Result<()> {
     Ok(())
 }
 
-/// The near-miss helper: names the closest command/flag when one is
-/// close enough to be helpful (edit distance <= 2 on the command
-/// set, hand-rolled — no suggestions crate).
-fn near_miss(token: &str) -> String {
-    let candidates = [
-        "sig",
-        "doctor",
-        "status",
-        "attach",
-        "detach",
-        "show-process",
-        "show-cgroup",
-        "list-available-cgroups",
-        "--check-update",
-    ];
-    for candidate in candidates {
-        if edit_distance(token, candidate) <= 2 {
-            return format!(", did you mean '{candidate}'?");
-        }
-    }
-    String::new()
-}
-
-/// Levenshtein distance, the classic DP, lowercase-compare.
-fn edit_distance(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.to_lowercase().chars().collect();
-    let b: Vec<char> = b.to_lowercase().chars().collect();
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    let mut curr = vec![0usize; b.len() + 1];
-    for (i, ca) in a.iter().enumerate() {
-        curr[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            curr[j + 1] = (prev[j + 1] + 1)
-                .min(curr[j] + 1)
-                .min(prev[j] + (*ca != *cb) as usize);
-        }
-        core::mem::swap(&mut prev, &mut curr);
-    }
-    prev[b.len()]
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -399,6 +367,17 @@ mod tests {
         assert!(cli.verbose);
         assert_eq!(cli.realtime, 5);
         assert_eq!(cli.depth, 3);
+    }
+
+    #[test]
+    fn precision_is_a_boolean_flag() {
+        let cli = Cli::parse(["--precision"]).unwrap();
+        assert!(cli.precision, "--precision rides alone");
+        assert!(!Cli::parse(Vec::<String>::new()).unwrap().precision);
+        assert!(
+            Cli::parse(["--precision", "--print-json"]).is_ok(),
+            "global flags ride any position"
+        );
     }
 
     #[test]

@@ -62,21 +62,51 @@ struct Segment {
     hot: bool,
 }
 
-/// The header's metric segments: cpu, mem, load, runqueue, the
-/// page-alloc rate, the block-io rate, the loss certificate.
-fn segments(host: &HostStats, ticks: &TickStats, interval_secs: f64) -> Vec<Segment> {
-    let rate = |n: u64| -> String {
-        if interval_secs > 0.0 {
-            crate::tui::view_table::fmt_mem((n as f64 / interval_secs) as u64)
+/// The header's metric segments: cpu, mem, swap, load, runqueue,
+/// the page-alloc rate, the block-io rate, the loss certificate.
+/// Default mode renders percentages (the owner's default-view
+/// law); --precision renders the exact counters (SI bytes, exact
+/// rates) instead. The page rate is a COUNT (pages/s), the block
+/// rate is bytes (SI).
+fn segments(
+    host: &HostStats,
+    ticks: &TickStats,
+    interval_secs: f64,
+    precision: bool,
+) -> Vec<Segment> {
+    let page_rate = |pages: u64| -> String {
+        if interval_secs <= 0.0 {
+            return "0/s".to_string();
+        }
+        let per_sec = pages as f64 / interval_secs;
+        if precision {
+            format!("{pages} pages/s")
         } else {
-            "0B".to_string()
+            format!("{}/s", crate::util::fmt_si_count(per_sec))
+        }
+    };
+    let io_rate = |bytes: u64| -> String {
+        if interval_secs <= 0.0 {
+            return "0B/s".to_string();
+        }
+        if precision {
+            format!("{bytes}B/s")
+        } else {
+            format!(
+                "{}/s",
+                crate::util::fmt_si_bytes(bytes / interval_secs.max(1.0) as u64)
+            )
         }
     };
     let mut v = Vec::new();
     match host.cpu_pct {
         Some(p) => v.push(Segment {
             label: "cpu ",
-            value: format!("{p:.0}%"),
+            value: if precision {
+                format!("{p:.1}%")
+            } else {
+                format!("{p:.0}%")
+            },
             hot: p >= 80.0,
         }),
         None => v.push(Segment {
@@ -85,14 +115,52 @@ fn segments(host: &HostStats, ticks: &TickStats, interval_secs: f64) -> Vec<Segm
             hot: false,
         }),
     }
-    match host.mem_pct {
-        Some(p) => v.push(Segment {
+    match (host.mem_pct, host.mem_bytes) {
+        (Some(p), Some((used, total))) => v.push(Segment {
+            label: "mem ",
+            value: if precision {
+                format!(
+                    "{}/{}",
+                    crate::util::fmt_si_bytes(used),
+                    crate::util::fmt_si_bytes(total),
+                )
+            } else {
+                format!("{p:.0}%")
+            },
+            hot: p >= 85.0,
+        }),
+        (Some(p), None) => v.push(Segment {
             label: "mem ",
             value: format!("{p:.0}%"),
+            hot: p >= 85.0,
+        }),
+        _ => v.push(Segment {
+            label: "mem ",
+            value: "-".to_string(),
             hot: false,
         }),
-        None => v.push(Segment {
-            label: "mem ",
+    }
+    match (host.swap_pct, host.swap_bytes) {
+        (Some(p), Some((used, total))) => v.push(Segment {
+            label: "swap ",
+            value: if precision {
+                format!(
+                    "{}/{}",
+                    crate::util::fmt_si_bytes(used),
+                    crate::util::fmt_si_bytes(total),
+                )
+            } else {
+                format!("{p:.0}%")
+            },
+            hot: p >= 85.0,
+        }),
+        (Some(p), None) => v.push(Segment {
+            label: "swap ",
+            value: format!("{p:.0}%"),
+            hot: p >= 85.0,
+        }),
+        _ => v.push(Segment {
+            label: "swap ",
             value: "-".to_string(),
             hot: false,
         }),
@@ -113,12 +181,12 @@ fn segments(host: &HostStats, ticks: &TickStats, interval_secs: f64) -> Vec<Segm
     }
     v.push(Segment {
         label: "pg ",
-        value: format!("{}/s", rate(ticks.page_pages)),
+        value: page_rate(ticks.page_pages),
         hot: false,
     });
     v.push(Segment {
         label: "io ",
-        value: format!("{}/s", rate(ticks.block_bytes)),
+        value: io_rate(ticks.block_bytes),
         hot: false,
     });
     v.push(Segment {
@@ -149,6 +217,7 @@ fn push_segment(line: &mut Line, seg: &Segment, st: &Styles, budget: usize, firs
 /// the metrics follow on the same line (oQs, focus, cyberblade)
 /// or split over a second, gauge line (spaceship). Every
 /// framework paints a header today (no bare frame remains).
+#[allow(clippy::too_many_arguments)]
 pub fn header_lines(
     framework: &str,
     title: &str,
@@ -157,21 +226,27 @@ pub fn header_lines(
     interval_secs: f64,
     cols: usize,
     st: &Styles,
+    precision: bool,
 ) -> Vec<Line> {
     if framework == "spaceship" {
-        // Line 1: the title, then the loads and the runqueue.
+        // Line 1: the title, then the loads and the runqueue
+        // (segments: cpu, mem, swap, load, rq - indexes 3 and 4).
         let mut first = Line::new();
         first.push_str(title, st.accent);
         let started = first.width() > 0;
-        for seg in segs_iter(host, ticks, interval_secs).take(4).skip(2) {
+        for seg in segs_iter(host, ticks, interval_secs, precision)
+            .skip(3)
+            .take(2)
+        {
             push_segment(&mut first, &seg, st, cols, started);
         }
-        // Line 2: the gauges, then the rates and the loss.
+        // Line 2: the gauges, then the rates and the loss
+        // (indexes 5..: pg, io, loss).
         let mut second = Line::new();
         gauge(&mut second, "cpu ", host.cpu_pct, st, cols);
         gauge(&mut second, "mem ", host.mem_pct, st, cols);
         let started = second.width() > 0;
-        for seg in segs_iter(host, ticks, interval_secs).skip(4) {
+        for seg in segs_iter(host, ticks, interval_secs, precision).skip(5) {
             push_segment(&mut second, &seg, st, cols, started);
         }
         return vec![first, second];
@@ -179,7 +254,7 @@ pub fn header_lines(
     let mut line = Line::new();
     line.push_str(title, st.accent);
     let started = line.width() > 0;
-    for seg in segs_iter(host, ticks, interval_secs) {
+    for seg in segs_iter(host, ticks, interval_secs, precision) {
         push_segment(&mut line, &seg, st, cols, started);
     }
     vec![line]
@@ -191,8 +266,9 @@ fn segs_iter(
     host: &HostStats,
     ticks: &TickStats,
     interval_secs: f64,
+    precision: bool,
 ) -> impl Iterator<Item = Segment> {
-    segments(host, ticks, interval_secs).into_iter()
+    segments(host, ticks, interval_secs, precision).into_iter()
 }
 
 /// One bar gauge: `label [████░░░░░░] 41%` (ten cells, the label
@@ -265,10 +341,14 @@ mod tests {
         HostStats {
             cpu_pct: Some(23.0),
             mem_pct: Some(41.0),
+            swap_pct: None,
+            mem_bytes: None,
+            swap_bytes: None,
             load1: Some(0.42),
             load5: Some(0.31),
             load15: Some(0.28),
             runqueue: Some((2, 8)),
+            per_core: Vec::new(),
             knob: super::super::stats::Knob::On,
         }
     }
@@ -294,6 +374,7 @@ mod tests {
             1.0,
             120,
             &st(),
+            false,
         );
         assert_eq!(lines.len(), 1);
         let text = lines[0].text();
@@ -311,7 +392,7 @@ mod tests {
     #[test]
     fn the_first_sample_dashes_out() {
         let h = HostStats::default();
-        let lines = header_lines("oQs", "t", &h, &ticks(), 1.0, 80, &st());
+        let lines = header_lines("oQs", "t", &h, &ticks(), 1.0, 80, &st(), false);
         assert!(lines[0].text().contains("cpu -"));
         assert!(lines[0].text().contains("mem -"));
     }
@@ -319,7 +400,16 @@ mod tests {
     /// spaceship's two lines: the title + loads, then the gauges.
     #[test]
     fn spaceship_wears_two_header_lines() {
-        let lines = header_lines("spaceship", "zyclanium", &host(), &ticks(), 1.0, 100, &st());
+        let lines = header_lines(
+            "spaceship",
+            "zyclanium",
+            &host(),
+            &ticks(),
+            1.0,
+            100,
+            &st(),
+            false,
+        );
         assert_eq!(lines.len(), 2);
         assert!(lines[0].text().starts_with("zyclanium"));
         assert!(lines[0].text().contains("load 0.42"));
@@ -340,6 +430,7 @@ mod tests {
             1.0,
             30,
             &st(),
+            false,
         );
         let text = lines[0].text();
         assert!(text.contains("cpu 23%"), "the head stays: {text:?}");
@@ -431,5 +522,57 @@ mod tests {
         // stays dim (style 2), not the accent.
         let sep_at = text.find(" | ").expect("the separator rides");
         assert_eq!(cells[sep_at].1, 2, "the separator stays dim");
+    }
+
+    /// The default header is percentages (the owner's default-view
+    /// law); swap rides as a percent, no swap configured dashes.
+    #[test]
+    fn the_default_header_is_percentages_with_swap() {
+        let mut h = host();
+        h.swap_pct = Some(12.0);
+        h.mem_bytes = Some((2_300_000_000, 4_000_000_000));
+        let lines = header_lines("oQs", "t", &h, &ticks(), 1.0, 120, &st(), false);
+        let text = lines[0].text();
+        assert!(text.contains("cpu 23%"), "{text:?}");
+        assert!(text.contains("mem 41%"), "{text:?}");
+        assert!(text.contains("swap 12%"), "{text:?}");
+        assert!(
+            !text.contains("GB"),
+            "no bytes in the default header: {text:?}"
+        );
+    }
+
+    /// The precision header renders the exact counters: SI byte
+    /// pairs for mem and swap, the exact page count and byte rate,
+    /// one-decimal cpu.
+    #[test]
+    fn the_precision_header_renders_the_exact_counters() {
+        let mut h = host();
+        h.swap_pct = Some(12.0);
+        h.mem_bytes = Some((2_300_000_000, 4_000_000_000));
+        h.swap_bytes = Some((500_000_000, 4_000_000_000));
+        let lossy = TickStats {
+            page_pages: 1_234,
+            block_bytes: 3_400_000,
+            ..TickStats::default()
+        };
+        let lines = header_lines("oQs", "t", &h, &lossy, 1.0, 140, &st(), true);
+        let text = lines[0].text();
+        assert!(text.contains("cpu 23.0%"), "{text:?}");
+        assert!(text.contains("mem 2.3GB/4.0GB"), "{text:?}");
+        assert!(text.contains("swap 500.0MB/4.0GB"), "{text:?}");
+        assert!(text.contains("pg 1234 pages/s"), "{text:?}");
+        assert!(text.contains("io 3400000B/s"), "{text:?}");
+    }
+
+    /// No swap configured (SwapTotal absent): the swap segment
+    /// dashes in both modes - never a fabricated 0%.
+    #[test]
+    fn an_absent_swap_dashes_out() {
+        let h = host();
+        let lines = header_lines("oQs", "t", &h, &ticks(), 1.0, 120, &st(), false);
+        assert!(lines[0].text().contains("swap -"), "{:?}", lines[0].text());
+        let lines = header_lines("oQs", "t", &h, &ticks(), 1.0, 120, &st(), true);
+        assert!(lines[0].text().contains("swap -"), "{:?}", lines[0].text());
     }
 }

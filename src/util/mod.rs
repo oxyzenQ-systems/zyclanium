@@ -144,3 +144,57 @@ mod tests {
         assert!(parse_bounded("x", "--depth", 1, 6).is_err());
     }
 }
+
+/// The SI byte size: KB = 1e3, MB = 1e6, GB = 1e9 (the SI units
+/// law for byte RATES and precision values; one decimal past the
+/// base unit, exact digits below a kilo).
+pub(crate) fn fmt_si_bytes(bytes: u64) -> String {
+    let b = bytes as f64;
+    if b >= 1e9 {
+        format!("{:.1}GB", b / 1e9)
+    } else if b >= 1e6 {
+        format!("{:.1}MB", b / 1e6)
+    } else if b >= 1e3 {
+        format!("{:.1}KB", b / 1e3)
+    } else {
+        format!("{bytes}B")
+    }
+}
+
+/// The SI count rate: K = 1e3, M = 1e6, G = 1e9 (pages/s and
+/// friends; one decimal past the base, exact digits below a kilo).
+pub(crate) fn fmt_si_count(n: f64) -> String {
+    if n >= 1e9 {
+        format!("{:.1}G", n / 1e9)
+    } else if n >= 1e6 {
+        format!("{:.1}M", n / 1e6)
+    } else if n >= 1e3 {
+        format!("{:.1}K", n / 1e3)
+    } else {
+        format!("{}", n as u64)
+    }
+}
+
+#[cfg(test)]
+mod si_tests {
+    use super::*;
+
+    /// The SI byte formatter: KB = 1e3, MB = 1e6, GB = 1e9 (the
+    /// precision mode's units law; the binary fmt_mem stays the
+    /// RSS sizes' formatter).
+    #[test]
+    fn fmt_si_bytes_uses_the_si_ladder() {
+        assert_eq!(fmt_si_bytes(512), "512B");
+        assert_eq!(fmt_si_bytes(1_500), "1.5KB");
+        assert_eq!(fmt_si_bytes(3_400_000), "3.4MB");
+        assert_eq!(fmt_si_bytes(2_300_000_000), "2.3GB");
+    }
+
+    /// The SI count formatter for the pages/s rate.
+    #[test]
+    fn fmt_si_count_uses_the_si_ladder() {
+        assert_eq!(fmt_si_count(123.0), "123");
+        assert_eq!(fmt_si_count(1_234.0), "1.2K");
+        assert_eq!(fmt_si_count(1_200_000.0), "1.2M");
+    }
+}

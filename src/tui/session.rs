@@ -86,6 +86,9 @@ pub struct TuiOptions {
     /// The color pipeline the ladder chose (None = mono: NO_COLOR,
     /// --no-color, or a dumb pipe - the ramp registers nothing).
     pub color: Option<ColorMode>,
+    /// --precision: the exact-counter header (SI bytes, exact
+    /// rates) instead of the default percentages.
+    pub precision: bool,
     pub tick: Duration,
 }
 
@@ -96,6 +99,7 @@ impl TuiOptions {
             framework: cli.theme_framework.clone(),
             palette: cli.theme_colors.clone(),
             color: color_of(cli),
+            precision: cli.precision,
             tick: Duration::from_secs(cli.realtime.max(1)),
         }
     }
@@ -245,6 +249,7 @@ fn drive(
                 host: &host,
                 ticks: &data.stats,
                 interval_secs: options.tick.as_secs_f64(),
+                precision: options.precision,
             };
             let out = render_tick(&mut grid, &frame);
             if !out.is_empty() {
@@ -311,6 +316,8 @@ pub struct TickRender<'a> {
     pub ticks: &'a TickStats,
     /// The tick's length in seconds (the rates' denominator).
     pub interval_secs: f64,
+    /// The exact-counter header (--precision), else percentages.
+    pub precision: bool,
 }
 
 /// The loop's one frame render: the chrome + the view's body, into
@@ -334,6 +341,7 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
         t.interval_secs,
         t.state.cols,
         &styles,
+        t.precision,
     );
     let footer = crate::tui::chrome::footer_line(t.palette, t.host, t.ticks, t.state.cols, &styles);
     let (body_top, _body_budget) =
@@ -385,10 +393,14 @@ mod tests {
     static HOST: HostStats = HostStats {
         cpu_pct: None,
         mem_pct: None,
+        swap_pct: None,
+        mem_bytes: None,
+        swap_bytes: None,
         load1: None,
         load5: None,
         load15: None,
         runqueue: None,
+        per_core: Vec::new(),
         knob: crate::tui::stats::Knob::Absent,
     };
     static TICKS: TickStats = TickStats {
@@ -414,6 +426,7 @@ mod tests {
             host: &HOST,
             ticks: &TICKS,
             interval_secs: 1.0,
+            precision: false,
         }
     }
 

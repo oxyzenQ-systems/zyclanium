@@ -258,12 +258,12 @@ pub fn footer_line(
     line.push_str(" | theme ", st.dim);
     line.push_str(palette, 0);
     line.push_str(" | t theme · arrows pan · q quit", st.dim);
-    // Clip past the width (the marker marks the loss - a narrow
-    // terminal loses the keys first, never the verdicts).
-    let mut out = Line::new();
-    let (fitted, _) = super::line::fit(&line.text(), cols);
-    out.push_str(&fitted, st.dim);
-    out
+    // Clip by display cells, CELLS VERBATIM: a narrow terminal
+    // loses the keys first, never the verdicts, and the loss
+    // certificate's accent and the WAIT verdict's accent survive
+    // the clip (the string round-trip flattened them to one
+    // style).
+    line.truncate_cells(cols)
 }
 
 #[cfg(test)]
@@ -412,5 +412,58 @@ mod tests {
             footer.text().contains("drop=0"),
             "the cert rides: {footer:?}"
         );
+    }
+
+    /// The clip is cell-verbatim: on a narrow terminal the loss
+    /// certificate keeps its accent and the WAIT-off verdict
+    /// keeps its accent - the style never flattens to one.
+    #[test]
+    fn a_narrow_footer_keeps_every_cell_style() {
+        // Two styles distinct from dim (0): accent = 1, dim = 2.
+        let st = Styles {
+            accent: 1,
+            dim: 2,
+            rule: 2,
+        };
+        let mut h = host();
+        h.knob = super::super::stats::Knob::Off;
+        let lossy = TickStats {
+            drop: 3,
+            ..TickStats::default()
+        };
+        // 60 columns: the cert and the WAIT verdict both ride,
+        // the keys are cut.
+        let footer = footer_line("spaceship", &h, &lossy, 60, &st);
+        assert!(footer.width() <= 60);
+        let text = footer.text();
+        assert!(text.contains("drop=3"), "the cert rides: {text:?}");
+        assert!(
+            text.contains("schedstats off"),
+            "the verdict rides: {text:?}"
+        );
+        // The accent cells: the drop count's digits and the
+        // verdict's own cells carry style 1, not the dim's 2.
+        // loss_text is "drop=3 evict=0 overflow=0": cell 5 is the
+        // digit, cell 6 the space, cell 7 'e' - all accent (the
+        // cert is one hot run when the counts are nonzero).
+        let cells = footer.cells();
+        let drop_at = footer
+            .text()
+            .find("drop=")
+            .expect("the cert is at the head");
+        assert_eq!(
+            cells[drop_at + 5].1,
+            1,
+            "the loss digit keeps its accent through the clip"
+        );
+        let verdict_at = text.find("schedstats off").expect("the verdict rides");
+        assert_eq!(
+            cells[verdict_at].1, 1,
+            "the WAIT-off verdict keeps its accent through the clip"
+        );
+        // The ' | ' separator between the cert and the verdict
+        // stays dim (style 2), not the accent.
+        let sep_at = text.find(" | ").expect("the separator rides");
+        assert_eq!(cells[sep_at].1, 2, "the separator stays dim");
     }
 }

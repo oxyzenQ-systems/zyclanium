@@ -221,6 +221,46 @@ impl Line {
             .collect()
     }
 
+    /// Clip to `width` display cells, CELLS VERBATIM: every
+    /// (glyph, style) pair rides unchanged, so a styled row keeps
+    /// its per-cell colors through a narrow-terminal clip (the
+    /// string round-trip of `fit` flattens them to one style). A
+    /// wide glyph that would straddle the edge is dropped whole
+    /// (never split); the row then ends one cell short. No `>`
+    /// marker: this clip is the chrome's own law - the narrow
+    /// footer keeps the verdicts, a marker would eat one.
+    pub fn truncate_cells(&self, width: usize) -> Line {
+        let mut out = Line::new();
+        let mut used = 0usize;
+        let mut cells = self.cells.iter();
+        while used < width {
+            match cells.next() {
+                None => break,
+                Some(&(ch, style)) => {
+                    if ch == WIDE_TAIL {
+                        // The tail rides only when its head's two
+                        // cells both fit inside the width (the loop
+                        // guard already proved the head fit).
+                        if used < width {
+                            out.push_raw(ch, style);
+                            used += 1;
+                        }
+                        continue;
+                    }
+                    let w = char_width(ch);
+                    if used + w > width {
+                        // A wide glyph straddling the edge: dropped
+                        // whole, the clip ends there.
+                        break;
+                    }
+                    out.push_raw(ch, style);
+                    used += w;
+                }
+            }
+        }
+        out
+    }
+
     pub fn cells(&self) -> &[(char, u8)] {
         &self.cells
     }
@@ -335,5 +375,48 @@ mod tests {
         // wide glyphs (each 中 covers cells 0-1 and 2-3).
         assert_eq!(line.width(), 10);
         assert_eq!(line.text(), "中文  12.3");
+    }
+
+    /// The cell-verbatim clip: styles ride through the clip
+    /// unchanged and a clip through the middle keeps each cell's
+    /// own style.
+    #[test]
+    fn truncate_cells_keeps_every_cell_style() {
+        let mut line = Line::new();
+        line.push_str("drop=", 1);
+        line.push_str("3", 2);
+        line.push_str(" | schedstats off", 1);
+        let cut = line.truncate_cells(30);
+        // Nothing dropped: the cells are the same, styles and all.
+        assert_eq!(cut.cells(), line.cells());
+        // A clip through the middle keeps each cell's own style:
+        // eight cells ride, the accent digit among them.
+        let cut = line.truncate_cells(8);
+        assert_eq!(cut.text(), "drop=3 |");
+        assert_eq!(cut.width(), 8);
+        assert_eq!(cut.cells()[5].1, 2, "the accent cell keeps its style");
+        assert_eq!(cut.cells()[6].0, ' ');
+        assert_eq!(cut.cells()[6].1, 1, "the separator keeps its dim");
+    }
+
+    /// A wide glyph straddling the clip's edge is dropped whole -
+    /// never split into a half glyph.
+    #[test]
+    fn truncate_cells_never_splits_a_wide_glyph() {
+        let mut line = Line::new();
+        line.push_str("a", 0);
+        line.push_str("中", 0);
+        line.push_str("bcd", 0);
+        // Width 2: 'a' rides, 中 needs cells 1-2 and would
+        // straddle - dropped whole, the clip ends there.
+        let cut = line.truncate_cells(2);
+        assert_eq!(cut.text(), "a");
+        assert_eq!(cut.width(), 1, "no half glyph, no phantom cell");
+        // Width 3: the glyph fits whole, its tail rides.
+        let cut = line.truncate_cells(3);
+        assert_eq!(cut.text(), "a中");
+        // width() counts CELLS (the head plus its tail) = 2,
+        // the DISPLAY width = 3.
+        assert_eq!(cut.width(), 2, "the head and its tail cell");
     }
 }

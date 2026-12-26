@@ -179,7 +179,10 @@ frames back):
   spaceship wears bar gauges) and a footer (the loss certificate,
   the schedstats verdict - "schedstats off - WAIT unavailable"
   when the kernel does not offer the events - the theme and the
-  keys).
+  keys). a narrow terminal clips the footer by display cells,
+  cell-verbatim: the keys go first, the verdicts stay, and the
+  loss certificate's and the verdict's accent color ride through
+  the clip (never flattened to one style).
 - keys paint the moment they land (the loop waits for keys
   between ticks, never once per tick): t cycles the palette,
   arrows scroll and pan, q quits (exit 0).

@@ -50,7 +50,7 @@ pub struct TuiState {
 
 impl TuiState {
     /// Fresh state for a terminal of the given size: scroll at
-    /// the top, no pan, the default palette (spaceship).
+    /// the top, no pan, the default palette (oQs).
     pub fn new(rows: usize, cols: usize) -> Self {
         Self {
             row_base: 0,
@@ -154,7 +154,7 @@ mod tests {
             seen.push(s.cycle_palette());
         }
         assert_eq!(seen.len(), 8, "one full lap names each palette once");
-        assert_eq!(seen[0], "nightrunner", "first press leaves spaceship");
+        assert_eq!(seen[0], "nightrunner", "first press leaves oQs");
         // The 9th press wraps home.
         let names: Vec<&str> = crate::theme::PALETTES.iter().map(|p| p.name).collect();
         assert!(seen.iter().all(|n| names.contains(n)));

@@ -30,10 +30,12 @@ pub struct Palette {
     pub vibe: &'static str,
 }
 
-/// The 8 locked palettes (the owner's set, spaceship default).
+/// The 8 locked palettes (the owner's set; the brand mark `oQs`
+/// opens - the one palette name the lowercase law exempts, with its
+/// capital Q, by the owner's brand law).
 pub const PALETTES: [Palette; 8] = [
     Palette {
-        name: "spaceship",
+        name: "oQs",
         accent: "#a855f7",
         vibe: "brand purple, the default",
     },
@@ -80,27 +82,24 @@ pub struct Framework {
     pub layout: &'static str,
 }
 
-/// The 5 locked frameworks (deepsea default).
-pub const FRAMEWORKS: [Framework; 5] = [
+/// The 4 locked frameworks (oQs default; the night-zyclanium-tui-2
+/// set: the old deepsea/sci-fi/pro/boring layouts retired).
+pub const FRAMEWORKS: [Framework; 4] = [
     Framework {
-        name: "deepsea",
-        layout: "dense, dark, single accent, table-heavy; one-line header, full tree body, no decorative borders (the default)",
+        name: "oQs",
+        layout: "hadal: zero chrome, hairline strata, depth-of-field tree dimming (OKLab lightness by depth), micro-block bars, accent only at focal points (the default)",
     },
     Framework {
         name: "spaceship",
-        layout: "dashboard: header gauges (CPU/MEM bars, load, runqueue), sectioned panels, table below",
+        layout: "orrery: radial arc gauges for CPU/MEM in the header grid, satellites for load/runqueue/page/block/loss, per-core orbit segments, table below",
     },
     Framework {
-        name: "sci-fi",
-        layout: "double-line box borders, terminal-style header accents, monospace-heavy",
+        name: "focus",
+        layout: "vellum: editorial ledger, double-rule masthead, hairline gauges over baselines, right-aligned numbers, no block bars",
     },
     Framework {
-        name: "pro",
-        layout: "clean tables, thin dividers, right-aligned numbers, zero decoration",
-    },
-    Framework {
-        name: "boring",
-        layout: "plain text columns, no bars, no borders, no accent color",
+        name: "cyberblade",
+        layout: "spire: twin-spire split, the tree left (~62%), a vertical telemetry spire right with per-metric micro-strips; collapses below 100 columns",
     },
 ];
 
@@ -116,10 +115,10 @@ pub fn framework(name: &str) -> Option<&'static Framework> {
     FRAMEWORKS.iter().find(|f| f.name == name)
 }
 
-/// The default palette (spaceship, #a855f7 — the owner's brand).
-pub const DEFAULT_PALETTE: &str = "spaceship";
-/// The default framework (deepsea).
-pub const DEFAULT_FRAMEWORK: &str = "deepsea";
+/// The default palette (oQs, #a855f7 - the owner's brand mark).
+pub const DEFAULT_PALETTE: &str = "oQs";
+/// The default framework (oQs, the hadal layout).
+pub const DEFAULT_FRAMEWORK: &str = "oQs";
 
 #[cfg(test)]
 mod tests {
@@ -128,14 +127,18 @@ mod tests {
     #[test]
     fn the_locked_sets_are_complete() {
         assert_eq!(PALETTES.len(), 8);
-        assert_eq!(FRAMEWORKS.len(), 5);
+        assert_eq!(FRAMEWORKS.len(), 4);
     }
 
     #[test]
     fn defaults_resolve() {
-        assert_eq!(palette(DEFAULT_PALETTE).unwrap().name, "spaceship");
-        assert_eq!(palette("spaceship").unwrap().accent, "#a855f7");
-        assert_eq!(framework(DEFAULT_FRAMEWORK).unwrap().name, "deepsea");
+        assert_eq!(palette(DEFAULT_PALETTE).unwrap().name, "oQs");
+        assert_eq!(palette("oQs").unwrap().accent, "#a855f7");
+        assert_eq!(framework(DEFAULT_FRAMEWORK).unwrap().name, "oQs");
+        // The palette set and the framework set are independent: the
+        // name "spaceship" rides only the framework axis now.
+        assert!(palette("spaceship").is_none());
+        assert!(framework("oQs").is_some());
     }
 
     #[test]

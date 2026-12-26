@@ -405,8 +405,8 @@ pub(super) fn probe_run(mut tick: impl FnMut(u64) -> SessionTick, refusal_code: 
     mount_stdout();
     let options = TuiOptions {
         depth: 6,
-        framework: "deepsea".to_string(),
-        palette: "spaceship".to_string(),
+        framework: "oQs".to_string(),
+        palette: "oQs".to_string(),
         color: None, // mono: the byte assertions stay deterministic
         tick: Duration::from_secs(1),
     };

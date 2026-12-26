@@ -97,9 +97,11 @@ pub enum ColorMode {
     Legacy,
 }
 
-/// The legal theme-color names (8, the owner's locked set).
+/// The legal theme-color names (8, the owner's locked set; the
+/// brand mark `oQs` opens it - the lowercase law's capital-Q
+/// exception, by the owner's brand law).
 pub const THEME_COLORS: [&str; 8] = [
-    "spaceship",
+    "oQs",
     "nightrunner",
     "neon-purple",
     "cyberneon",
@@ -109,8 +111,8 @@ pub const THEME_COLORS: [&str; 8] = [
     "mono",
 ];
 
-/// The legal theme-framework names (5, the owner's locked set).
-pub const THEME_FRAMEWORKS: [&str; 5] = ["deepsea", "spaceship", "sci-fi", "pro", "boring"];
+/// The legal theme-framework names (4, the owner's locked set).
+pub const THEME_FRAMEWORKS: [&str; 4] = ["oQs", "spaceship", "focus", "cyberblade"];
 
 /// The words `help <topic>` and `<topic> -h` accept (the reference's
 /// per-command doors). The default run has no word of its own, so it
@@ -140,8 +142,8 @@ impl Default for Cli {
             reset_terminal: false,
             print_json: false,
             expect_b3: None,
-            theme_colors: "spaceship".to_string(),
-            theme_framework: "deepsea".to_string(),
+            theme_colors: "oQs".to_string(),
+            theme_framework: "oQs".to_string(),
             help_requested: false,
             help_topic: None,
             version_requested: false,
@@ -385,8 +387,8 @@ mod tests {
         let cli = Cli::parse(Vec::<String>::new()).unwrap();
         assert_eq!(cli.realtime, 1);
         assert_eq!(cli.depth, 6);
-        assert_eq!(cli.theme_colors, "spaceship");
-        assert_eq!(cli.theme_framework, "deepsea");
+        assert_eq!(cli.theme_colors, "oQs");
+        assert_eq!(cli.theme_framework, "oQs");
         assert_eq!(cli.color_mode, ColorMode::Oklab);
         assert!(cli.command.is_none());
     }
@@ -432,8 +434,15 @@ mod tests {
     fn theme_names_validated() {
         assert!(Cli::parse(["--theme-colors", "caffee"]).is_ok());
         assert!(Cli::parse(["--theme-colors", "coffee"]).is_err());
-        assert!(Cli::parse(["--theme-framework", "sci-fi"]).is_ok());
-        assert!(Cli::parse(["--theme-framework", "scifi"]).is_err());
+        assert!(Cli::parse(["--theme-colors", "oQs"]).is_ok());
+        assert!(Cli::parse(["--theme-colors", "oqs"]).is_err());
+        assert!(Cli::parse(["--theme-framework", "oQs"]).is_ok());
+        assert!(Cli::parse(["--theme-framework", "focus"]).is_ok());
+        assert!(Cli::parse(["--theme-framework", "cyberblade"]).is_ok());
+        // The retired set refuses (the old names are gone).
+        assert!(Cli::parse(["--theme-framework", "deepsea"]).is_err());
+        assert!(Cli::parse(["--theme-framework", "sci-fi"]).is_err());
+        assert!(Cli::parse(["--theme-framework", "boring"]).is_err());
     }
 
     #[test]

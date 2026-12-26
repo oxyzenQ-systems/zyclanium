@@ -12,7 +12,9 @@
 #      BRAND_RGB in src/output/mod.rs
 #   2. the 8 locked palettes: every (name, accent) pair in
 #      src/theme/mod.rs appears in the doc, and the default is named
-#   3. the 5 locked frameworks: every framework name in
+#      (the brand mark oQs keeps its capital Q - the name-case
+#      law's brand exception)
+#   3. the 4 locked frameworks: every framework name in
 #      src/theme/mod.rs appears in the doc, and the default is named
 #   4. the semantic tiers: every RGB triple and 256 index the output
 #      layer carries appears in the doc's semantic table
@@ -77,10 +79,12 @@ for const, label in tier_names.items():
     if f"| {n.group(1)} |" not in row:
         fail(f"{label}: the doc's 256 index does not match the code's {n.group(1)}")
 
-# 2. the 8 locked palettes
+# 2. the 8 locked palettes (the brand mark oQs carries its capital
+#    Q - the name-case law's brand exception, so the row regex
+#    admits a capital Q inside the lowercase-name shape)
 theme = Path("src/theme/mod.rs").read_text(encoding="utf-8")
 palettes = re.findall(
-    r'Palette \{\s*name: "([a-z-]+)",\s*accent: "(#[0-9a-f]{6})",\s*vibe: "([^"]+)",',
+    r'Palette \{\s*name: "([a-z][a-zQ-]+)",\s*accent: "(#[0-9a-f]{6})",\s*vibe: "([^"]+)",',
     theme,
 )
 assert palettes, "no palettes parsed from src/theme/mod.rs"
@@ -91,20 +95,20 @@ for name, accent, _vibe in palettes:
         fail(f"the palette {name} carries accent {accent} in the code but the doc does not")
 if len(palettes) != 8:
     fail(f"the code carries {len(palettes)} palettes, the law says 8")
-default_palette = re.search(r'pub const DEFAULT_PALETTE: &str = "([a-z-]+)";', theme)
+default_palette = re.search(r'pub const DEFAULT_PALETTE: &str = "([a-z][a-zQ-]+)";', theme)
 assert default_palette, "DEFAULT_PALETTE not found"
 if f"`{default_palette.group(1)}` (default)" not in text:
     fail(f"the default palette {default_palette.group(1)} is not marked in the doc")
 
-# 3. the 5 locked frameworks
-frameworks = re.findall(r'Framework \{\s*name: "([a-z-]+)",\s*layout: "', theme)
+# 3. the 4 locked frameworks
+frameworks = re.findall(r'Framework \{\s*name: "([a-z][a-zQ-]+)",\s*layout: "', theme)
 assert frameworks, "no frameworks parsed from src/theme/mod.rs"
 for name in frameworks:
     if f"`{name}`" not in text:
         fail(f"the framework {name} is not named in the doc")
-if len(frameworks) != 5:
-    fail(f"the code carries {len(frameworks)} frameworks, the law says 5")
-default_framework = re.search(r'pub const DEFAULT_FRAMEWORK: &str = "([a-z-]+)";', theme)
+if len(frameworks) != 4:
+    fail(f"the code carries {len(frameworks)} frameworks, the law says 4")
+default_framework = re.search(r'pub const DEFAULT_FRAMEWORK: &str = "([a-z][a-zQ-]+)";', theme)
 assert default_framework, "DEFAULT_FRAMEWORK not found"
 if f"`{default_framework.group(1)}` (default)" not in text:
     fail(f"the default framework {default_framework.group(1)} is not marked in the doc")

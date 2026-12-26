@@ -232,7 +232,7 @@ mod tests {
     /// itself (dim 0 = identity).
     #[test]
     fn oklab_identity_at_zero_emphasis() {
-        let r = resolve("spaceship", 0).unwrap();
+        let r = resolve("oQs", 0).unwrap();
         // The truecolor SGR names the anchor #a855f7 exactly.
         assert!(r.truecolor.as_deref() == Some("\x1b[38;2;168;85;247m"));
     }
@@ -272,7 +272,7 @@ mod tests {
     /// differs from the previous (the gradient is real).
     #[test]
     fn the_ramp_descends() {
-        let r = ramp("spaceship", ColorMode::Oklab).unwrap();
+        let r = ramp("oQs", ColorMode::Oklab).unwrap();
         assert_eq!(r.len(), 4);
         assert_ne!(r[0], r[1]);
         assert_ne!(r[1], r[2]);

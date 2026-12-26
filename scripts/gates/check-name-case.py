@@ -10,8 +10,12 @@
 # commit subjects, file paths. The legal exception family: the
 # identifier-attached form (ZYCLANIUM_ as an env-var prefix, a
 # ZYCLANIUM-DISCLAIMER style marker) and banner comment lines
-# opening with the all-caps name. `oxyzenQ-77ADC` is a proper
-# identifier and keeps its spelling.
+# opening with the all-caps name. Two proper identifiers keep
+# their exact spelling, capitals included:
+#   - `oxyzenQ-77ADC` (the owner's identifier), and
+#   - `oQs` (the brand mark: the default palette AND the default
+#     framework of the theme layer - its capital Q is the brand,
+#     never a name-case violation; see docs/BRANDING.md).
 #
 # The checker is self-clean by construction: every all-caps form
 # it could match on is built at runtime from the lowercase name,
@@ -28,6 +32,13 @@ UPPER = NAME.upper()
 # The capitalized form is built at runtime (self-clean discipline:
 # this file must not carry a literal it would flag itself on).
 CAPITALIZED = NAME[0].upper() + NAME[1:]
+
+# The legal brand marks this gate explicitly ALLOWS: the scan
+# targets only the project name's illegal casings, and these two
+# identifiers are law, not findings (the owner's brand law). They
+# are named here so an audit reads the allowance from the gate
+# itself, not from memory.
+BRAND_MARKS = ("oQs", "oxyzenQ-77ADC")
 
 # Files that DEFINE the law (docs/RULES.md, the gate's own
 # description) or TEST it (the info module's render tests) must be

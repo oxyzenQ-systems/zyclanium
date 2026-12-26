@@ -3,11 +3,10 @@
 
 //! The frame's flesh: the header's metric lines, the footer's
 //! honesty line, and the palette ramp registered as styles on the
-//! grid. deepsea, sci-fi and pro wear a one-line header (the
+//! grid. oQs, focus and cyberblade wear a one-line header (the
 //! accent title, then the host metrics); spaceship wears two (the
 //! title with the loads, then the gauges with the rates and the
-//! loss line); boring wears none and never an accent (its
-//! charter). The footer is the honesty line: the loss
+//! loss line). The footer is the honesty line: the loss
 //! certificate, the schedstats verdict (WAIT is claimed only
 //! when the kernel offers the events), the theme, the keys.
 //! Mono (NO_COLOR, --no-color, a dumb pipe) registers no styles.
@@ -40,11 +39,8 @@ impl Styles {
 }
 
 /// Register the palette ramp on the grid. Mono when `color` is
-/// None or the frame is boring (no accent color, by charter).
-pub fn apply(grid: &mut DiffGrid, palette: &str, color: Option<ColorMode>, boring: bool) -> Styles {
-    if boring {
-        return Styles::mono();
-    }
+/// None (NO_COLOR, --no-color, or a dumb pipe).
+pub fn apply(grid: &mut DiffGrid, palette: &str, color: Option<ColorMode>) -> Styles {
     let Some(mode) = color else {
         return Styles::mono();
     };
@@ -150,10 +146,9 @@ fn push_segment(line: &mut Line, seg: &Segment, st: &Styles, budget: usize, firs
 }
 
 /// The header's lines per framework. The title wears the accent;
-/// the metrics follow on the same line (deepsea, sci-fi, pro) or
-/// split over a second, gauge line (spaceship). pro right-aligns
-/// its title (the clean-tables look). sci-fi's budget leaves
-/// room for the box's side walls.
+/// the metrics follow on the same line (oQs, focus, cyberblade)
+/// or split over a second, gauge line (spaceship). Every
+/// framework paints a header today (no bare frame remains).
 pub fn header_lines(
     framework: &str,
     title: &str,
@@ -163,49 +158,41 @@ pub fn header_lines(
     cols: usize,
     st: &Styles,
 ) -> Vec<Line> {
-    let budget = match framework {
-        "sci-fi" => cols.saturating_sub(4),
-        _ => cols,
-    };
-    if framework == "boring" {
-        return Vec::new();
-    }
-    let segs = segments(host, ticks, interval_secs);
     if framework == "spaceship" {
         // Line 1: the title, then the loads and the runqueue.
         let mut first = Line::new();
         first.push_str(title, st.accent);
         let started = first.width() > 0;
-        for seg in segs.iter().take(4).skip(2) {
-            push_segment(&mut first, seg, st, cols, started);
+        for seg in segs_iter(host, ticks, interval_secs).take(4).skip(2) {
+            push_segment(&mut first, &seg, st, cols, started);
         }
         // Line 2: the gauges, then the rates and the loss.
         let mut second = Line::new();
         gauge(&mut second, "cpu ", host.cpu_pct, st, cols);
         gauge(&mut second, "mem ", host.mem_pct, st, cols);
         let started = second.width() > 0;
-        for seg in segs.iter().skip(4) {
-            push_segment(&mut second, seg, st, cols, started);
+        for seg in segs_iter(host, ticks, interval_secs).skip(4) {
+            push_segment(&mut second, &seg, st, cols, started);
         }
         return vec![first, second];
     }
     let mut line = Line::new();
-    if framework == "pro" {
-        // The title hugs the right edge; the metrics follow plain.
-        let pad = cols.saturating_sub(text_width(title));
-        line.pad_to(pad, 0);
-        line.push_str(title, st.accent);
-        for seg in &segs {
-            push_segment(&mut line, seg, st, cols, true);
-        }
-    } else {
-        line.push_str(title, st.accent);
-        let started = line.width() > 0;
-        for seg in &segs {
-            push_segment(&mut line, seg, st, budget, started);
-        }
+    line.push_str(title, st.accent);
+    let started = line.width() > 0;
+    for seg in segs_iter(host, ticks, interval_secs) {
+        push_segment(&mut line, &seg, st, cols, started);
     }
     vec![line]
+}
+
+/// The header's metric segments, built fresh per call (the old
+/// shared-Vec borrow shape fought the per-framework iteration).
+fn segs_iter(
+    host: &HostStats,
+    ticks: &TickStats,
+    interval_secs: f64,
+) -> impl Iterator<Item = Segment> {
+    segments(host, ticks, interval_secs).into_iter()
 }
 
 /// One bar gauge: `label [████░░░░░░] 41%` (ten cells, the label
@@ -300,7 +287,7 @@ mod tests {
     #[test]
     fn the_one_line_header_carries_the_metrics() {
         let lines = header_lines(
-            "deepsea",
+            "oQs",
             "zyclanium - spaceship",
             &host(),
             &ticks(),
@@ -324,7 +311,7 @@ mod tests {
     #[test]
     fn the_first_sample_dashes_out() {
         let h = HostStats::default();
-        let lines = header_lines("deepsea", "t", &h, &ticks(), 1.0, 80, &st());
+        let lines = header_lines("oQs", "t", &h, &ticks(), 1.0, 80, &st());
         assert!(lines[0].text().contains("cpu -"));
         assert!(lines[0].text().contains("mem -"));
     }
@@ -346,7 +333,7 @@ mod tests {
     #[test]
     fn a_narrow_terminal_drops_the_trailing_segments() {
         let lines = header_lines(
-            "deepsea",
+            "oQs",
             "zyclanium - spaceship",
             &host(),
             &ticks(),
@@ -359,46 +346,25 @@ mod tests {
         assert!(text_width(&text) <= 30, "nothing overflows: {text:?}");
     }
 
-    /// pro right-aligns its title.
-    #[test]
-    fn pro_right_aligns_the_title() {
-        let lines = header_lines("pro", "zyclanium", &host(), &ticks(), 1.0, 60, &st());
-        let text = lines[0].text();
-        assert!(
-            text.trim_end().ends_with("zyclanium")
-                || text.contains("zyclanium |")
-                || text.contains("| zyclanium"),
-            "the title rides right: {text:?}"
-        );
-        assert!(text.starts_with(' '), "padded on the left: {text:?}");
-    }
-
-    /// boring carries no header at all.
-    #[test]
-    fn boring_has_no_header() {
-        let lines = header_lines("boring", "zyclanium", &host(), &ticks(), 1.0, 80, &st());
-        assert!(lines.is_empty());
-    }
-
     /// The footer: the loss certificate, the schedstats verdict,
     /// the theme and the keys; the WAIT-off verdict is loud.
     #[test]
     fn the_footer_names_the_verdicts_and_the_keys() {
         let mut h = host();
         h.knob = super::super::stats::Knob::Off;
-        let footer = footer_line("spaceship", &h, &ticks(), 120, &st()).text();
+        let footer = footer_line("oQs", &h, &ticks(), 120, &st()).text();
         assert!(footer.contains("drop=0 evict=0 overflow=0"), "{footer:?}");
         assert!(
             footer.contains("schedstats off - WAIT unavailable"),
             "{footer:?}"
         );
-        assert!(footer.contains("theme spaceship"));
+        assert!(footer.contains("theme oQs"));
         assert!(footer.contains("q quit"));
         let lossy = TickStats {
             drop: 3,
             ..TickStats::default()
         };
-        let footer = footer_line("spaceship", &h, &lossy, 120, &st()).text();
+        let footer = footer_line("oQs", &h, &lossy, 120, &st()).text();
         assert!(footer.contains("drop=3"), "{footer:?}");
     }
 
@@ -406,7 +372,7 @@ mod tests {
     /// (the verdicts) and losing the keys first.
     #[test]
     fn a_narrow_footer_clips_the_keys_first() {
-        let footer = footer_line("spaceship", &host(), &ticks(), 40, &st());
+        let footer = footer_line("oQs", &host(), &ticks(), 40, &st());
         assert!(footer.width() <= 40);
         assert!(
             footer.text().contains("drop=0"),
@@ -433,7 +399,7 @@ mod tests {
         };
         // 60 columns: the cert and the WAIT verdict both ride,
         // the keys are cut.
-        let footer = footer_line("spaceship", &h, &lossy, 60, &st);
+        let footer = footer_line("oQs", &h, &lossy, 60, &st);
         assert!(footer.width() <= 60);
         let text = footer.text();
         assert!(text.contains("drop=3"), "the cert rides: {text:?}");

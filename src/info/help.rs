@@ -320,12 +320,12 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
     ),
     (
         "--theme-colors NAME",
-        "The palette (the names ride the next line): default spaceship",
+        "The palette (the names ride the next line): default oQs",
         None,
     ),
     (
         "--theme-framework NAME",
-        "The layout (the names ride the next line): default deepsea",
+        "The layout (the names ride the next line): default oQs",
         None,
     ),
 ];

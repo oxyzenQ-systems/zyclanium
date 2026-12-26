@@ -110,11 +110,12 @@ the frame is the bones):
   the bones): what goes where, NOT what hue it wears
 
 The 8 locked palettes (source of truth `src/theme/mod.rs`,
-`PALETTES`; default `spaceship`):
+`PALETTES`; default `oQs` - the brand mark keeps its capital Q,
+the lowercase law's brand exception):
 
 | # | Palette | Accent | Vibe |
 |---|---|---|---|
-| 1 | `spaceship` (default) | `#a855f7` | brand purple |
+| 1 | `oQs` (default) | `#a855f7` | brand purple |
 | 2 | `nightrunner` | `#22d3ee` | cold cyan, high contrast |
 | 3 | `neon-purple` | `#c084fc` | magenta violet |
 | 4 | `cyberneon` | `#f472b6` | pink-cyan cyber |
@@ -123,16 +124,15 @@ The 8 locked palettes (source of truth `src/theme/mod.rs`,
 | 7 | `deepsea` | `#38bdf8` | deep blue |
 | 8 | `mono` | `#d4d4d8` | greyscale |
 
-The 5 locked frameworks (source of truth `src/theme/mod.rs`,
-`FRAMEWORKS`; default `deepsea`):
+The 4 locked frameworks (source of truth `src/theme/mod.rs`,
+`FRAMEWORKS`; default `oQs`; the night-zyclanium-tui-2 set):
 
 | # | Framework | Layout metaphor |
 |---|---|---|
-| 1 | `deepsea` (default) | dense, dark, single accent, table-heavy; one-line header, full tree body, no decorative borders |
-| 2 | `spaceship` | dashboard: header gauges (CPU/MEM bars, load, runqueue), sectioned panels, table below |
-| 3 | `sci-fi` | double-line box borders, terminal-style header accents, monospace-heavy |
-| 4 | `pro` | clean tables, thin dividers, right-aligned numbers, zero decoration |
-| 5 | `boring` | plain text columns, no bars, no borders, no accent color |
+| 1 | `oQs` (default) | hadal: zero chrome, hairline strata, depth-of-field tree dimming (OKLab lightness by depth), micro-block bars, accent only at focal points |
+| 2 | `spaceship` | orrery: radial arc gauges for CPU/MEM, satellites for load/runqueue/page/block/loss, per-core orbit segments, table below |
+| 3 | `focus` | vellum: editorial ledger, double-rule masthead, hairline gauges over baselines, right-aligned numbers, no block bars |
+| 4 | `cyberblade` | spire: twin-spire split, the tree left (~62%), a vertical telemetry spire right; collapses below 100 columns |
 
 An unknown name on either axis is a usage error (exit 2) that names
 the token and the near-miss.

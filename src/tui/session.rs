@@ -324,7 +324,7 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
     // cells, so the cost rides the actual delta).
     grid.clear_all();
     // The ramp rides the grid as styles: mono registers nothing.
-    let styles = crate::tui::chrome::apply(grid, t.palette, t.color, t.framework == "boring");
+    let styles = crate::tui::chrome::apply(grid, t.palette, t.color);
     let title = format!("zyclanium - {}", t.palette);
     let header = crate::tui::chrome::header_lines(
         t.framework,
@@ -408,7 +408,7 @@ mod tests {
             rows: &[],
             tree,
             depth: 6,
-            framework: "deepsea",
+            framework: "oQs",
             palette,
             color: None,
             host: &HOST,
@@ -443,7 +443,7 @@ mod tests {
         let cli = Cli::parse(["--realtime", "5", "--theme-colors", "caffee"]).unwrap();
         let options = TuiOptions::from_cli(&cli);
         assert_eq!(options.depth, cli.depth);
-        assert_eq!(options.framework, "deepsea");
+        assert_eq!(options.framework, "oQs");
         assert_eq!(
             options.palette, "caffee",
             "--theme-colors is the opening palette"
@@ -465,9 +465,9 @@ mod tests {
         let mut grid = DiffGrid::new(24, 80);
         let s = state(24);
         let tree = TreeNode::leaf(1, "p", 1.0);
-        let out = render_tick(&mut grid, &frame(&s, &tree, "spaceship"));
+        let out = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
         assert!(!out.is_empty(), "the first frame paints");
-        assert!(grid.painted_row(0).contains("zyclanium - spaceship"));
+        assert!(grid.painted_row(0).contains("zyclanium - oQs"));
         assert!(
             grid.painted_row(1).starts_with('─'),
             "the rule: {:?}",
@@ -487,8 +487,8 @@ mod tests {
         let mut grid = DiffGrid::new(24, 80);
         let s = state(24);
         let tree = TreeNode::leaf(1, "p", 1.0);
-        let _ = render_tick(&mut grid, &frame(&s, &tree, "spaceship"));
-        let second = render_tick(&mut grid, &frame(&s, &tree, "spaceship"));
+        let _ = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
+        let second = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
         assert_eq!(
             second, "",
             "identical data through the same frame: zero emit"
@@ -502,7 +502,7 @@ mod tests {
         let mut grid = DiffGrid::new(24, 80);
         let mut s = state(24);
         let tree = TreeNode::leaf(1, "p", 1.0);
-        let _ = render_tick(&mut grid, &frame(&s, &tree, "spaceship"));
+        let _ = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
         apply_key(Key::Theme, &mut s, 1);
         let out = render_tick(&mut grid, &frame(&s, &tree, "nightrunner"));
         assert!(

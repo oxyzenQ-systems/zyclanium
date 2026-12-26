@@ -77,7 +77,9 @@ at 990. past the cap, the concern splits into a lib/ module or
 a second script - never a megafile. a script that cannot split
 the same hour self-declares with a marker comment:
 
-    # LOC_EXEMPT: <one-line justification>
+```bash
+# LOC_EXEMPT: <one-line justification>
+```
 
 the marker is tracked migration debt: the exemption lives WITH
 the file it exempts, removing it means deleting the comment, and

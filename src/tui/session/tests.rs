@@ -254,7 +254,7 @@ fn every_extreme_size_renders_inside_its_grid() {
 /// definition: bounded churn, zero drift). The counter rides
 /// the test build's counting allocator (test_alloc).
 #[test]
-fn the_steady_state_frame_allocates_a_constant_cost() {
+fn the_steady_state_probe_measures_one_frame_cost() {
     let tree = TreeNode::leaf(1, "p", 1.0);
     let rows: Vec<TableRow> = (0..40)
         .map(|i| TableRow {
@@ -314,4 +314,70 @@ fn the_steady_state_frame_allocates_a_constant_cost() {
     println!(
         "steady-state render cost: {per_frame_calls} allocs, {per_frame_bytes} bytes per frame (constant across 40 frames)"
     );
+    // The probe's machine answer, one line, parsed by the parent
+    // test (which runs this probe in a process of its own - the
+    // counting allocator measures ONLY this test's allocations
+    // there, no parallel-pollution drift).
+    println!("COST {per_frame_calls} {per_frame_bytes}");
+}
+
+/// The steady-state heap law, measured where nothing else
+/// allocates: the parent re-executes the probe in a process of
+/// its own (`--exact --test-threads 1`) TWICE and requires the
+/// two answers to be IDENTICAL. A parallel test run would
+/// pollute the global counting allocator with the other tests'
+/// allocations (the CI red of night-zyclanium-tui-2: 16738 vs
+/// 16720), so the measurement happens in a solo process and the
+/// constancy is asserted across processes.
+#[test]
+fn the_steady_state_frame_allocates_a_constant_cost() {
+    if cfg!(miri) {
+        return;
+    }
+    let exe = std::env::current_exe().expect("the test binary path");
+    let cost_of = |attempt: u32| -> (u64, u64) {
+        let out = std::process::Command::new(&exe)
+            .args([
+                "--exact",
+                "tui::session::tests::the_steady_state_probe_measures_one_frame_cost",
+                "--nocapture",
+                "--test-threads",
+                "1",
+            ])
+            .env("ZYCLANIUM_ALLOC_PROBE_ATTEMPT", attempt.to_string())
+            .output()
+            .expect("the probe child spawns");
+        assert!(
+            out.status.success(),
+            "the probe child failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        let line = stdout
+            .lines()
+            .find(|l| l.starts_with("COST "))
+            .unwrap_or_else(|| panic!("no COST line in: {stdout:?}"));
+        let mut it = line.split_whitespace();
+        assert_eq!(it.next(), Some("COST"));
+        let calls: u64 = it
+            .next()
+            .expect("the call count")
+            .parse()
+            .expect("a number");
+        let bytes: u64 = it
+            .next()
+            .expect("the byte count")
+            .parse()
+            .expect("a number");
+        (calls, bytes)
+    };
+    let first = cost_of(1);
+    let second = cost_of(2);
+    assert_eq!(first, second, "the per-frame cost drifts between runs");
+    let (calls, bytes) = first;
+    // The sanity bounds name the measured shape (the honest
+    // near-zero-heap definition: bounded constant churn); the
+    // claims ledger carries the exact measured values.
+    assert!(calls > 0 && calls < 5_000, "calls/frame: {calls}");
+    assert!(bytes > 0 && bytes < 2_000_000, "bytes/frame: {bytes}");
 }

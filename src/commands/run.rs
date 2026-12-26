@@ -98,6 +98,11 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
         // Result - a failing tick leaves through the session's own
         // exit path (the terminal restored), never process::exit.
         let options = crate::tui::session::TuiOptions::from_cli(cli);
+        // The CPU% law is the piped table's (ebpf::render's): the
+        // interval's share of ONE core, capped at 100.0. The wait
+        // rides only when the kernel offered wait events at all
+        // (schedstats off means every wait is unknown, never 0).
+        let interval_ms = (realtime.max(1)) * 1000;
         return crate::tui::session::run_interactive(&options, || {
             let tick = aggregator.tick()?;
             let rows: Vec<crate::tui::view_table::TableRow> = tick
@@ -105,11 +110,21 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
                 .iter()
                 .map(|r| crate::tui::view_table::TableRow {
                     pid: r.pid,
-                    cgroup: "0".to_string(),
-                    cpu_pct: r.runtime_ns as f64 / 1_000_000.0,
-                    wait_ms: r.wait_ns / 1_000_000,
-                    mem_bytes: 0,
-                    state: "S".to_string(),
+                    cgroup: String::new(),
+                    cpu_pct: if interval_ms == 0 {
+                        0.0
+                    } else {
+                        ((r.runtime_ns as f64 / 1_000_000.0) / interval_ms as f64 * 100.0)
+                            .min(100.0)
+                    },
+                    runtime_ms: r.runtime_ns / 1_000_000,
+                    wait_ms: if tick.wait_offers == 0 {
+                        None
+                    } else {
+                        Some(r.wait_ns / 1_000_000)
+                    },
+                    rss_bytes: None,
+                    state: ' ',
                     name: r.comm.clone().unwrap_or_default(),
                 })
                 .collect();

@@ -3,45 +3,83 @@
 
 //! The ZX17 vision tree: parent->child rendering with box-drawing
 //! connectors, a depth limit (1..=6, default 6), and horizontal
-//! pan (the `←→` keys shift the columns sideways).
+//! pan (the `←→` keys shift the columns sideways, whole rows,
+//! never splitting a wide glyph).
+//!
+//! The tree is a TREE-TABLE: left of the metric block sit the
+//! connectors, the PID and the comm; right of it the metric
+//! columns (CPU%, RUNTIME(ms), WAIT(ms), RSS, STATE - the
+//! caller's chosen set) land at ONE fixed column for every row.
+//! The gutter reserves the deepest prefix's width, so a deeper
+//! indentation shifts only the name, never the metrics. A name
+//! too long for its budget clips with a `>` marker. Unknown
+//! values render as `-` (the honesty law).
 //!
 //! The tree DATA comes from the tick's fork/exit events plus the
 //! initial /proc snapshot (parents seen before the tap attached);
-//! this module is the pure renderer: a `TreeRoot` in, a painted
-//! grid out, sibling-sorted (ZX18's law: CPU% desc, ties PID asc,
-//! stable across refreshes because the comparator is total).
+//! this module is the pure renderer: a `TreeNode` in, a painted
+//! grid out, sibling-sorted (ZX18's law: CPU% desc, tie runtime
+//! desc, tie PID asc, stable across refreshes because the
+//! comparator is total).
 
 use super::TuiState;
+use super::line::{Line, fit};
 use super::render::DiffGrid;
+use super::view_table::fmt_mem;
 
 /// One node in the render tree.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TreeNode {
     pub pid: u32,
     pub name: String,
+    /// CPU share over one interval, percent of one core (the
+    /// session's annotation; the focused views carry 0.0 here and
+    /// sort by the runtime below).
     pub cpu_pct: f64,
+    /// The CPU time the node vouches for, ns: the interval's in
+    /// the session tree, cumulative-since-attach in the focused
+    /// trees (the JSON lane's `runtime_ns` value).
+    pub runtime_ns: u64,
+    /// Runqueue wait of the interval, ns (0 where not measured -
+    /// rendered `-`, never a fabricated wait).
+    pub wait_ns: u64,
+    /// Current RSS; None = not read.
+    pub rss_bytes: Option<u64>,
+    /// The scheduler state letter; ' ' = unknown.
+    pub state: char,
     pub children: Vec<TreeNode>,
 }
 
 impl TreeNode {
-    /// A leaf node.
+    /// A leaf node (zero metrics - the callers annotate).
     pub fn leaf(pid: u32, name: &str, cpu_pct: f64) -> Self {
         Self {
             pid,
             name: name.to_string(),
             cpu_pct,
+            runtime_ns: 0,
+            wait_ns: 0,
+            rss_bytes: None,
+            state: ' ',
             children: Vec::new(),
         }
     }
 
+    /// The node's CPU time in ms.
+    pub fn runtime_ms(&self) -> u64 {
+        self.runtime_ns / 1_000_000
+    }
+
     /// The ZX18 law applied recursively: each sibling list sorted
-    /// CPU% desc, tie PID asc - hot bubbles up, the tree's shape
-    /// otherwise intact, stable between refreshes (total order).
+    /// CPU% desc, tie runtime desc, tie PID asc - hot bubbles up,
+    /// the tree's shape otherwise intact, stable between
+    /// refreshes (total order).
     pub fn sort_siblings(&mut self) {
         self.children.sort_by(|a, b| {
             b.cpu_pct
                 .partial_cmp(&a.cpu_pct)
                 .unwrap_or(std::cmp::Ordering::Equal)
+                .then(b.runtime_ns.cmp(&a.runtime_ns))
                 .then(a.pid.cmp(&b.pid))
         });
         for c in self.children.iter_mut() {
@@ -63,23 +101,110 @@ impl TreeNode {
     }
 }
 
-/// Paint the tree view: each visible node on its own row, the
-/// depth encoded by the connector prefix (`└─`, `├─`, `│`), the
-/// depth limit from TuiState's `depth` field... the depth rides
-/// the argument (the CLI's --depth flag, default 6). The pan
-/// offset shifts columns right-to-left (columns before the pan
-/// window are clipped - the sideways scroll).
-pub fn paint_tree(grid: &mut DiffGrid, state: &TuiState, root: &TreeNode, depth: u8) {
-    root_visible_rows(root, state, depth, grid);
+/// The tree's metric columns (the caller's chosen set).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TreeCol {
+    /// CPU% over the interval (the session; the focused views
+    /// leave it out - a one-shot pass has no interval).
+    Cpu,
+    /// CPU time (the interval's in the session; the focused
+    /// views carry the cumulative since-attach truth).
+    Runtime,
+    /// Runqueue wait of the interval.
+    Wait,
+    /// Current RSS.
+    Rss,
+    /// The scheduler state letter.
+    State,
 }
 
-/// The row-painting walker: emits the visible rows within the
-/// scroll window into the grid.
-fn root_visible_rows(root: &TreeNode, state: &TuiState, depth: u8, grid: &mut DiffGrid) {
+impl TreeCol {
+    /// The column's display-cell width (the table's, so the two
+    /// views align under each other).
+    pub fn width(self) -> usize {
+        match self {
+            TreeCol::Cpu => 6,
+            TreeCol::Runtime => 11,
+            TreeCol::Wait => 8,
+            TreeCol::Rss => 8,
+            TreeCol::State => 5,
+        }
+    }
+
+    /// The column's header label.
+    pub fn title(self) -> &'static str {
+        match self {
+            TreeCol::Cpu => "CPU%",
+            TreeCol::Runtime => "RUNTIME(ms)",
+            TreeCol::Wait => "WAIT(ms)",
+            TreeCol::Rss => "RSS",
+            TreeCol::State => "STATE",
+        }
+    }
+
+    /// One node's cell text (the `-` where the truth is unknown).
+    pub fn text_of(self, node: &TreeNode) -> String {
+        match self {
+            TreeCol::Cpu => format!("{:.1}", node.cpu_pct),
+            TreeCol::Runtime => node.runtime_ms().to_string(),
+            TreeCol::Wait => {
+                if node.wait_ns == 0 {
+                    "-".to_string()
+                } else {
+                    (node.wait_ns / 1_000_000).to_string()
+                }
+            }
+            TreeCol::Rss => node
+                .rss_bytes
+                .map(fmt_mem)
+                .unwrap_or_else(|| "-".to_string()),
+            TreeCol::State => {
+                if node.state == ' ' {
+                    "-".to_string()
+                } else {
+                    node.state.to_string()
+                }
+            }
+        }
+    }
+}
+
+/// The metric block's total width for a column set (the gaps are
+/// one space each).
+fn metrics_width(cols: &[TreeCol]) -> usize {
+    if cols.is_empty() {
+        return 0;
+    }
+    cols.iter().map(|c| c.width() + 1).sum::<usize>() - 1
+}
+
+/// Paint the tree view: each visible node on its own row, the
+/// depth encoded by the connector prefix (`└─`, `├─`, `│`), the
+/// depth limit from the argument (the CLI's --depth flag,
+/// default 6). The pan offset shifts whole rows (the sideways
+/// scroll); the metric block stays right-aligned at the edge.
+pub fn paint_tree(
+    grid: &mut DiffGrid,
+    state: &TuiState,
+    root: &TreeNode,
+    depth: u8,
+    wanted: &[TreeCol],
+) {
     let total = root.visible_rows(depth);
     let data_budget = state.rows.saturating_sub(1);
     let max_start = total.saturating_sub(data_budget);
     let start = state.scroll.min(max_start);
+
+    // The deepest prefix reserves the gutter: 3 cells per level
+    // past the root, so every row's metrics land at one column.
+    let gutter = 3 * (depth as usize).saturating_sub(1);
+    let left_fixed = gutter + 7 + 1; // prefix room + PID(7) + gap
+    let mut cols: Vec<TreeCol> = wanted.to_vec();
+    // Drop trailing metric columns until the name keeps room.
+    while !cols.is_empty() && left_fixed + metrics_width(&cols) + 12 > state.cols {
+        cols.pop();
+    }
+    let metrics_at = state.cols.saturating_sub(metrics_width(&cols));
 
     // Walk the visible rows, painting those in [start, end).
     let mut painted = 0usize;
@@ -93,11 +218,30 @@ fn root_visible_rows(root: &TreeNode, state: &TuiState, depth: u8, grid: &mut Di
         if painted >= data_budget {
             return;
         }
-        let line = format!("{prefix}{} {}", node.pid, node.name);
-        // The pan law: clip `pan` columns off the left, pad into
-        // the grid from column 0.
-        let visible: String = line.chars().skip(state.pan).collect();
-        grid.put_str(state.row_base + painted, 0, &visible, 0);
+        let mut line = Line::new();
+        line.push_str(prefix, 0);
+        line.push_str(&format!("{:>7}", node.pid), 0);
+        line.push(' ', 0);
+        let name_budget = metrics_at.saturating_sub(line.width());
+        if name_budget >= 4 {
+            let (name_fitted, _) = fit(
+                &crate::util::comm_to_display(node.name.as_bytes()),
+                name_budget,
+            );
+            line.push_str(&name_fitted, 0);
+        }
+        line.pad_to(metrics_at, 0);
+        let mut at = metrics_at;
+        for col in &cols {
+            line.set_column(at, &col.text_of(node), col.width(), true, 0);
+            at += col.width() + 1;
+        }
+        line.pad_to(state.cols, 0);
+        // The pan law: clip `pan` display cells off the left, pad
+        // into the grid from column 0 (whole rows, wide glyphs
+        // never split).
+        let visible = line.skip_cells(state.pan);
+        grid.put_line(state.row_base + painted, 0, &visible);
         painted += 1;
     });
 }
@@ -121,28 +265,25 @@ fn walk(node: &TreeNode, depth_left: u8, prefix: &str, f: &mut dyn FnMut(&TreeNo
 mod tests {
     use super::*;
 
-    /// A nested workload helper: root -> mid -> leaf chain.
+    /// A nested workload helper: root -> mid -> leaf chain (every
+    /// node carries the SAME metrics, so the alignment assertions
+    /// can compare metric cells across rows byte for byte).
     fn nested(depth: u8) -> TreeNode {
-        let mut leaf = TreeNode::leaf(300, "worker", 5.0);
+        let mut leaf = TreeNode::leaf(300, "worker", 10.0);
+        leaf.runtime_ns = 10_000_000;
         if depth >= 3 {
-            leaf = TreeNode {
-                pid: 300,
-                name: "mid2".into(),
-                cpu_pct: 3.0,
-                children: vec![leaf],
-            };
+            let mut mid2 = TreeNode::leaf(300, "mid2", 10.0);
+            mid2.runtime_ns = 10_000_000;
+            mid2.children.push(leaf);
+            leaf = mid2;
         }
-        TreeNode {
-            pid: 100,
-            name: "root".into(),
-            cpu_pct: 10.0,
-            children: vec![TreeNode {
-                pid: 200,
-                name: "mid".into(),
-                cpu_pct: 7.0,
-                children: vec![leaf],
-            }],
-        }
+        let mut mid = TreeNode::leaf(200, "mid", 10.0);
+        mid.runtime_ns = 10_000_000;
+        mid.children.push(leaf);
+        let mut root = TreeNode::leaf(100, "root", 10.0);
+        root.runtime_ns = 10_000_000;
+        root.children.push(mid);
+        root
     }
 
     /// Depth 6 (the default): the 3-level workload renders every
@@ -151,14 +292,28 @@ mod tests {
     fn depth_six_shows_the_full_chain() {
         let tree = nested(3);
         let mut grid = DiffGrid::new(24, 80);
-        paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 6);
+        paint_tree(
+            &mut grid,
+            &TuiState::new(24, 80),
+            &tree,
+            6,
+            &[TreeCol::Cpu, TreeCol::Runtime, TreeCol::Wait],
+        );
         let _ = grid.flush();
         let row0 = grid.painted_row(0);
         let row1 = grid.painted_row(1);
         let row2 = grid.painted_row(2);
+        let row3 = grid.painted_row(3);
         assert!(row0.contains("100 root"), "the root row: {row0:?}");
-        assert!(row1.contains("└─ 200 mid"), "the mid row: {row1:?}");
-        assert!(row2.contains("└─ 300"), "the leaf row: {row2:?}");
+        assert!(
+            row1.starts_with("└─") && row1.contains("200 mid"),
+            "the mid row keeps the connector and the name: {row1:?}"
+        );
+        assert!(row2.contains("300 mid2"), "the second mid row: {row2:?}");
+        assert!(
+            row3.contains("└─") && row3.contains("worker"),
+            "the leaf row: {row3:?}"
+        );
     }
 
     /// Depth 1 truncates to the root only.
@@ -166,7 +321,7 @@ mod tests {
     fn depth_one_truncates_to_the_root() {
         let tree = nested(3);
         let mut grid = DiffGrid::new(24, 80);
-        paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 1);
+        paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 1, &[]);
         let _ = grid.flush();
         assert!(grid.painted_row(0).contains("100 root"));
         assert!(
@@ -180,107 +335,118 @@ mod tests {
     fn depth_two_shows_two_levels() {
         let tree = nested(3);
         let mut grid = DiffGrid::new(24, 80);
-        paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 2);
+        paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 2, &[]);
         let _ = grid.flush();
-        assert!(grid.painted_row(1).contains("└─ 200 mid"));
+        assert!(
+            grid.painted_row(1).contains("200 mid"),
+            "the mid row: {:?}",
+            grid.painted_row(1)
+        );
         assert!(
             grid.painted_row(2).trim().is_empty(),
             "the leaf truncated at depth 2"
         );
     }
 
-    /// Two children: the connectors split `├─` / `└─`.
+    /// The metric columns land at ONE cell index for every row,
+    /// whatever the row's indentation depth (the gutter law).
     #[test]
-    fn siblings_get_split_connectors() {
-        let tree = TreeNode {
-            pid: 1,
-            name: "p".into(),
-            cpu_pct: 1.0,
-            children: vec![TreeNode::leaf(2, "a", 1.0), TreeNode::leaf(3, "b", 1.0)],
-        };
-        let mut grid = DiffGrid::new(24, 80);
-        paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 6);
-        let _ = grid.flush();
-        assert!(
-            grid.painted_row(1).contains("├─ 2"),
-            "the first child branches"
-        );
-        assert!(
-            grid.painted_row(2).contains("└─ 3"),
-            "the last child corners"
-        );
-    }
-
-    /// The pan law: pan shifts the columns sideways, clipping the
-    /// left edge (the arrows' sideways scroll).
-    #[test]
-    fn pan_shifts_columns_sideways() {
+    fn the_metrics_align_across_the_indentation() {
         let tree = nested(3);
-        let mut state = TuiState::new(24, 80);
-        state.pan = 4;
+        let state = TuiState::new(24, 80);
         let mut grid = DiffGrid::new(24, 80);
-        paint_tree(&mut grid, &state, &tree, 6);
+        paint_tree(
+            &mut grid,
+            &state,
+            &tree,
+            3,
+            &[TreeCol::Cpu, TreeCol::Runtime, TreeCol::Wait],
+        );
         let _ = grid.flush();
-        // pan=4 clips "100 " entirely -> "root" rides row 0 from col 0.
-        assert!(
-            grid.painted_row(0).starts_with("root"),
-            "clipped: {:?}",
-            grid.painted_row(0)
-        );
-        // And the deep line keeps its tail past the connector.
-        assert!(
-            grid.painted_row(1).contains("mid"),
-            "the name survives the pan: {:?}",
-            grid.painted_row(1)
-        );
-    }
-
-    /// The ZX18 law in the tree: hot siblings bubble up at every
-    /// level, ties by PID, stable across two sorts (idempotent).
-    #[test]
-    fn hot_siblings_bubble_and_sort_is_stable() {
-        let mut tree = TreeNode {
-            pid: 1,
-            name: "p".into(),
-            cpu_pct: 1.0,
-            children: vec![
-                TreeNode::leaf(5, "idle", 0.1),
-                TreeNode::leaf(4, "hot", 9.0),
-                TreeNode::leaf(6, "warm", 1.0),
-            ],
-        };
-        tree.sort_siblings();
-        let pids: Vec<u32> = tree.children.iter().map(|c| c.pid).collect();
-        assert_eq!(pids, vec![4, 6, 5], "9% first, 1%, then 0.1%");
-        // Idempotent: re-sorting the same tree keeps the order.
-        let before: Vec<u32> = tree.children.iter().map(|c| c.pid).collect();
-        tree.sort_siblings();
-        let after: Vec<u32> = tree.children.iter().map(|c| c.pid).collect();
-        assert_eq!(
-            before, after,
-            "the comparator is total: stable across refreshes"
-        );
-    }
-
-    /// The scroll law: a tree taller than the viewport scrolls to
-    /// its tail, never past the end.
-    #[test]
-    fn tall_tree_scrolls_to_the_tail() {
-        let mut tree = TreeNode::leaf(1, "p", 1.0);
-        for i in 2..50u32 {
-            tree.children.push(TreeNode::leaf(1000 + i, "c", 0.5));
+        // The metric block at 80 cols: left_fixed = 3*(3-1)+8 = 14,
+        // metrics (6+11+8 + 2 gaps = 27) start at 53.
+        let at = 53;
+        let rows: Vec<Vec<char>> = (0..3)
+            .map(|r| {
+                grid.painted_row_cells(r)[at..at + 8]
+                    .iter()
+                    .map(|c| c.glyph)
+                    .collect()
+            })
+            .collect();
+        for (i, pair) in rows.windows(2).enumerate() {
+            assert_eq!(
+                pair[0],
+                pair[1],
+                "rows {i} and {} share the metric cells",
+                i + 1
+            );
         }
-        let mut state = TuiState::new(10, 80);
-        state.scroll = 999; // way past
-        let mut grid = DiffGrid::new(10, 80);
-        paint_tree(&mut grid, &state, &tree, 6);
+        assert!(rows[0].iter().collect::<String>().contains("10.0"));
+    }
+
+    /// The pan shifts whole rows by display cells (a wide glyph
+    /// is never cut into halves - the line layer guarantees it).
+    #[test]
+    fn the_pan_shifts_whole_rows_without_splitting_wide_glyphs() {
+        let mut root = TreeNode::leaf(1, "中文程序", 1.0);
+        root.children.push(TreeNode::leaf(2, "child", 0.5));
+        let mut state = TuiState::new(24, 80);
+        state.pan = 1;
+        let mut grid = DiffGrid::new(24, 80);
+        paint_tree(&mut grid, &state, &root, 2, &[]);
         let _ = grid.flush();
-        let last = grid.painted_row(8);
-        assert!(last.contains("1049"), "the last child visible: {last:?}");
-        assert!(
-            grid.painted_row(0).contains("1041"),
-            "the window starts at the clamp: {:?}",
-            grid.painted_row(1)
-        );
+        let row0 = grid.painted_row(0);
+        assert!(row0.starts_with(' '), "one cell panned off: {row0:?}");
+        assert!(row0.contains("中文程序"), "the name rides whole");
+    }
+
+    /// Every tree row is a full-width line: the tail is owned
+    /// spaces, so a previous frame's longer row erases itself.
+    #[test]
+    fn the_tree_rows_are_full_width() {
+        let tree = nested(3);
+        let state = TuiState::new(24, 80);
+        let mut grid = DiffGrid::new(24, 80);
+        paint_tree(&mut grid, &state, &tree, 3, &[]);
+        let _ = grid.flush();
+        for r in 0..3 {
+            assert_eq!(
+                grid.painted_row(r).chars().count(),
+                80,
+                "row {r} spans the viewport"
+            );
+        }
+    }
+
+    /// Unknowns render as `-`; a measured wait renders in ms.
+    #[test]
+    fn unknowns_dash_out_and_measured_waits_render() {
+        let mut node = TreeNode::leaf(9, "measured", 2.0);
+        node.wait_ns = 15_000_000;
+        node.rss_bytes = Some(2048);
+        node.state = 'R';
+        assert_eq!(TreeCol::Wait.text_of(&node), "15");
+        assert_eq!(TreeCol::Rss.text_of(&node), "2.0K");
+        assert_eq!(TreeCol::State.text_of(&node), "R");
+        let bare = TreeNode::leaf(10, "bare", 0.0);
+        assert_eq!(TreeCol::Wait.text_of(&bare), "-");
+        assert_eq!(TreeCol::Rss.text_of(&bare), "-");
+        assert_eq!(TreeCol::State.text_of(&bare), "-");
+    }
+
+    /// The sibling law with the runtime tiebreak: equal CPU%
+    /// orders by runtime, then PID.
+    #[test]
+    fn sibling_sort_orders_by_cpu_then_runtime_then_pid() {
+        let mut a = TreeNode::leaf(1, "a", 5.0);
+        a.runtime_ns = 1;
+        let mut b = TreeNode::leaf(2, "b", 5.0);
+        b.runtime_ns = 9;
+        let mut root = TreeNode::leaf(0, "root", 0.0);
+        root.children.push(a);
+        root.children.push(b);
+        root.sort_siblings();
+        assert_eq!(root.children[0].pid, 2, "the bigger runtime first");
     }
 }

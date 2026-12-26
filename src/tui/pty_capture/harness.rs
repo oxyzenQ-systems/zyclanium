@@ -378,20 +378,17 @@ pub(super) fn synthetic() -> SessionTick {
         children.push(TreeNode::leaf(i, &format!("proc{i}"), 1.0));
         rows.push(TableRow {
             pid: i,
-            cgroup: "0".to_string(),
+            cgroup: String::new(),
             cpu_pct: 1.0,
-            wait_ms: 1,
-            mem_bytes: 0,
-            state: "S".to_string(),
+            runtime_ms: 1,
+            wait_ms: Some(1),
+            rss_bytes: None,
+            state: 'S',
             name: format!("proc{i}"),
         });
     }
-    let tree = TreeNode {
-        pid: 1,
-        name: "PIDONE-ROOT".to_string(),
-        cpu_pct: 0.0,
-        children,
-    };
+    let mut tree = TreeNode::leaf(1, "PIDONE-ROOT", 0.0);
+    tree.children = children;
     SessionTick { rows, tree }
 }
 

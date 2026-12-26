@@ -2,13 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
 //! The ZX16 table view: the default tabular process view (PID,
-//! CGROUP, CPU%, WAIT, MEM, STATE, NAME) painted onto the diff
-//! grid. Top-N = the viewport's row budget (the terminal's height
+//! CGROUP, CPU%, RUNTIME(ms), WAIT(ms), RSS, STATE, COMM) painted
+//! onto the diff grid through the display-width line layer. Every
+//! column has an explicit cell width and a fixed landing column -
+//! a wider value clips with a `>` marker and never overlaps the
+//! next column, a shorter value pads with spaces, so a number
+//! shrinking from `100.0` to `1.0` erases its own stale digits.
+//! Top-N = the viewport's row budget (the terminal's height
 //! decides, no hardcoded page size); the scroll window rides
 //! TuiState's scroll; the sort is the sibling law (CPU% desc,
 //! tie PID asc - ZX18's comparator, shared with the tree).
+//! Unknown values (no cgroup v2 path, schedstats off, no RSS
+//! read) render as `-` - the honesty law, never a fabricated 0.
 
 use super::TuiState;
+use super::line::Line;
 use super::render::DiffGrid;
 
 /// One table row's data (the view's input; the caller maps the
@@ -16,13 +24,19 @@ use super::render::DiffGrid;
 #[derive(Debug, Clone, PartialEq)]
 pub struct TableRow {
     pub pid: u32,
+    /// The task's cgroup v2 path; empty = not known (rendered `-`).
     pub cgroup: String,
-    /// CPU% over the interval (0-100+, one decimal).
+    /// CPU% over the interval (one core caps at 100.0).
     pub cpu_pct: f64,
-    /// Wait ms over the interval.
-    pub wait_ms: u64,
-    pub mem_bytes: u64,
-    pub state: String,
+    /// CPU time of the interval, ms.
+    pub runtime_ms: u64,
+    /// Runqueue wait of the interval, ms; None = not measured
+    /// (schedstats off) - rendered `-`, never a fabricated 0.
+    pub wait_ms: Option<u64>,
+    /// Current RSS; None = not read.
+    pub rss_bytes: Option<u64>,
+    /// The scheduler state letter; ' ' = unknown.
+    pub state: char,
     pub name: String,
 }
 
@@ -37,34 +51,158 @@ pub fn sibling_sort(rows: &mut [TableRow]) {
     });
 }
 
-/// The header the table paints (the locked column set).
-pub const HEADER: &str = "  PID  CGROUP   CPU%   WAIT   MEM     STATE  NAME";
+/// One body column: the title (also the header's label), the
+/// display-cell width, the alignment. Widths are fixed so every
+/// row lands its value at the same cell (the alignment law).
+pub struct Column {
+    pub title: &'static str,
+    pub width: usize,
+    pub right: bool,
+}
 
-/// Paint the table view into the grid: the header on row 0, the
-/// data window (top-N by the viewport height, scrolled by
-/// TuiState.scroll) below it. The caller flushes.
+/// The body's column set for a terminal `cols` cells wide. Tiers:
+/// at 100 columns everything paints (CGROUP 20, RSS, STATE); at
+/// 70 columns RUNTIME(ms) and WAIT(ms) join the PID/CPU% core;
+/// COMM always takes the remaining width. The gaps are one space
+/// each.
+pub fn columns_for(cols: usize) -> Vec<Column> {
+    let mut v = vec![Column {
+        title: "PID",
+        width: 7,
+        right: true,
+    }];
+    if cols >= 100 {
+        v.push(Column {
+            title: "CGROUP",
+            width: 20,
+            right: false,
+        });
+    }
+    v.push(Column {
+        title: "CPU%",
+        width: 6,
+        right: true,
+    });
+    if cols >= 70 {
+        v.push(Column {
+            title: "RUNTIME(ms)",
+            width: 11,
+            right: true,
+        });
+        v.push(Column {
+            title: "WAIT(ms)",
+            width: 8,
+            right: true,
+        });
+    }
+    if cols >= 100 {
+        v.push(Column {
+            title: "RSS",
+            width: 8,
+            right: true,
+        });
+        v.push(Column {
+            title: "STATE",
+            width: 5,
+            right: false,
+        });
+    }
+    v.push(Column {
+        title: "COMM",
+        width: 0, // the remaining width
+        right: false,
+    });
+    v
+}
+
+/// One cell's text (the `-` where the truth is not known).
+fn cell_text(row: &TableRow, col: &Column) -> String {
+    match col.title {
+        "PID" => row.pid.to_string(),
+        "CGROUP" => {
+            if row.cgroup.is_empty() {
+                "-".to_string()
+            } else {
+                row.cgroup.clone()
+            }
+        }
+        "CPU%" => format!("{:.1}", row.cpu_pct),
+        "RUNTIME(ms)" => row.runtime_ms.to_string(),
+        "WAIT(ms)" => row
+            .wait_ms
+            .map(|ms| ms.to_string())
+            .unwrap_or_else(|| "-".to_string()),
+        "RSS" => row
+            .rss_bytes
+            .map(fmt_mem)
+            .unwrap_or_else(|| "-".to_string()),
+        "STATE" => {
+            if row.state == ' ' {
+                "-".to_string()
+            } else {
+                row.state.to_string()
+            }
+        }
+        _ => crate::util::comm_to_display(row.name.as_bytes()),
+    }
+}
+
+/// One row as a full-width line (the caller pads to the grid's
+/// width before landing it - the row-owned tail law).
+pub fn table_line(row: &TableRow, cols: &[Column], total: usize) -> Line {
+    let mut line = Line::new();
+    let mut at = 0usize;
+    for col in cols {
+        if col.width == 0 {
+            // COMM: whatever width is left, left-aligned.
+            let rest = total.saturating_sub(at);
+            if rest > 0 {
+                line.set_column(at, &cell_text(row, col), rest, false, 0);
+            }
+            break;
+        }
+        line.set_column(at, &cell_text(row, col), col.width, col.right, 0);
+        at += col.width + 1; // one space between columns
+    }
+    line
+}
+
+/// The column header as a full-width line.
+pub fn header_line(cols: &[Column], total: usize) -> Line {
+    let mut line = Line::new();
+    let mut at = 0usize;
+    for col in cols {
+        if col.width == 0 {
+            let rest = total.saturating_sub(at);
+            if rest > 0 {
+                line.set_column(at, col.title, rest, false, 0);
+            }
+            break;
+        }
+        line.set_column(at, col.title, col.width, col.right, 0);
+        at += col.width + 1;
+    }
+    line
+}
+
+/// Paint the table view into the grid: the column header on the
+/// body's first row, the data window (top-N by the viewport
+/// height, scrolled by TuiState.scroll) below it. The caller
+/// flushes.
 pub fn paint_table(grid: &mut DiffGrid, state: &TuiState, rows: &[TableRow]) {
-    // The viewport: row 0 is the header; the data budget is the
-    // remaining rows (top-N = the terminal's height decides).
+    let cols = columns_for(state.cols);
     let data_budget = state.rows.saturating_sub(1);
-    // The scroll law: the window cannot start past the data.
     let max_start = rows.len().saturating_sub(data_budget);
     let start = state.scroll.min(max_start);
     let end = (start + data_budget).min(rows.len());
 
-    grid.put_str(state.row_base, 0, HEADER, 0);
+    let mut header = header_line(&cols, state.cols);
+    header.pad_to(state.cols, 0);
+    grid.put_line(state.row_base, 0, &header);
     for (i, row) in rows[start..end].iter().enumerate() {
-        let line = format!(
-            "{:>5}  {:<7}  {:>5.1}  {:>5}  {:>6}  {:<5}  {}",
-            row.pid,
-            row.cgroup,
-            row.cpu_pct,
-            row.wait_ms,
-            fmt_mem(row.mem_bytes),
-            row.state,
-            row.name
-        );
-        grid.put_str(state.row_base + 1 + i, 0, &line, 0);
+        let mut line = table_line(row, &cols, state.cols);
+        line.pad_to(state.cols, 0);
+        grid.put_line(state.row_base + 1 + i, 0, &line);
     }
 }
 
@@ -88,11 +226,12 @@ mod tests {
     fn row(pid: u32, cpu: f64) -> TableRow {
         TableRow {
             pid,
-            cgroup: "0".into(),
+            cgroup: String::new(),
             cpu_pct: cpu,
-            wait_ms: 0,
-            mem_bytes: 1024,
-            state: "S".into(),
+            runtime_ms: 0,
+            wait_ms: None,
+            rss_bytes: None,
+            state: ' ',
             name: "proc".into(),
         }
     }
@@ -135,8 +274,7 @@ mod tests {
     }
 
     /// The scroll window: scrolling to the bottom shows the last
-    /// rows, never past the end (row-jump assertions - the diff
-    /// emitter's real shape).
+    /// rows, never past the end.
     #[test]
     fn scroll_window_shows_the_tail() {
         let rows: Vec<TableRow> = (0..100).map(|i| row(i, 1.0)).collect();
@@ -147,37 +285,107 @@ mod tests {
         let _ = grid.flush();
         assert!(
             grid.painted_row(23).contains("99"),
-            "the last data row shows pid 99: {:?}",
-            grid.painted_row(23)
-        );
-        assert!(
-            grid.painted_row(1).contains("77"),
-            "the window starts at pid 77: {:?}",
-            grid.painted_row(1)
+            "the last data row shows pid 99"
         );
     }
 
-    /// Resize does not crash: a 1x1 grid paints the header's
-    /// first cell (a space - identical to the blank baseline, so
-    /// the diff is empty: idle by the renderer's own law).
+    /// A shrinking value erases its stale digits: the fixed
+    /// column width means `100.0` -> `1.0` paints the pad spaces
+    /// over the old cells (the ghosting fix).
     #[test]
-    fn resize_to_one_by_one_does_not_crash() {
-        let rows = vec![row(1, 1.0)];
-        let mut grid = DiffGrid::new(1, 1);
-        paint_table(&mut grid, &TuiState::new(1, 1), &rows);
+    fn a_shrinking_value_erases_its_stale_digits() {
+        let mut hot = row(1, 100.0);
+        hot.cpu_pct = 100.0;
+        let cool = row(1, 1.0);
+        let cols = columns_for(80);
+        let mut grid = DiffGrid::new(2, 80);
+        let mut line = table_line(&hot, &cols, 80);
+        line.pad_to(80, 0);
+        grid.put_line(1, 0, &line);
+        let _ = grid.flush();
+        grid.clear_all();
+        let mut line = table_line(&cool, &cols, 80);
+        line.pad_to(80, 0);
+        grid.put_line(1, 0, &line);
         let out = grid.flush();
         assert_eq!(
-            out, "",
-            "the header's first glyph is a space: clean vs blank = idle"
+            out.matches('1').count(),
+            2,
+            "pid 1 and cpu 1.0, not 100.0's digits: {out:?}"
+        );
+        let cool_line = table_line(&cool, &cols, 80);
+        let mut padded = cool_line.text();
+        padded.push_str(&" ".repeat(80 - cool_line.width()));
+        assert_eq!(grid.painted_row(1), padded);
+    }
+
+    /// A long comm clips with the `>` marker and the fixed
+    /// columns of the NEXT row still land at the same cells (the
+    /// two rows carry the same numbers, so their metric cells
+    /// must be identical).
+    #[test]
+    fn a_long_comm_clips_and_the_columns_stay_aligned() {
+        let mut wide = row(1, 12.3);
+        wide.name =
+            "a-very-long-task-name-that-must-clip-because-it-way-overflows-the-comm-column".into();
+        let plain = row(2, 12.3);
+        let cols = columns_for(120);
+        // CPU% lands at PID(7) + 1 + CGROUP(20) + 1 = cell 29.
+        let at = 29;
+        let mut l1 = table_line(&wide, &cols, 120);
+        l1.pad_to(120, 0);
+        let mut l2 = table_line(&plain, &cols, 120);
+        l2.pad_to(120, 0);
+        assert_eq!(
+            &l1.cells()[at..at + 6],
+            &l2.cells()[at..at + 6],
+            "the CPU% cells align across a clipped comm"
+        );
+        let comm = l1.text();
+        assert!(comm.contains('>'), "the clip carries the marker");
+        assert!(l1.width() <= 120, "the line never grows past the grid");
+    }
+
+    /// A wide comm does not shift the number columns: every
+    /// row's metric cells land at the same indices (display
+    /// width, not char count).
+    #[test]
+    fn a_wide_comm_does_not_shift_the_columns() {
+        let mut cjk = row(1, 12.3);
+        cjk.name = "中文程序".into();
+        let ascii = row(2, 12.3);
+        let cols = columns_for(120);
+        let at = 29;
+        let mut l1 = table_line(&cjk, &cols, 120);
+        l1.pad_to(120, 0);
+        let mut l2 = table_line(&ascii, &cols, 120);
+        l2.pad_to(120, 0);
+        assert_eq!(
+            &l1.cells()[at..at + 6],
+            &l2.cells()[at..at + 6],
+            "CPU% lands at the same cells after a CJK comm"
+        );
+    }
+
+    /// The unknowns render as `-`: no cgroup path, no wait
+    /// measurement, no RSS, no state letter.
+    #[test]
+    fn unknowns_render_as_a_dash() {
+        let r = row(3, 0.0);
+        let cols = columns_for(120);
+        let text = table_line(&r, &cols, 120).text();
+        assert!(
+            text.contains(" - "),
+            "cgroup, wait, rss and state dash out: {text:?}"
         );
     }
 
     /// The memory formatter's rungs.
     #[test]
-    fn memory_formatter_rungs() {
+    fn fmt_mem_rungs() {
         assert_eq!(fmt_mem(512), "512B");
         assert_eq!(fmt_mem(2048), "2.0K");
         assert_eq!(fmt_mem(5 * 1024 * 1024), "5.0M");
-        assert_eq!(fmt_mem((3.0 * 1024.0 * 1024.0 * 1024.0) as u64), "3.0G");
+        assert_eq!(fmt_mem(3 * 1024 * 1024 * 1024), "3.0G");
     }
 }

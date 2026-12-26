@@ -4,17 +4,27 @@
 //! The ZX15 diff renderer (the cosmostrix pattern, ported, not
 //! depended on): a cell grid double buffer, a dirty map, a diff
 //! emitter that only writes CHANGED spans, an SGR cache that
-//! never re-emits the same color twice in a row, and the idle
-//! frame skip - a frame identical to the last emits ZERO bytes.
+//! never re-emits the same color twice, and the idle frame skip -
+//! a frame identical to the last emits ZERO bytes.
 //!
 //! The laws, unit-pinned below:
 //!   - a repeat frame is byte-identical to the previous -> the
 //!     emitter returns an EMPTY string (zero I/O, the idle skip);
 //!   - only changed CELLS ride the output, cursor-jumped;
-//!   - SGR state is cached: consecutive same-style runs emit the
-//!     style once, not per cell;
+//!   - SGR state is cached across jumps and runs (the cursor
+//!     wears its style until something changes it);
+//!   - a wide glyph advances the cursor by TWO cells and its tail
+//!     cell ([`WIDE_TAIL`] in the line layer) is never emitted -
+//!     the head's glyph covered both terminal cells, so a stale
+//!     half-glyph can never ghost;
 //!   - the grid never grows past its allocation: writes outside
-//!     the grid are dropped (the 1x1 extreme is legal).
+//!     the grid are dropped (the 1x1 extreme is legal);
+//!   - the caller clears the BACK buffer at the start of every
+//!     frame ([`DiffGrid::clear_all`]) and paints full-width
+//!     rows: a cell nothing painted this frame is a space, so a
+//!     shrunk row or a shorter table erases its own tail.
+
+use super::line::{Line, WIDE_TAIL, char_width};
 
 /// One cell: the glyph plus its SGR style index (0 = plain; the
 /// index maps to the style table the caller registered).
@@ -89,11 +99,59 @@ impl DiffGrid {
         self.back[row * self.cols + col] = cell;
     }
 
-    /// Write a string starting at (row, col), clipped at the
-    /// grid's right edge (no wrap - the caller owns layout).
+    /// Write a string starting at (row, col) by display cells:
+    /// a wide glyph covers two cells (its tail lands in the next
+    /// one), nothing wraps - the caller owns layout - and a wide
+    /// glyph on the grid's last column degrades to a space (it
+    /// would wrap onto the next row).
     pub fn put_str(&mut self, row: usize, col: usize, text: &str, style: u8) {
-        for (i, ch) in text.chars().enumerate() {
-            self.put(row, col + i, Cell { glyph: ch, style });
+        let mut line = Line::new();
+        line.push_str(text, style);
+        self.put_line(row, col, &line);
+    }
+
+    /// Write one built [`Line`] starting at (row, col), clipped at
+    /// the grid's right edge. This is the only row-painting path:
+    /// every view assembles full-width lines and lands them here.
+    pub fn put_line(&mut self, row: usize, col: usize, line: &Line) {
+        if row >= self.rows || col >= self.cols {
+            return;
+        }
+        for (offset, &(ch, style)) in line.cells().iter().enumerate() {
+            let at = col + offset;
+            if at >= self.cols {
+                break;
+            }
+            if ch == WIDE_TAIL {
+                // Continuation of the wide glyph before it: the
+                // cell exists in the grid so the diff stays honest
+                // (it flips dirty with the head).
+                self.back[row * self.cols + at] = Cell { glyph: ch, style };
+            } else if char_width(ch) == 2 && at + 1 == self.cols {
+                // A wide glyph needs both cells; only one is left.
+                self.back[row * self.cols + at] = Cell::plain(' ');
+            } else {
+                self.back[row * self.cols + at] = Cell { glyph: ch, style };
+            }
+        }
+    }
+
+    /// Blank the whole BACK buffer: the frame painter calls this
+    /// first, so every cell it does not paint is a space this
+    /// frame (shrunk rows erase their own tails).
+    pub fn clear_all(&mut self) {
+        for cell in self.back.iter_mut() {
+            *cell = Cell::plain(' ');
+        }
+    }
+
+    /// Blank `count` rows starting at `top` (a region-owner's
+    /// reset; the frame painter uses clear_all).
+    pub fn clear_rows(&mut self, top: usize, count: usize) {
+        for r in top..(top + count).min(self.rows) {
+            for c in 0..self.cols {
+                self.back[r * self.cols + c] = Cell::plain(' ');
+            }
         }
     }
 
@@ -102,44 +160,41 @@ impl DiffGrid {
     /// to write ("" when nothing changed - the idle skip).
     pub fn flush(&mut self) -> String {
         let mut out = String::new();
-        // The run coalescing: a run ends when the style changes,
-        // the cursor must jump, or a cell in between is clean.
-        let mut run_style: Option<u8> = None;
-        let mut run_open = false;
+        let mut cur_row = self.cur_row;
+        let mut cur_col = self.cur_col;
+        let mut cur_style = self.cur_style;
         for row in 0..self.rows {
             for col in 0..self.cols {
                 let idx = row * self.cols + col;
                 if self.front[idx] == self.back[idx] {
-                    // Clean cell: close any open run.
-                    run_open = false;
                     continue;
                 }
-                // Dirty cell: jump if the cursor is not already
-                // at (row, col) - a fresh jump closes the run.
-                let cursor_here = self.cur_row == row && self.cur_col == col;
-                if !cursor_here {
-                    run_open = false;
-                    out.push_str(&format!("\x1b[{};{}H", row + 1, col + 1));
-                    self.cur_row = row;
-                    self.cur_col = col;
-                }
                 let cell = self.back[idx].clone();
-                if run_style != Some(cell.style) || !run_open {
-                    // Close the previous style span, open the new.
+                if cell.glyph == WIDE_TAIL {
+                    // The wide glyph's continuation: the head's
+                    // glyph already covered this terminal cell -
+                    // emitting anything here would corrupt it.
+                    // The cursor sits past the cell either way.
+                    continue;
+                }
+                if cur_row != row || cur_col != col {
+                    out.push_str(&format!("\x1b[{};{}H", row + 1, col + 1));
+                    cur_row = row;
+                    cur_col = col;
+                }
+                if cur_style != cell.style {
                     out.push_str(&self.styles[cell.style as usize]);
-                    run_style = Some(cell.style);
-                    run_open = true;
-                    self.cur_style = cell.style;
+                    cur_style = cell.style;
                 }
                 out.push(cell.glyph);
-                self.cur_col += 1;
-            }
-            // End of row: the cursor conceptually wraps; force a
-            // jump next time (unless the grid is 1 wide).
-            if self.cols > 0 {
-                run_open = false;
+                // A wide glyph advances the terminal's cursor by
+                // two cells; so does ours.
+                cur_col += char_width(cell.glyph);
             }
         }
+        self.cur_row = cur_row;
+        self.cur_col = cur_col;
+        self.cur_style = cur_style;
         // The post-flush law: the terminal now shows `back`, so
         // BOTH buffers must hold it - front as the next diff's
         // baseline, back as the canvas the caller paints over.
@@ -183,7 +238,19 @@ impl DiffGrid {
         self.back[r * self.cols..(r + 1) * self.cols]
             .iter()
             .map(|c| c.glyph)
+            .filter(|g| *g != WIDE_TAIL)
             .collect()
+    }
+
+    /// The painted row's TRUE cell sequence, tails included (a
+    /// cell index in this slice is a terminal column - the
+    /// alignment assertions read this, a String index would lie
+    /// past a wide glyph).
+    pub fn painted_row_cells(&self, r: usize) -> &[Cell] {
+        if r >= self.rows {
+            return &[];
+        }
+        &self.back[r * self.cols..(r + 1) * self.cols]
     }
 
     /// Resize: reallocate both buffers at the new size, copying
@@ -210,11 +277,16 @@ impl DiffGrid {
     }
 
     /// Full repaint marker: force the next flush to consider
-    /// everything dirty (used after clear/redraw decisions).
+    /// everything dirty (used after clear/redraw decisions). The
+    /// sentinel glyph differs from every paintable cell AND from
+    /// the tail marker, so wide glyphs and their tails all flip
+    /// dirty; the style cache resets to plain (a clear wrote SGR
+    /// reset to the terminal).
     pub fn mark_all_dirty(&mut self) {
         for c in self.front.iter_mut() {
-            *c = Cell::plain('\u{0}');
+            *c = Cell::plain('\u{1}');
         }
+        self.cur_style = 0;
     }
 }
 
@@ -364,5 +436,84 @@ mod tests {
             5 + "\x1b[1;1H".len(),
             "five glyphs + one jump: {out:?}"
         );
+    }
+
+    /// A shrunk row erases its own tail: the frame painter clears
+    /// the back buffer first, so the cells the new (short) row
+    /// does not paint are spaces this frame - the diff emits them
+    /// and nothing of the old row survives.
+    #[test]
+    fn a_shrinking_row_erases_its_tail() {
+        let mut g = DiffGrid::new(1, 12);
+        g.put_str(0, 0, "hello world", 0);
+        let _ = g.flush();
+        g.clear_all();
+        g.put_str(0, 0, "hi", 0);
+        let out = g.flush();
+        assert_eq!(g.painted_row(0), "hi          ");
+        assert!(
+            out.contains("\x1b[1;2H"),
+            "the tail erasure jumps past the changed cell: {out:?}"
+        );
+        assert!(
+            !out.contains('w') && !out.contains('d'),
+            "no stale glyphs ride: {out:?}"
+        );
+    }
+
+    /// A wide glyph covers two cells; replacing it with narrow
+    /// glyphs erases BOTH terminal cells (the stale half-glyph
+    /// ghost of the old char-counting renderer).
+    #[test]
+    fn a_replaced_wide_glyph_leaves_no_half_glyph() {
+        let mut g = DiffGrid::new(1, 6);
+        g.put_str(0, 0, "中b", 0);
+        let _ = g.flush();
+        g.clear_all();
+        g.put_str(0, 0, "ab", 0);
+        let out = g.flush();
+        assert_eq!(g.painted_row(0), "ab    ");
+        assert!(
+            out.contains('a') && out.contains('b'),
+            "both cells repainted: {out:?}"
+        );
+    }
+
+    /// The style cache survives a cursor jump: two same-style
+    /// runs separated by clean cells emit ONE SGR.
+    #[test]
+    fn the_style_cache_survives_a_jump() {
+        let mut g = DiffGrid::new(1, 12);
+        let red = g.register_style("\x1b[31m");
+        g.put_str(0, 0, "ab", red);
+        g.put_str(0, 6, "cd", red);
+        let out = g.flush();
+        assert_eq!(
+            out.matches("\x1b[31m").count(),
+            1,
+            "one SGR across the jump: {out:?}"
+        );
+    }
+
+    /// A wide glyph never lands its HEAD on the grid's last
+    /// column (it would wrap onto the next row): it degrades to a
+    /// space. One cell earlier it fits, tail inside the grid.
+    #[test]
+    fn a_wide_glyph_on_the_last_column_degrades_to_a_space() {
+        let mut g = DiffGrid::new(1, 3);
+        g.put_str(0, 2, "中", 0);
+        assert_eq!(
+            g.painted_row(0),
+            "   ",
+            "the head at cell 2 is the edge: degraded to a space"
+        );
+        let mut g = DiffGrid::new(1, 3);
+        g.put_str(0, 1, "中", 0);
+        let out = g.flush();
+        assert!(out.ends_with('中'), "one cell in, the glyph fits: {out:?}");
+        let cells = g.painted_row_cells(0);
+        assert_eq!(cells[0].glyph, ' ');
+        assert_eq!(cells[1].glyph, '中');
+        assert_eq!(cells[2].glyph, WIDE_TAIL, "the tail marks cell 2");
     }
 }

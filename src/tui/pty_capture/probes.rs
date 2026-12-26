@@ -20,6 +20,9 @@ use super::harness::{
     CEILING, JOB_PID, PROBE, SHELL, mount_stdout, probe_is, probe_run, synthetic,
 };
 use crate::terminal::lifecycle::Session;
+use crate::tui::session::SessionTick;
+use crate::tui::view_table::TableRow;
+use crate::tui::view_tree::TreeNode;
 
 /// The session's shell of the job seat: the direct child the
 /// harness spawned (setsid and TIOCSCTTY already done for it), it
@@ -130,6 +133,43 @@ fn probe_refuse() {
     if probe_is("refuse") {
         probe_run(|_| synthetic(), 7);
     }
+}
+
+/// The shrink probe: tick 1 paints 150 long-named children, tick
+/// 2 is 3 short ones - the live terminal must erase every stale
+/// row (the row-owned tail law, proven on a real pty).
+#[test]
+fn probe_shrink() {
+    if probe_is("shrink") {
+        probe_run(shrink_tick, 1);
+    }
+}
+
+/// The shrink probe's two ticks: a wide estate, then a tiny one.
+fn shrink_tick(number: u64) -> crate::tui::session::SessionTick {
+    let (count, name): (u32, &dyn Fn(u32) -> String) = if number == 1 {
+        (150, &|i: u32| format!("proc{i}-with-a-long-display-name"))
+    } else {
+        (3, &|i: u32| format!("s{i}"))
+    };
+    let mut children = Vec::new();
+    let mut rows = Vec::new();
+    for i in 1..=count {
+        children.push(TreeNode::leaf(i, &name(i), 1.0));
+        rows.push(TableRow {
+            pid: i,
+            cgroup: String::new(),
+            cpu_pct: 1.0,
+            runtime_ms: 1,
+            wait_ms: Some(1),
+            rss_bytes: None,
+            state: 'S',
+            name: name(i),
+        });
+    }
+    let mut tree = TreeNode::leaf(1, "PIDONE-ROOT", 0.0);
+    tree.children = children;
+    SessionTick { rows, tree }
 }
 
 /// A session that holds the tty until the release file appears

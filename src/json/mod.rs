@@ -194,13 +194,16 @@ pub fn snapshot_json(tick: &crate::ebpf::runtime::Tick, interval_ms: u64) -> Str
 
 /// One tree node as JSON: the pid, its name, its runtime for the
 /// interval, and its children (siblings in the tree's sorted
-/// order - CPU time descending, pid ascending on a tie).
+/// order - CPU time descending, pid ascending on a tie). The
+/// runtime is the node's own `runtime_ns` (cumulative since
+/// attach in the focused views - the shape the release surfaces
+/// pin).
 pub fn node_json(node: &crate::tui::view_tree::TreeNode) -> Json {
     let children: Vec<Json> = node.children.iter().map(node_json).collect();
     jobj! {
         "pid" => node.pid,
         "comm" => node.name.as_str(),
-        "runtime_ns" => node.cpu_pct as u64,
+        "runtime_ns" => node.runtime_ns,
         "children" => Json::Array(children),
     }
 }
@@ -311,15 +314,16 @@ mod tests {
         let leaf = |pid: u32| TreeNode {
             pid,
             name: format!("p{pid}"),
-            cpu_pct: 10.0,
+            cpu_pct: 0.0,
+            runtime_ns: 10,
+            wait_ns: 0,
+            rss_bytes: None,
+            state: ' ',
             children: Vec::new(),
         };
-        let root = TreeNode {
-            pid: 1,
-            name: "init".to_string(),
-            cpu_pct: 5.0,
-            children: vec![leaf(3), leaf(2)],
-        };
+        let mut root = TreeNode::leaf(1, "init", 0.0);
+        root.runtime_ns = 5;
+        root.children = vec![leaf(3), leaf(2)];
         assert_eq!(
             show_process_json(1, 2, &root),
             "{\"show_process\":{\"depth\":2,\"pid\":1,\"root\":{\"children\":[{\"children\":[],\"comm\":\"p3\",\"pid\":3,\"runtime_ns\":10},{\"children\":[],\"comm\":\"p2\",\"pid\":2,\"runtime_ns\":10}],\"comm\":\"init\",\"pid\":1,\"runtime_ns\":5}}}"

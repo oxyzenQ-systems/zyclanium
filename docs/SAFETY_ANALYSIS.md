@@ -36,8 +36,10 @@ at every load.
 
 - comm strings from the kernel are sanitized at the boundary
   (util::comm_to_display): NUL-terminated, control characters
-  replaced - a hostile process name cannot smuggle ANSI escapes
-  into the terminal (OSC 8 links, CSI rewrites) or into JSON
+  replaced, the bytes decoded as UTF-8 lossy - a hostile process
+  name cannot smuggle ANSI escapes into the terminal (OSC 8
+  links, CSI rewrites) or into JSON, while valid non-ASCII names
+  render as themselves
 - ring records are read with read_unaligned from the kernel's
   own bytes; the 40-byte layout is pinned by test
 - CLI values are range-checked with named errors

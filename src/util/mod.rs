@@ -12,33 +12,24 @@
 pub const TASK_COMM_LEN: usize = 16;
 
 /// Render a kernel comm buffer as a display string: take bytes up
-/// to the first NUL, then replace every control character (and
-/// DEL) with U+FFFD REPLACEMENT CHARACTER. A comm is kernel data,
-/// never trusted input: a hostile or corrupted name must not reach
-/// the terminal as escape sequences (OSC 8 hyperlinks, CSI
-/// rewrites). Non-UTF-8 bytes also become U+FFFD, lossless for
-/// display, never for parsing.
+/// to the first NUL, decode as UTF-8 (lossy: a truncated or
+/// invalid byte becomes U+FFFD), and replace every control
+/// character (and DEL) with U+FFFD. A comm is kernel data, never
+/// trusted input: a hostile or corrupted name must not reach the
+/// terminal as escape sequences (OSC 8 hyperlinks, CSI rewrites) -
+/// but a VALID non-ASCII name (CJK, Cyrillic, accented latin)
+/// renders as itself, at its real display width (the line layer's
+/// job), not as a row of replacement marks.
 #[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 pub fn comm_to_display(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
-    bytes[..end]
-        .iter()
-        .map(|&b| {
-            if b.is_ascii_control() || b == 0x7f {
-                '\u{fffd}'
-            } else {
-                b as char
-            }
-        })
+    String::from_utf8_lossy(&bytes[..end])
+        .chars()
         .map(|c| {
-            // multi-byte non-UTF-8 bytes read as Latin-1 above;
-            // map anything outside printable ASCII to the
-            // replacement character too (comm names in practice are
-            // printable, but the contract does not assume it)
-            if c.is_ascii_graphic() || c == b' ' as char {
-                c
-            } else {
+            if c.is_control() || c == '\u{7f}' {
                 '\u{fffd}'
+            } else {
+                c
             }
         })
         .collect()
@@ -80,6 +71,20 @@ mod tests {
         assert_eq!(
             comm_to_display(&[0xff, 0xfe, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
             "\u{fffd}\u{fffd}"
+        );
+    }
+
+    /// Valid UTF-8 names render as themselves (the display-width
+    /// layer sizes their cells); only the hostile bytes become
+    /// replacement marks.
+    #[test]
+    fn comm_utf8_names_survive() {
+        assert_eq!(comm_to_display("中文程序".as_bytes()), "中文程序");
+        assert_eq!(comm_to_display("приложение\0".as_bytes()), "приложение");
+        assert_eq!(
+            comm_to_display(b"a\xe4\xb8\xad\x1b[2J"),
+            "a\u{4e2d}\u{fffd}[2J",
+            "a valid CJK glyph rides, the ESC does not"
         );
     }
 

@@ -337,3 +337,30 @@ fn a_key_paints_immediately() {
     quit(&mut pty, &mut child);
     let _ = std::fs::remove_dir_all(runtime);
 }
+
+/// A shrinking estate erases its stale rows: tick 1 paints 150
+/// long-named children, tick 2 is 3 short ones - nothing of the
+/// old rows survives on the real terminal (the row-owned tail
+/// law, live on a pty, not just in the unit grid).
+#[test]
+fn a_shrinking_estate_erases_its_stale_rows() {
+    if cfg!(miri) {
+        return;
+    }
+    let (mut pty, runtime) = opened("shrink");
+    let mut child = pty.spawn("shrink", &runtime);
+    the_first_frame(&mut pty);
+    pty.checked(
+        pty.screen.text().contains("proc1-with-a-long-display"),
+        "tick 1 paints the long names",
+    );
+    let gone = pty.wait_until(&|p: &Pty| !p.screen.text().contains("proc1-with"));
+    pty.checked(gone, "tick 2 erases every stale row");
+    let text = pty.screen.text();
+    pty.checked(
+        text.contains("s1") && text.contains("s3"),
+        "tick 2's children are on the screen",
+    );
+    quit(&mut pty, &mut child);
+    let _ = std::fs::remove_dir_all(runtime);
+}

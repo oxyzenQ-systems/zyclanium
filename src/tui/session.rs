@@ -28,11 +28,21 @@ use std::time::{Duration, Instant};
 
 use super::TuiState;
 use super::render::DiffGrid;
-use super::view_tree::{TreeNode, paint_tree};
+use super::view_tree::{TreeCol, TreeNode, paint_tree};
 use crate::cli::Cli;
 use crate::error::Result;
 use crate::terminal::{self, Key, KeyReader, Ready};
 use crate::tui::view_table::{TableRow, paint_table};
+
+/// The session tree's metric columns (the widest set; paint_tree
+/// drops trailing ones when the terminal is too narrow).
+const TREE_COLS: &[TreeCol] = &[
+    TreeCol::Cpu,
+    TreeCol::Runtime,
+    TreeCol::Wait,
+    TreeCol::Rss,
+    TreeCol::State,
+];
 
 /// The view the loop shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -248,6 +258,12 @@ pub struct TickRender<'a> {
 /// the grid; returns the flush's bytes for stdout. Pure (no I/O) -
 /// the tests pin the layout math.
 pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
+    // The frame painter's law: the back buffer starts blank, so
+    // every cell this frame does not paint is a space - a shrunk
+    // row, a shorter table or a dropped column erases its own
+    // tail instead of ghosting (the diff emits only the changed
+    // cells, so the cost rides the actual delta).
+    grid.clear_all();
     let (body_top, _body_budget) = crate::theme::framework::paint_frame(
         grid,
         t.framework,
@@ -258,7 +274,13 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
             paint_table(grid, &body_view(t.state, body_top), t.rows);
         }
         View::Tree => {
-            paint_tree(grid, &body_view(t.state, body_top), t.tree, t.depth);
+            paint_tree(
+                grid,
+                &body_view(t.state, body_top),
+                t.tree,
+                t.depth,
+                TREE_COLS,
+            );
         }
     }
     grid.flush()

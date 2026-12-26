@@ -16,6 +16,7 @@
 
 #![allow(dead_code)]
 
+pub mod line;
 pub mod render;
 pub mod session;
 pub mod view_table;

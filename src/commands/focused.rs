@@ -28,6 +28,11 @@ pub(crate) struct ProcRow {
     /// The task's cgroup v2 path (`0::/...` in /proc/<pid>/cgroup);
     /// empty on a host with no v2 hierarchy.
     pub(crate) cgroup: String,
+    /// The scheduler state letter (stat field 3); '?' when the
+    /// read raced the task's exit.
+    pub(crate) state: char,
+    /// Current RSS (statm's resident pages); None when unread.
+    pub(crate) rss_bytes: Option<u64>,
 }
 
 /// The `0::<path>` line of a /proc/<pid>/cgroup body (the v2
@@ -77,7 +82,8 @@ pub(crate) fn snapshot_proc() -> Vec<ProcRow> {
             None => continue,
         };
         let mut fields = after.split_whitespace();
-        let _state = fields.next();
+        // Field 3 (the first after the parens) is the state letter.
+        let state = fields.next().and_then(|s| s.chars().next()).unwrap_or('?');
         let ppid: u32 = match fields.next().and_then(|f| f.parse().ok()) {
             Some(p) => p,
             None => continue,
@@ -87,46 +93,68 @@ pub(crate) fn snapshot_proc() -> Vec<ProcRow> {
         let cgroup = std::fs::read_to_string(format!("/proc/{pid}/cgroup"))
             .map(|body| v2_path(&body))
             .unwrap_or_default();
+        // RSS: statm's second number (resident) in pages.
+        let rss_bytes = std::fs::read_to_string(format!("/proc/{pid}/statm"))
+            .ok()
+            .and_then(|body| {
+                body.split_whitespace()
+                    .nth(1)
+                    .and_then(|pages| pages.parse::<u64>().ok())
+            })
+            .map(|pages| {
+                // SAFETY: sysconf queries one kernel constant
+                // (_SC_PAGESIZE); it touches no memory and cannot
+                // fail for this key - and the .max(1) floors a
+                // hostile answer anyway.
+                pages * unsafe { libc::sysconf(libc::_SC_PAGESIZE) }.max(1) as u64
+            });
         rows.push(ProcRow {
             pid,
             ppid,
             comm,
             cgroup,
+            state,
+            rss_bytes,
         });
     }
     rows
 }
 
 /// Build the render tree rooted at `root_pid` from the /proc
-/// snapshot, annotated with the live runtime map (cpu % over the
-/// interval is the caller's ratio to compute; here the raw ns
-/// rides the node's cpu field as a proxy - the focused view's
-/// first pass is structural, the % arrives with the event loop).
+/// snapshot, annotated with the live runtime map (the cumulative
+/// since-attach ns - the JSON lane's `runtime_ns`; an interval
+/// ratio is the session's own computation, not this pass's).
 fn build_subtree(rows: &[ProcRow], root_pid: u32, runtime: &PerPidCpus) -> Option<TreeNode> {
     let root_row = rows.iter().find(|r| r.pid == root_pid)?;
-    let root_runtime = runtime
-        .iter()
-        .find(|(pid, _)| *pid == root_pid)
-        .map(|(_, v)| v.iter().sum::<u64>())
-        .unwrap_or(0) as f64;
     let mut node = TreeNode {
         pid: root_row.pid,
         name: root_row.comm.clone(),
-        cpu_pct: root_runtime,
+        cpu_pct: 0.0,
+        runtime_ns: runtime
+            .iter()
+            .find(|(pid, _)| *pid == root_pid)
+            .map(|(_, v)| v.iter().sum::<u64>())
+            .unwrap_or(0),
+        wait_ns: 0,
+        rss_bytes: root_row.rss_bytes,
+        state: root_row.state,
         children: Vec::new(),
     };
     // The recursive child gather (a child's PPid points at us).
     fn gather(rows: &[ProcRow], parent: u32, runtime: &PerPidCpus, out: &mut Vec<TreeNode>) {
         for r in rows.iter().filter(|r| r.ppid == parent) {
-            let rt = runtime
-                .iter()
-                .find(|(pid, _)| *pid == r.pid)
-                .map(|(_, v)| v.iter().sum::<u64>())
-                .unwrap_or(0) as f64;
             let mut child = TreeNode {
                 pid: r.pid,
                 name: r.comm.clone(),
-                cpu_pct: rt,
+                cpu_pct: 0.0,
+                runtime_ns: runtime
+                    .iter()
+                    .find(|(pid, _)| *pid == r.pid)
+                    .map(|(_, v)| v.iter().sum::<u64>())
+                    .unwrap_or(0),
+                wait_ns: 0,
+                rss_bytes: r.rss_bytes,
+                state: r.state,
                 children: Vec::new(),
             };
             gather(rows, r.pid, runtime, &mut child.children);
@@ -138,24 +166,44 @@ fn build_subtree(rows: &[ProcRow], root_pid: u32, runtime: &PerPidCpus) -> Optio
     Some(node)
 }
 
+/// The tick's interval metrics ride the table rows onto the tree:
+/// CPU% is the interval's share of one core, the runtime and the
+/// wait are the interval's (the tree renders the same numbers the
+/// table does - one truth per tick).
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
+fn annotate_interval(node: &mut TreeNode, rows: &[crate::tui::view_table::TableRow]) {
+    if let Some(r) = rows.iter().find(|r| r.pid == node.pid) {
+        node.cpu_pct = r.cpu_pct;
+        node.runtime_ns = r.runtime_ms * 1_000_000;
+        node.wait_ns = r.wait_ms.unwrap_or(0) * 1_000_000;
+        if r.state != ' ' {
+            node.state = r.state;
+        }
+        if r.rss_bytes.is_some() {
+            node.rss_bytes = r.rss_bytes;
+        }
+    }
+    for child in node.children.iter_mut() {
+        annotate_interval(child, rows);
+    }
+}
+
 /// The full /proc tree (the session's tree input): rooted at the
 /// snapshot's topmost live pid (init's namespace root when
-/// visible), runtime-annotated. Public for the interactive
-/// session's tick.
+/// visible), runtime-annotated with the tick's interval metrics
+/// from the table rows. Public for the interactive session's tick.
 #[cfg(feature = "ebpf")]
 pub(crate) fn snapshot_tree_pub(
-    _rows: &[crate::tui::view_table::TableRow],
+    rows: &[crate::tui::view_table::TableRow],
 ) -> crate::tui::view_tree::TreeNode {
     let procs = snapshot_proc();
     let runtime = read_stat_map_pub("runtime_ns").unwrap_or_default();
     // The root: pid 1 when present, else the lowest pid.
     let root_pid = procs.iter().map(|r| r.pid).min().unwrap_or(1);
-    build_subtree(&procs, root_pid, &runtime).unwrap_or_else(|| crate::tui::view_tree::TreeNode {
-        pid: 0,
-        name: "no tasks".to_string(),
-        cpu_pct: 0.0,
-        children: Vec::new(),
-    })
+    let mut tree = build_subtree(&procs, root_pid, &runtime)
+        .unwrap_or_else(|| TreeNode::leaf(0, "no tasks", 0.0));
+    annotate_interval(&mut tree, rows);
+    tree
 }
 
 /// `show-process <PID>`: one focused render pass. Refuses when
@@ -228,12 +276,7 @@ fn attribution(root: &TreeNode) -> &'static str {
 /// is live nowhere is refused loudly with the fix.
 fn cgroup_members(cgroup_id: u64) -> Result<TreeNode> {
     let path = crate::commands::cgroups::path_of(cgroup_id);
-    let mut root = TreeNode {
-        pid: 0,
-        name: format!("cgroup {cgroup_id}"),
-        cpu_pct: 0.0,
-        children: Vec::new(),
-    };
+    let mut root = TreeNode::leaf(0, &format!("cgroup {cgroup_id}"), 0.0);
     if let Some(path) = &path {
         let runtime = read_stat_map_pub("runtime_ns")?;
         let runtime_of = |pid: u32| -> u64 {
@@ -245,12 +288,11 @@ fn cgroup_members(cgroup_id: u64) -> Result<TreeNode> {
         };
         root.name = format!("cgroup {path} (id {cgroup_id})");
         for row in snapshot_proc().into_iter().filter(|r| &r.cgroup == path) {
-            root.children.push(TreeNode {
-                pid: row.pid,
-                name: row.comm,
-                cpu_pct: runtime_of(row.pid) as f64,
-                children: Vec::new(),
-            });
+            let mut child = TreeNode::leaf(row.pid, &row.comm, 0.0);
+            child.runtime_ns = runtime_of(row.pid);
+            child.state = row.state;
+            child.rss_bytes = row.rss_bytes;
+            root.children.push(child);
         }
         root.sort_siblings();
         return Ok(root);
@@ -264,13 +306,9 @@ fn cgroup_members(cgroup_id: u64) -> Result<TreeNode> {
     }
     let runtime = read_stat_map_pub("runtime_ns")?;
     for (pid, cpus) in runtime.iter() {
-        let rt = cpus.iter().sum::<u64>() as f64;
-        root.children.push(TreeNode {
-            pid: *pid,
-            name: "hot-row".to_string(),
-            cpu_pct: rt,
-            children: Vec::new(),
-        });
+        let mut child = TreeNode::leaf(*pid, "hot-row", 0.0);
+        child.runtime_ns = cpus.iter().sum::<u64>();
+        root.children.push(child);
     }
     root.sort_siblings();
     Ok(root)
@@ -284,9 +322,26 @@ fn render_focused(tree: TreeNode, depth: u8, title: &str) -> Result<i32> {
     println!("zyclanium: focused view - {title} (depth {depth})");
     let (rows, cols) = term_size();
     let mut grid = DiffGrid::new(rows, cols);
-    let state = TuiState::new(rows, cols);
-    paint_tree(&mut grid, &state, &tree, depth);
-    // The non-interactive pass paints row 0 with the title.
+    // The body paints under the title row (the title owns row 0).
+    let mut state = TuiState::new(rows.saturating_sub(1), cols);
+    state.row_base = 1;
+    // The focused pass's honest columns: the cumulative runtime
+    // (the map's truth), the RSS and the state from /proc; no
+    // CPU% (a one-shot pass has no interval to divide by) and no
+    // wait (the focused pass does not diff two map reads).
+    paint_tree(
+        &mut grid,
+        &state,
+        &tree,
+        depth,
+        &[
+            crate::tui::view_tree::TreeCol::Runtime,
+            crate::tui::view_tree::TreeCol::Rss,
+            crate::tui::view_tree::TreeCol::State,
+        ],
+    );
+    // The non-interactive pass paints row 0 with the title (the
+    // rest of the row stays blank - the body starts below it).
     grid.put_str(0, 0, &format!("{title} (depth {depth})"), 0);
     let out = grid.flush();
     if out.is_empty() {

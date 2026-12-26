@@ -219,14 +219,26 @@ rides any framework.
 
 the render stack, all in-tree, no crossterm/ratatui:
 
+- src/tui/line.rs - the display-width text layer: one cell is
+  what the terminal says it is (a CJK glyph covers two cells,
+  combining marks none), rows are built as full-width lines with
+  fixed columns that clip with a `>` marker and pad with spaces,
+  and the pan slices by display cells, never splitting a glyph;
 - src/tui/render.rs - the diff renderer: cell-grid double
-  buffer, dirty map, jump-only-delta emitter, SGR cache, the
-  idle skip (a repeat frame emits zero bytes - unit-pinned);
-- src/tui/view_table.rs - the tabular view (top-N = the
-  viewport's height, the scroll window, the memory rungs);
-- src/tui/view_tree.rs - the vision tree (box connectors, the
-  depth limit 1..=6, sideways pan, the ZX18 sibling law:
-  CPU% desc, tie PID asc, stable);
+  buffer, dirty map, jump-only-delta emitter, SGR cache (it
+  survives cursor jumps), the idle skip (a repeat frame emits
+  zero bytes - unit-pinned); the back buffer starts blank every
+  frame, so a shrunk row or estate erases its own tail - a
+  stale half-glyph cannot ghost (unit + pty-pinned);
+- src/tui/view_table.rs - the tabular view (PID, CGROUP, CPU%,
+  RUNTIME(ms), WAIT(ms), RSS, STATE, COMM by tier; top-N = the
+  viewport's height, the scroll window, the memory rungs; the
+  unknowns render as `-`, never a fabricated 0);
+- src/tui/view_tree.rs - the vision tree as a tree-table (box
+  connectors, the depth limit 1..=6, sideways pan, the metric
+  columns right-aligned at one fixed cell for every row whatever
+  the indentation; the ZX18 sibling law: CPU% desc, tie runtime
+  desc, tie PID asc, stable);
 - src/theme/colors.rs - the color engine: oklab (the default,
   Ottosson both ways, the emphasis ladder dims lightness with
   the hue anchored), the rgb256 cube, the legacy 8; the

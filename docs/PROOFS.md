@@ -27,8 +27,11 @@ The laws the lane holds, one paragraph each:
   non-printable character ever reaches the terminal lane; a hostile
   or corrupted kernel comm cannot smuggle an OSC 8 hyperlink or a
   CSI rewrite through `comm_to_display`. The first NUL ends the
-  string (the kernel buffer's garbage tail stays garbage), and a
-  printable-ASCII comm renders as itself.
+  string (the kernel buffer's garbage tail stays garbage). The
+  bytes decode as UTF-8 lossy, so a VALID non-ASCII name (CJK,
+  Cyrillic, accented latin) renders as itself at its real display
+  width, while a lone invalid byte or a control byte becomes
+  U+FFFD - printable ASCII renders as itself either way.
 - **The comm sanitizer's JSON law** - the value between its quotes
   never carries a raw metacharacter: every quote and backslash
   escaped, every control byte in its `\u` form. A hostile comm

@@ -402,10 +402,23 @@ pub(super) fn synthetic() -> SessionTick {
 /// number n. The exit is always process::exit - the libtest
 /// summary never lands on the captured terminal.
 pub(super) fn probe_run(mut tick: impl FnMut(u64) -> SessionTick, refusal_code: i32) -> ! {
+    run_probe(false, &mut tick, refusal_code)
+}
+
+/// The precision twin: the same real loop with --precision on
+/// (the exact-counter header - the battery's precision lane; the
+/// host gauges still come from the real /proc sampler).
+pub(super) fn probe_run_precise(mut tick: impl FnMut(u64) -> SessionTick, refusal_code: i32) -> ! {
+    run_probe(true, &mut tick, refusal_code)
+}
+
+/// The body both probe runners share: mount, run the real loop,
+/// leave through process::exit with the session's code.
+fn run_probe(precision: bool, tick: &mut dyn FnMut(u64) -> SessionTick, refusal_code: i32) -> ! {
     mount_stdout();
     let options = TuiOptions {
         depth: 6,
-        precision: false,
+        precision,
         framework: "oQs".to_string(),
         palette: "oQs".to_string(),
         color: None, // mono: the byte assertions stay deterministic

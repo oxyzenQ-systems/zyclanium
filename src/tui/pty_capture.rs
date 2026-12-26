@@ -451,3 +451,41 @@ fn the_mvp_keys_swap_frameworks_and_drive_the_help_overlay() {
     );
     let _ = std::fs::remove_dir_all(runtime);
 }
+
+/// The precision lane, live on the pty (night-kafe-1): --precision
+/// rides the real loop, and the header answers with the exact
+/// counters - the estate's pinned rates byte-exact ("pg 7 pages/s",
+/// "io 2097152B/s", never a rounded per-second rate), the mem gauge
+/// with the SI byte pair from the REAL /proc/meminfo (the sampler's
+/// first read; no delta needed for bytes, so this lands within the
+/// first tick). This is the proof the exact-counter header is a
+/// rendered truth, not a help-page promise.
+#[test]
+fn the_precision_lane_paints_exact_counters_live() {
+    if cfg!(miri) {
+        return;
+    }
+    let (mut pty, runtime) = opened("precision");
+    let mut child = pty.spawn("tui_precision", &runtime);
+    the_first_frame(&mut pty);
+    let exact = pty.wait_until(&|p: &Pty| {
+        let text = p.screen.text();
+        text.contains("pg 7 pages/s") && text.contains("io 2097152B/s")
+    });
+    pty.checked(
+        exact,
+        "the exact rates ride the header (never a rounded rate)",
+    );
+    let mem_pair = pty
+        .wait_until(&|p: &Pty| p.screen.text().contains("MEM ") && p.screen.text().contains("B/"));
+    pty.checked(
+        mem_pair,
+        "the mem gauge wears the real /proc SI byte pair (used/total)",
+    );
+    quit(&mut pty, &mut child);
+    pty.checked(
+        !pty.screen.out_of_bounds,
+        "nothing was painted past the screen",
+    );
+    let _ = std::fs::remove_dir_all(runtime);
+}

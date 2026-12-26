@@ -17,10 +17,11 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::harness::{
-    CEILING, JOB_PID, PROBE, SHELL, mount_stdout, probe_is, probe_run, synthetic,
+    CEILING, JOB_PID, PROBE, SHELL, mount_stdout, probe_is, probe_run, probe_run_precise, synthetic,
 };
 use crate::terminal::lifecycle::Session;
 use crate::tui::session::SessionTick;
+use crate::tui::stats::TickStats;
 use crate::tui::view_table::TableRow;
 use crate::tui::view_tree::TreeNode;
 
@@ -88,6 +89,27 @@ fn probe_shell() {
 fn probe_tui() {
     if probe_is("tui") {
         probe_run(|_| synthetic(), 1);
+    }
+}
+
+/// The precision session: the same real loop with --precision on.
+/// The estate's rates carry pinned exact counters (7 pages,
+/// 2 MiB of block traffic) so the parent's byte assertions hold.
+#[test]
+fn probe_tui_precision() {
+    if probe_is("tui_precision") {
+        probe_run_precise(
+            |_| {
+                let mut tick = synthetic();
+                tick.stats = TickStats {
+                    page_pages: 7,
+                    block_bytes: 2 * 1024 * 1024,
+                    ..TickStats::default()
+                };
+                tick
+            },
+            1,
+        );
     }
 }
 

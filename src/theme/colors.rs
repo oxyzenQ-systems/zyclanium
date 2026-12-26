@@ -109,6 +109,104 @@ fn oklab_dim(anchor: Rgb, amount: f64) -> Rgb {
     )
 }
 
+/// Set the OKLab lightness DIRECTLY (the hadal depth-of-field
+/// law): the hue's ANGLE stays anchored, L moves to the target,
+/// and the chroma yields first - the standard OKLCH gamut clamp
+/// (a binary search for the largest chroma scale that still fits
+/// sRGB). Without it a saturated anchor at high lightness clamps
+/// per-channel and the lightness drifts off its target.
+fn oklab_at_lightness(anchor: Rgb, target_l: f64) -> Rgb {
+    let (_, a, b) = rgb_to_oklab(
+        srgb_to_linear(anchor.0),
+        srgb_to_linear(anchor.1),
+        srgb_to_linear(anchor.2),
+    );
+    let l = target_l.clamp(0.0, 1.0);
+    let in_gamut = |scale: f64| -> bool {
+        let (r, g, b) = oklab_to_rgb(l, a * scale, b * scale);
+        (0.0..=1.0).contains(&r) && (0.0..=1.0).contains(&g) && (0.0..=1.0).contains(&b)
+    };
+    // The neutral axis (scale 0) is always in gamut; search up
+    // for the largest scale that still is (monotone in scale).
+    let mut lo = 0.0f64;
+    let mut hi = 1.0f64;
+    for _ in 0..24 {
+        let mid = (lo + hi) / 2.0;
+        if in_gamut(mid) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    let (r, g, bl) = oklab_to_rgb(l, a * lo, b * lo);
+    Rgb(
+        linear_to_srgb(r.clamp(0.0, 1.0)),
+        linear_to_srgb(g.clamp(0.0, 1.0)),
+        linear_to_srgb(bl.clamp(0.0, 1.0)),
+    )
+}
+
+/// The hadal depth-of-field ladder: the OKLab lightness target
+/// per tree depth (depth 0 = the root, brightest; depth 5 the
+/// deepest, dimmest). The owner's locked values.
+pub const DEPTH_LIGHTNESS: [f64; 6] = [1.0, 0.84, 0.70, 0.60, 0.54, 0.50];
+
+/// The depth-dim styles of a palette, one per depth 0..=5: the
+/// anchor hue carried at the depth's lightness, resolved through
+/// the same three-rung ladder as the emphasis ramp.
+pub fn depth_ramp(palette_name: &str, mode: ColorMode) -> Option<Vec<String>> {
+    let p = PALETTES.iter().find(|p| p.name == palette_name)?;
+    let anchor = parse_hex(p.accent)?;
+    let mut out = Vec::with_capacity(DEPTH_LIGHTNESS.len());
+    for target in DEPTH_LIGHTNESS {
+        let blended = oklab_at_lightness(anchor, target);
+        out.push(
+            ResolvedColor {
+                truecolor: Some(format!(
+                    "\x1b[38;2;{};{};{}m",
+                    blended.0, blended.1, blended.2
+                )),
+                rgb256: rgb256_nearest(blended),
+                legacy: legacy_nearest(blended),
+            }
+            .sgr(mode),
+        );
+    }
+    Some(out)
+}
+
+/// The heat law's ladder: where a value's percent sits. The
+/// thresholds are the owner's locked document: hot at 80 (cpu)
+/// and 85 (mem/swap), cool below 15 (the dim step), warm between.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Heat {
+    /// Below 15: the dim step (an idle process is not worth the
+    /// eye's attention).
+    Cool,
+    /// 15..hot: the plain step (the body's default).
+    Warm,
+    /// At or above the hot threshold: the accent step.
+    Hot,
+}
+
+/// The cpu heat threshold (the accent step).
+pub const HEAT_HOT_CPU: f64 = 80.0;
+/// The memory/swap heat threshold (the accent step).
+pub const HEAT_HOT_MEM: f64 = 85.0;
+/// The cool threshold (the dim step) - shared by every metric.
+pub const HEAT_COOL: f64 = 15.0;
+
+/// Map a percent to its heat step by the metric's hot threshold.
+pub fn heat(pct: f64, hot: f64) -> Heat {
+    if pct >= hot {
+        Heat::Hot
+    } else if pct < HEAT_COOL {
+        Heat::Cool
+    } else {
+        Heat::Warm
+    }
+}
+
 /// The rgb256 cube's nearest slot for a color (xterm 16-231).
 fn rgb256_nearest(c: Rgb) -> u8 {
     let cube = |v: u8| -> u8 {
@@ -212,6 +310,86 @@ pub fn ramp(palette_name: &str, mode: ColorMode) -> Option<Vec<String>> {
         out.push(resolve(palette_name, e)?.sgr(mode));
     }
     Some(out)
+}
+
+/// The hadal depth law: the lightness lands on the target,
+/// the hue stays anchored (a/b barely move), every depth.
+#[test]
+fn depth_ramp_hits_the_lightness_targets_and_keeps_the_hue() {
+    let anchor = parse_hex("#a855f7").unwrap();
+    let (_, a0, b0) = rgb_to_oklab(
+        srgb_to_linear(anchor.0),
+        srgb_to_linear(anchor.1),
+        srgb_to_linear(anchor.2),
+    );
+    for (depth, target) in DEPTH_LIGHTNESS.iter().enumerate() {
+        let ramp = depth_ramp("oQs", ColorMode::Oklab).unwrap();
+        let sgr = &ramp[depth];
+        // The truecolor SGR names an RGB we can turn back into
+        // OKLab: its L sits at the target (within a rounding
+        // step), its a/b stay close to the anchor's.
+        let body = sgr
+            .strip_prefix("\x1b[38;2;")
+            .and_then(|rest| rest.strip_suffix('m'))
+            .unwrap();
+        let parts: Vec<f64> = body.split(';').map(|v| v.parse().unwrap()).collect();
+        assert_eq!(parts.len(), 3);
+        let (l, a, b) = rgb_to_oklab(
+            srgb_to_linear(parts[0] as u8),
+            srgb_to_linear(parts[1] as u8),
+            srgb_to_linear(parts[2] as u8),
+        );
+        assert!(
+            (l - target).abs() < 0.02,
+            "depth {depth}: L {l} vs target {target}"
+        );
+        // The hue is the a/b ANGLE: the chroma may yield at the
+        // gamut's edge, the angle may not drift. A degenerate
+        // neutral (the chroma fully yielded - white, black) has
+        // no hue to drift, so the angle law only binds when the
+        // chroma is still meaningful.
+        let chroma = (a * a + b * b).sqrt();
+        if chroma > 0.05 {
+            let angle0 = b0.atan2(a0);
+            let angle = b.atan2(a);
+            let drift = (angle - angle0)
+                .abs()
+                .min((angle - angle0 + core::f64::consts::TAU).abs())
+                .min((angle - angle0 - core::f64::consts::TAU).abs());
+            assert!(
+                drift < 0.15,
+                "depth {depth}: the hue angle drifted {drift} rad"
+            );
+        }
+    }
+    // The ladder descends: each depth is dimmer than the last
+    // (its SGR differs, and the L order is the locked order).
+    assert!(DEPTH_LIGHTNESS.windows(2).all(|w| w[0] > w[1]));
+}
+
+/// Every palette carries a depth ramp on every rung.
+#[test]
+fn every_palette_carries_a_depth_ramp() {
+    for p in &PALETTES {
+        for mode in [ColorMode::Oklab, ColorMode::Rgb256, ColorMode::Legacy] {
+            let ramp = depth_ramp(p.name, mode).unwrap();
+            assert_eq!(ramp.len(), 6);
+        }
+    }
+    assert!(depth_ramp("coffee", ColorMode::Oklab).is_none());
+}
+
+/// The heat law's thresholds: hot at the metric's threshold,
+/// cool below 15, warm between.
+#[test]
+fn the_heat_ladder_follows_the_thresholds() {
+    assert_eq!(heat(90.0, HEAT_HOT_CPU), Heat::Hot);
+    assert_eq!(heat(80.0, HEAT_HOT_CPU), Heat::Hot);
+    assert_eq!(heat(79.9, HEAT_HOT_CPU), Heat::Warm);
+    assert_eq!(heat(85.0, HEAT_HOT_MEM), Heat::Hot);
+    assert_eq!(heat(5.0, HEAT_HOT_CPU), Heat::Cool);
+    assert_eq!(heat(14.9, HEAT_HOT_MEM), Heat::Cool);
+    assert_eq!(heat(50.0, HEAT_HOT_CPU), Heat::Warm);
 }
 
 #[cfg(test)]

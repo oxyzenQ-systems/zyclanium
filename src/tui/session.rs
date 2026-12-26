@@ -19,10 +19,12 @@
 //!   - a failing tick is an Err (the session restores on its
 //!     drop), never a process::exit that skips the restore.
 //!
-//! The key set is the owner's locked law: t (palette), arrows
-//! (scroll/pan), q (quit) - nothing else. Ctrl-C still works (raw
-//! mode keeps ISIG); a tty with ISIG off hands it over as the 0x03
-//! byte, which decodes as quit too.
+//! The key set is the owner's locked MVP law: t (palette), f
+//! (framework), up/down (scroll), h (help overlay, toggles), c
+//! (closes the help - only when it is open), q (quit) - nothing
+//! else. Ctrl-C still works (raw mode keeps ISIG); a tty with
+//! ISIG off hands it over as the 0x03 byte, which decodes as quit
+//! too.
 
 use std::time::{Duration, Instant};
 
@@ -62,10 +64,19 @@ pub fn apply_key(key: Key, state: &mut TuiState, data_len: usize) -> bool {
         Key::Theme => {
             let _ = state.cycle_palette(); // the palette rides the next paint
         }
+        Key::Framework => {
+            let _ = state.cycle_framework(); // the framework rides the next paint
+        }
         Key::Up => state.scroll_up(),
         Key::Down => state.scroll_down(data_len, body_rows(state.rows)),
-        Key::Left => state.pan_left(),
-        Key::Right => state.pan_right(),
+        Key::Help => {
+            // h toggles: the same key opens and closes the overlay.
+            state.help_open = !state.help_open;
+        }
+        Key::CloseHelp => {
+            // c closes ONLY when open; closed, it is ignored.
+            state.help_open = false;
+        }
     }
     false
 }
@@ -166,15 +177,12 @@ fn drive(
     let (rows, cols) = terminal::size();
     let mut state = TuiState::new(rows, cols);
     state.palette_index = palette_start(&options.palette);
+    state.framework_index = crate::theme::FRAMEWORKS
+        .iter()
+        .position(|f| f.name == options.framework)
+        .unwrap_or(0);
     let mut grid = DiffGrid::new(rows, cols);
     let mut keys = KeyReader::new();
-    // The body per framework: spaceship is the dashboard (the
-    // table), the rest run the vision tree.
-    let view = if options.framework == "spaceship" {
-        View::Table
-    } else {
-        View::Tree
-    };
     // The host sampler (the header's gauges): the CPU gauge needs
     // the previous sample, so it lives with the loop; the first
     // rendered frame samples (its CPU gauge answers the honest
@@ -237,19 +245,29 @@ fn drive(
                 full = false;
             }
             let palette = crate::theme::PALETTES[state.palette_index].name;
+            // The body per framework, recomputed every frame (the
+            // f key may have moved it): spaceship is the dashboard
+            // (the table), the rest run the vision tree.
+            let framework = state.framework();
+            let view = if framework == "spaceship" {
+                View::Table
+            } else {
+                View::Tree
+            };
             let frame = TickRender {
                 state: &state,
                 view,
                 rows: &data.rows,
                 tree: &data.tree,
                 depth: options.depth,
-                framework: &options.framework,
+                framework,
                 palette,
                 color: options.color,
                 host: &host,
                 ticks: &data.stats,
                 interval_secs: options.tick.as_secs_f64(),
                 precision: options.precision,
+                help_open: state.help_open,
             };
             let out = render_tick(&mut grid, &frame);
             if !out.is_empty() {
@@ -318,6 +336,8 @@ pub struct TickRender<'a> {
     pub interval_secs: f64,
     /// The exact-counter header (--precision), else percentages.
     pub precision: bool,
+    /// The help overlay is up (painted over the frame).
+    pub help_open: bool,
 }
 
 /// The loop's one frame render: the chrome + the view's body, into
@@ -362,6 +382,9 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
             );
         }
     }
+    if t.help_open {
+        super::overlay::paint(grid, grid.row_count(), grid.col_count(), &styles);
+    }
     grid.flush()
 }
 
@@ -375,8 +398,9 @@ fn body_view(state: &TuiState, body_top: usize, margins: (usize, usize)) -> TuiS
         row_base: state.row_base + body_top,
         col_base: state.col_base + margins.0,
         scroll: state.scroll,
-        pan: state.pan,
         palette_index: state.palette_index,
+        framework_index: state.framework_index,
+        help_open: state.help_open,
         rows: state.rows.saturating_sub(body_top),
         cols: state.cols.saturating_sub(margins.0 + margins.1),
     }
@@ -427,26 +451,36 @@ mod tests {
             ticks: &TICKS,
             interval_secs: 1.0,
             precision: false,
+            help_open: false,
         }
     }
 
-    /// The key law: q quits; t cycles; arrows move; nothing else.
+    /// The key law: q quits; t cycles the palette; f cycles the
+    /// framework; up/down scroll; h toggles the help; c closes it
+    /// (only when open); nothing else exists.
     #[test]
     fn the_locked_keys_do_exactly_that() {
         let mut s = state(24);
         assert!(apply_key(Key::Quit, &mut s, 100), "q quits");
         assert!(!apply_key(Key::Theme, &mut s, 100));
         assert_eq!(s.palette_index, 1, "t cycles the palette");
+        assert!(!apply_key(Key::Framework, &mut s, 100));
+        assert_eq!(s.framework(), "spaceship", "f cycles the framework");
         let before = s.scroll;
         apply_key(Key::Down, &mut s, 100);
         assert_eq!(s.scroll, before + 1, "down scrolls");
         apply_key(Key::Up, &mut s, 100);
         assert_eq!(s.scroll, before, "up scrolls back");
-        let pan_before = s.pan;
-        apply_key(Key::Right, &mut s, 100);
-        assert_eq!(s.pan, pan_before + 2, "right pans");
-        apply_key(Key::Left, &mut s, 100);
-        assert_eq!(s.pan, pan_before, "left pans back");
+        assert!(!apply_key(Key::Help, &mut s, 100));
+        assert!(s.help_open, "h opens the help");
+        assert!(!apply_key(Key::Help, &mut s, 100));
+        assert!(!s.help_open, "h again closes it");
+        apply_key(Key::Help, &mut s, 100);
+        assert!(!apply_key(Key::CloseHelp, &mut s, 100));
+        assert!(!s.help_open, "c closes the open help");
+        // c on a closed help is ignored (no toggle, no state).
+        assert!(!apply_key(Key::CloseHelp, &mut s, 100));
+        assert!(!s.help_open, "c on a closed help stays closed");
     }
 
     /// The options ride the CLI: depth, framework, palette, and

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
 //! The ZX17 vision tree: parent->child rendering with box-drawing
-//! connectors, a depth limit (1..=6, default 6), and horizontal
-//! pan (the `←→` keys shift the columns sideways, whole rows,
-//! never splitting a wide glyph).
+//! connectors and a depth limit (1..=6, default 6). The horizontal
+//! pan retired with the MVP key law: the tree renders whole rows
+//! from column 0.
 //!
 //! The tree is a TREE-TABLE: left of the metric block sit the
 //! connectors, the PID and the comm; right of it the metric
@@ -237,11 +237,7 @@ pub fn paint_tree(
             at += col.width() + 1;
         }
         line.pad_to(state.cols, 0);
-        // The pan law: clip `pan` display cells off the left, pad
-        // into the grid from column 0 (whole rows, wide glyphs
-        // never split).
-        let visible = line.skip_cells(state.pan);
-        grid.put_line(state.row_base + painted, state.col_base, &visible);
+        grid.put_line(state.row_base + painted, state.col_base, &line);
         painted += 1;
     });
 }
@@ -383,22 +379,6 @@ mod tests {
             );
         }
         assert!(rows[0].iter().collect::<String>().contains("10.0"));
-    }
-
-    /// The pan shifts whole rows by display cells (a wide glyph
-    /// is never cut into halves - the line layer guarantees it).
-    #[test]
-    fn the_pan_shifts_whole_rows_without_splitting_wide_glyphs() {
-        let mut root = TreeNode::leaf(1, "中文程序", 1.0);
-        root.children.push(TreeNode::leaf(2, "child", 0.5));
-        let mut state = TuiState::new(24, 80);
-        state.pan = 1;
-        let mut grid = DiffGrid::new(24, 80);
-        paint_tree(&mut grid, &state, &root, 2, &[]);
-        let _ = grid.flush();
-        let row0 = grid.painted_row(0);
-        assert!(row0.starts_with(' '), "one cell panned off: {row0:?}");
-        assert!(row0.contains("中文程序"), "the name rides whole");
     }
 
     /// Every tree row is a full-width line: the tail is owned

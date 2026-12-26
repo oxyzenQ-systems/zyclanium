@@ -32,19 +32,25 @@ use std::collections::VecDeque;
 
 use crate::error::Result;
 
-/// The keys the TUI honors (the owner's locked set: t, arrows, q
-/// — nothing else; Ctrl-C and Ctrl-D ride as the raw-mode
-/// fallbacks of the universal exit).
+/// The keys the TUI honors (the owner's locked MVP set: t, f,
+/// up/down, h, c, q - nothing else; Ctrl-C and Ctrl-D ride as the
+/// raw-mode fallbacks of the universal exit. Left/right are NOT
+/// keys: the pan retired with the MVP law, their sequences are
+/// consumed as unknown and ignored).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Key {
-    /// t — cycle the theme
+    /// t - cycle the theme colors
     Theme,
-    /// Arrow up/down/left/right — pan the tree
+    /// f - cycle the framework
+    Framework,
+    /// Arrow up/down - scroll the process tree
     Up,
     Down,
-    Left,
-    Right,
-    /// q — quit (also the 0x03/0x04 fallbacks: a tty with ISIG
+    /// h - toggle the help overlay (h again closes it)
+    Help,
+    /// c - close the help overlay (only when it is open)
+    CloseHelp,
+    /// q - quit (also the 0x03/0x04 fallbacks: a tty with ISIG
     /// off hands Ctrl-C over as a byte, never as a signal).
     Quit,
 }
@@ -131,8 +137,8 @@ impl KeyReader {
                         let key = match final_byte {
                             b'A' => Some(Key::Up),
                             b'B' => Some(Key::Down),
-                            b'D' => Some(Key::Left),
-                            b'C' => Some(Key::Right),
+                            // Left/right decode to nothing: the pan
+                            // retired with the MVP key law.
                             _ => None,
                         };
                         if let Some(key) = key {
@@ -146,6 +152,18 @@ impl KeyReader {
                 Some(b't') => {
                     self.buf.pop_front();
                     return Some(Key::Theme);
+                }
+                Some(b'f') => {
+                    self.buf.pop_front();
+                    return Some(Key::Framework);
+                }
+                Some(b'h') => {
+                    self.buf.pop_front();
+                    return Some(Key::Help);
+                }
+                Some(b'c') => {
+                    self.buf.pop_front();
+                    return Some(Key::CloseHelp);
                 }
                 Some(b'q') => {
                     self.buf.pop_front();
@@ -253,14 +271,24 @@ mod tests {
     #[test]
     fn keys_decode_exactly() {
         assert_eq!(decode_key(b"t"), Some(Key::Theme));
+        assert_eq!(decode_key(b"f"), Some(Key::Framework));
+        assert_eq!(decode_key(b"h"), Some(Key::Help));
+        assert_eq!(decode_key(b"c"), Some(Key::CloseHelp));
         assert_eq!(decode_key(b"q"), Some(Key::Quit));
         assert_eq!(decode_key(b"\x1b[A"), Some(Key::Up));
         assert_eq!(decode_key(b"\x1b[B"), Some(Key::Down));
-        assert_eq!(decode_key(b"\x1b[D"), Some(Key::Left));
-        assert_eq!(decode_key(b"\x1b[C"), Some(Key::Right));
         // The universal exit's byte fallbacks.
         assert_eq!(decode_key(&[0x03]), Some(Key::Quit));
         assert_eq!(decode_key(&[0x04]), Some(Key::Quit));
+    }
+
+    /// The pan retired with the MVP key law: left and right are
+    /// consumed as unknown sequences, never keys.
+    #[test]
+    fn the_pan_keys_decode_to_nothing() {
+        assert_eq!(decode_key(b"\x1b[D"), None);
+        assert_eq!(decode_key(b"\x1b[C"), None);
+        assert_eq!(decode_key(b"\x1b[A"), Some(Key::Up), "up still rides");
     }
 
     #[test]

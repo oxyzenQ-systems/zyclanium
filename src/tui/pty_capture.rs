@@ -364,3 +364,59 @@ fn a_shrinking_estate_erases_its_stale_rows() {
     quit(&mut pty, &mut child);
     let _ = std::fs::remove_dir_all(runtime);
 }
+
+/// The MVP key set's surfaces, live on the pty: f swaps the
+/// framework (the orrery's double rule and table ride in over the
+/// tree), h opens the help overlay inside the screen, c closes
+/// it, and every step paints at once (well before the next tick).
+#[test]
+fn the_mvp_keys_swap_frameworks_and_drive_the_help_overlay() {
+    if cfg!(miri) {
+        return;
+    }
+    let (mut pty, runtime) = opened("mvpkeys");
+    let mut child = pty.spawn("tui", &runtime);
+    the_first_frame(&mut pty);
+    pty.checked(
+        pty.screen.text().contains("PIDONE-ROOT"),
+        "the session opens on the oQs tree",
+    );
+
+    let start = Instant::now();
+    pty.send(b"f");
+    let swapped = pty.wait_until(&|p: &Pty| p.screen.text().contains('\u{2550}'));
+    pty.checked(swapped, "f wears the orrery's double rule");
+    pty.checked(
+        start.elapsed() < Duration::from_millis(700),
+        "f painted at once",
+    );
+
+    let start = Instant::now();
+    pty.send(b"h");
+    let opened = pty.wait_until(&|p: &Pty| p.screen.text().contains("zyclanium keys"));
+    pty.checked(opened, "h opens the help overlay");
+    pty.checked(
+        start.elapsed() < Duration::from_millis(700),
+        "h painted at once",
+    );
+    pty.checked(
+        pty.screen
+            .text()
+            .contains("read-only: zyclanium never signals a process"),
+        "the honesty note rides the overlay",
+    );
+
+    pty.send(b"c");
+    let closed = pty.wait_until(&|p: &Pty| !p.screen.text().contains("zyclanium keys"));
+    pty.checked(closed, "c closes the overlay");
+    pty.checked(
+        pty.screen.text().contains("PID"),
+        "the orrery table is back under the closed overlay",
+    );
+    quit(&mut pty, &mut child);
+    pty.checked(
+        !pty.screen.out_of_bounds,
+        "nothing was painted past the screen",
+    );
+    let _ = std::fs::remove_dir_all(runtime);
+}

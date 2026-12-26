@@ -180,38 +180,6 @@ impl Line {
         }
     }
 
-    /// The line's cells from display column `from`, never cutting
-    /// a wide glyph in half: a skipped glyph whose right half was
-    /// visible leaves a space there (the half is not paintable).
-    /// The pan's sideways shift.
-    pub fn skip_cells(&self, from: usize) -> Line {
-        let mut out = Line::new();
-        let mut col = 0usize;
-        let mut head_emitted = false;
-        for &(ch, style) in &self.cells {
-            if ch == WIDE_TAIL {
-                // The tail is the head's right half. When the head
-                // was skipped but this cell fell inside the visible
-                // window, it must still render (as a space); when
-                // the head was painted, push() already added the
-                // tail here.
-                if !head_emitted && col > from {
-                    out.cells.push((' ', style));
-                }
-                head_emitted = false;
-                col += 1;
-                continue;
-            }
-            let w = char_width(ch);
-            head_emitted = col >= from;
-            if head_emitted {
-                out.push(ch, style);
-            }
-            col += w;
-        }
-        out
-    }
-
     /// The glyphs without their tails (the assertion surface).
     pub fn text(&self) -> String {
         self.cells
@@ -351,19 +319,6 @@ mod tests {
         assert_eq!(line.text(), "  12.3");
         line.set_column(6, "100.0", 6, true, 0);
         assert_eq!(line.text(), "  12.3 100.0");
-    }
-
-    #[test]
-    fn skip_cells_moves_by_display_columns_and_never_splits() {
-        let mut line = Line::new();
-        line.push_str("a中bcd", 0);
-        // Skip 2: past 'a' and the wide glyph's head - the tail
-        // becomes a space, 'b' lands at the visible column 1.
-        let cut = line.skip_cells(2);
-        assert_eq!(cut.text(), " bcd", "the wide glyph's head is skipped");
-        assert_eq!(cut.cells()[0].0, ' ', "the orphaned tail is a space");
-        let cut = line.skip_cells(3);
-        assert_eq!(cut.text(), "bcd", "skipping past the whole glyph");
     }
 
     #[test]

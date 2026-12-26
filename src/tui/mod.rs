@@ -18,6 +18,7 @@
 
 pub mod chrome;
 pub mod line;
+pub mod overlay;
 pub mod render;
 pub mod session;
 pub mod stats;
@@ -34,15 +35,17 @@ pub struct TuiState {
     /// The grid row the body's row 0 paints on (the frame's
     /// chrome height; 0 when bare).
     pub row_base: usize,
-    /// The grid column the body's cell 0 paints on (sci-fi's box
-    /// walls take the edge cells; 0 on the open frames).
+    /// The grid column the body's cell 0 paints on (the spire's
+    /// split takes the edge cells; 0 on the open frames).
     pub col_base: usize,
     /// The first VISIBLE row index (the scroll window's top).
     pub scroll: usize,
-    /// The horizontal pan offset (the tree's sideways shift).
-    pub pan: usize,
     /// The palette index in theme::PALETTES (cycles on `t`).
     pub palette_index: usize,
+    /// The framework index in theme::FRAMEWORKS (cycles on `f`).
+    pub framework_index: usize,
+    /// The help overlay is up (toggled by `h`, closed by `c`).
+    pub help_open: bool,
     /// The terminal size the views render into (rows, cols).
     pub rows: usize,
     pub cols: usize,
@@ -50,14 +53,16 @@ pub struct TuiState {
 
 impl TuiState {
     /// Fresh state for a terminal of the given size: scroll at
-    /// the top, no pan, the default palette (oQs).
+    /// the top, the default palette (oQs), the default framework
+    /// (oQs), the help closed.
     pub fn new(rows: usize, cols: usize) -> Self {
         Self {
             row_base: 0,
             col_base: 0,
             scroll: 0,
-            pan: 0,
             palette_index: 0,
+            framework_index: 0,
+            help_open: false,
             rows,
             cols,
         }
@@ -88,22 +93,24 @@ impl TuiState {
         self.scroll = (self.scroll + 1).min(max_start);
     }
 
-    /// Pan left (never below 0).
-    pub fn pan_left(&mut self) {
-        self.pan = self.pan.saturating_sub(2);
-    }
-
-    /// Pan right by 2 columns (the tree's sideways step; the view
-    /// clamps against its own content width).
-    pub fn pan_right(&mut self) {
-        self.pan += 2;
-    }
-
     /// Cycle the palette (the `t` key): wraps around the 8
     /// locked palettes, session-only.
     pub fn cycle_palette(&mut self) -> &'static str {
         self.palette_index = (self.palette_index + 1) % crate::theme::PALETTES.len();
         crate::theme::PALETTES[self.palette_index].name
+    }
+
+    /// Cycle the framework (the `f` key): wraps around the 4
+    /// locked frameworks, session-only (the body's shape changes
+    /// with it - the view the loop renders reads this name).
+    pub fn cycle_framework(&mut self) -> &'static str {
+        self.framework_index = (self.framework_index + 1) % crate::theme::FRAMEWORKS.len();
+        crate::theme::FRAMEWORKS[self.framework_index].name
+    }
+
+    /// The framework the state currently wears.
+    pub fn framework(&self) -> &'static str {
+        crate::theme::FRAMEWORKS[self.framework_index].name
     }
 }
 
@@ -135,15 +142,17 @@ mod tests {
     }
 
     #[test]
-    fn pan_moves_by_two_and_floors_at_zero() {
+    fn the_f_key_cycles_all_four_and_wraps() {
         let mut s = TuiState::new(24, 80);
-        s.pan_left();
-        assert_eq!(s.pan, 0);
-        s.pan_right();
-        s.pan_right();
-        assert_eq!(s.pan, 4);
-        s.pan_left();
-        assert_eq!(s.pan, 2);
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            seen.push(s.cycle_framework());
+        }
+        assert_eq!(seen.len(), 4, "one lap names each framework once");
+        assert_eq!(seen[0], "spaceship", "first press leaves oQs");
+        let names: Vec<&str> = crate::theme::FRAMEWORKS.iter().map(|f| f.name).collect();
+        assert!(seen.iter().all(|n| names.contains(n)));
+        assert_eq!(s.framework(), "oQs", "the lap wraps home");
     }
 
     #[test]

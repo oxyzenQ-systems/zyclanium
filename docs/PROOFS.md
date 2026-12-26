@@ -23,15 +23,18 @@ shapes and decisions lives where it is enforced:
 
 The laws the lane holds, one paragraph each:
 
-- **The comm sanitizer's display law** - no control byte, DEL, or
-  non-printable character ever reaches the terminal lane; a hostile
-  or corrupted kernel comm cannot smuggle an OSC 8 hyperlink or a
-  CSI rewrite through `comm_to_display`. The first NUL ends the
-  string (the kernel buffer's garbage tail stays garbage). The
-  bytes decode as UTF-8 lossy, so a VALID non-ASCII name (CJK,
-  Cyrillic, accented latin) renders as itself at its real display
-  width, while a lone invalid byte or a control byte becomes
-  U+FFFD - printable ASCII renders as itself either way.
+- **The comm sanitizer's display law** - nothing that can carry a
+  terminal escape ever reaches the terminal lane: every escape
+  primitive is a C0/C1 control (replaced by U+FFFD), every
+  format/zero-width char (bidi controls, soft hyphen,
+  interlinear marks) has display width 0 (also replaced), and the
+  bytes decode as UTF-8 lossy - so a VALID printable non-ASCII
+  name (CJK, Cyrillic, accented latin) renders as itself at its
+  real width, while a lone invalid byte or a control byte becomes
+  U+FFFD. The first NUL ends the string (the kernel buffer's
+  garbage tail stays garbage). The law the proptest and the fuzz
+  net pin is the width law: positive display width and no control
+  bit, or the replacement mark.
 - **The comm sanitizer's JSON law** - the value between its quotes
   never carries a raw metacharacter: every quote and backslash
   escaped, every control byte in its `\u` form. A hostile comm

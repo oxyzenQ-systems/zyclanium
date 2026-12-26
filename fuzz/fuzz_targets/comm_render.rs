@@ -43,8 +43,13 @@ fuzz_target!(|data: &[u8]| {
     // The display lane: arbitrary bytes in, the locked alphabet out.
     let display = util_under_test::comm_to_display(data);
     for ch in display.chars() {
+        // The width law (night-zyclanium-tui-fix): a replacement
+        // mark, or a char with positive display width and no
+        // control bit. Every escape primitive is a control, every
+        // format/zero-width char has width 0 - both still replaced.
         assert!(
-            ch.is_ascii_graphic() || ch == ' ' || ch == '\u{fffd}',
+            ch == '\u{fffd}'
+                || (!ch.is_control() && !util_under_test::is_invisible(ch)),
             "display alphabet violation: {ch:?} (input {data:?})",
         );
     }

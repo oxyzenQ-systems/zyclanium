@@ -20,13 +20,44 @@ pub const TASK_COMM_LEN: usize = 16;
 /// but a VALID non-ASCII name (CJK, Cyrillic, accented latin)
 /// renders as itself, at its real display width (the line layer's
 /// job), not as a row of replacement marks.
+/// The well-known zero-width/format blocks (soft hyphen, Arabic
+/// letter mark, Mongolian vowel separator, bidi embedding and
+/// isolate controls, word joiners, interlinear annotations, the
+/// tag block): invisible payload a hostile comm could hide, never
+/// display. They render as U+FFFD, and the line layer's width
+/// table also carries them (the width law rejects them twice).
+const INVISIBLE: &[(u32, u32)] = &[
+    (0x00AD, 0x00AD),
+    (0x061C, 0x061C),
+    (0x180E, 0x180E),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0xFEFF, 0xFEFF),
+    (0xFFF9, 0xFFFB),
+    (0x1D173, 0x1D17A),
+    (0xE0001, 0xE0001),
+    (0xE0020, 0xE007F),
+    (0xE0100, 0xE01EF),
+];
+
+/// True when the char is one of the zero-width/format blocks (the
+/// hidden-payload set - see INVISIBLE). The display law's second
+/// arm: the proofs and the fuzz net read this same check.
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
+pub fn is_invisible(c: char) -> bool {
+    INVISIBLE
+        .iter()
+        .any(|&(lo, hi)| (c as u32) >= lo && (c as u32) <= hi)
+}
+
 #[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 pub fn comm_to_display(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     String::from_utf8_lossy(&bytes[..end])
         .chars()
         .map(|c| {
-            if c.is_control() || c == '\u{7f}' {
+            if c.is_control() || c == '\u{7f}' || is_invisible(c) {
                 '\u{fffd}'
             } else {
                 c
@@ -77,6 +108,17 @@ mod tests {
     /// Valid UTF-8 names render as themselves (the display-width
     /// layer sizes their cells); only the hostile bytes become
     /// replacement marks.
+    /// The invisible-format set (soft hyphen, bidi controls,
+    /// interlinear annotations) renders as replacement marks, not
+    /// as invisible payload; U+00A0 renders as itself (a
+    /// space-like glyph carries no escape).
+    #[test]
+    fn comm_format_chars_are_replaced() {
+        assert_eq!(comm_to_display("a\u{00ad}b".as_bytes()), "a\u{fffd}b");
+        assert_eq!(comm_to_display("a\u{202e}b".as_bytes()), "a\u{fffd}b");
+        assert_eq!(comm_to_display("a\u{00a0}b".as_bytes()), "a\u{00a0}b");
+    }
+
     #[test]
     fn comm_utf8_names_survive() {
         assert_eq!(comm_to_display("中文程序".as_bytes()), "中文程序");

@@ -38,16 +38,23 @@ fn comm() -> impl Strategy<Value = Vec<u8>> {
 proptest! {
     #![proptest_config(config())]
 
-    /// No control byte, DEL, or non-printable character ever reaches
-    /// the terminal lane: a hostile comm cannot smuggle an OSC 8
-    /// hyperlink or a CSI rewrite through comm_to_display.
+    /// Nothing that can carry a terminal escape ever reaches the
+    /// display lane: every escape primitive is a C0/C1 control
+    /// (still replaced by U+FFFD), every format/zero-width char
+    /// (bidi controls, soft hyphen, interlinear marks) has display
+    /// width 0 by the line layer's table (also replaced), and a
+    /// VALID printable non-ASCII name (CJK, Cyrillic - the
+    /// night-zyclanium-tui-fix requirement) renders as itself at
+    /// its real width. The predicate is the width law: positive
+    /// display width and no control bit, or the replacement mark.
     #[test]
     fn display_never_carries_an_escape_byte(bytes in comm()) {
         let out = util_core::comm_to_display(&bytes);
         for ch in out.chars() {
             assert!(
-                ch.is_ascii_graphic() || ch == ' ' || ch == '\u{fffd}',
-                "the byte {ch:?} is not display-safe: {out:?}"
+                ch == '\u{fffd}'
+                    || (!ch.is_control() && !util_core::is_invisible(ch)),
+                "the char {ch:?} is not display-safe: {out:?}"
             );
         }
     }

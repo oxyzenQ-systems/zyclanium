@@ -36,9 +36,10 @@ re-derivation with a different tool produces different bytes - the
 signature records in [signature-assets.md](signature-assets.md)
 must be refreshed after any re-derivation, and the logo's `.asc`
 detached signature must be re-cut by the owner over the new bytes
-(the 2026-12-24 signature - subkey
+(the previous 2026-12-24 signature - subkey
 `825D1B98FC8233A21FDF33266CB3A1E31A796990` - covers the current
-ones only).
+ones only). The owner supplied the rounded replacement and its new
+detached signature on 2026-12-27; verify it before refreshing hashes.
 
 ## checksum refresh after any asset change
 

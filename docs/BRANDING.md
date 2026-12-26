@@ -152,7 +152,9 @@ const). Verdict VALUES keep their case (`FULL-LIFE`, `SUPPORTED`,
 The official logo is
 [`assets/zyclanium-original-logo-2026.png`](../assets/zyclanium-original-logo-2026.png)
 (1254x1254 RGBA, the rounded-square treatment baked in, LTS-locked
-by the 2026-12-24 logo pass). It carries a detached GPG signature by
+by the refreshed 2026-12-27 logo pass). The previous logo lock was
+reopened for the owner's upgrade and re-established on this revision.
+It carries a detached GPG signature by
 the owner's signing subkey
 (`assets/zyclanium-original-logo-2026.png.asc`), and the whole
 `assets/` tree answers to the checksum records described in

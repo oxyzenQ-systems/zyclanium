@@ -211,8 +211,9 @@ docs/                  — the documentation tree (RULES, ARCHITECTURE,
 assets/gpg/            — the maintainer's public signing key + pinned
                          fingerprint (no secrets, ever)
 IP-EVIDENCE/           — provenance manifests (hashes only of files
-                         that exist; the master logo is pending owner
-                         supply and is NOT fabricated)
+                         that exist; the owner-supplied logo and
+                         signature are tracked, design lineage stays
+                         pending until its source material is supplied)
 .github/workflows/     — ci, gate-keepers, codeql, reproducible,
                          release (scaffolded, never auto-tagging),
                          crates-io (readiness: dry-run only, never uploads),

@@ -23,12 +23,10 @@ the provenance scaffolding. what exists today, honestly:
 
 ## pending (named, not fabricated)
 
-- the master logo (`assets/zyclanium-original-logo-2026.png` and
-  the `00-original-master/` design lineage): NOT supplied by the
-  owner yet. no placeholder was generated, no fake logo was
-  committed, and the README deliberately links nothing. when the
-  owner supplies the art, `00-original-master/` through
-  `05-source-files/` fill with the real design history.
+- the refreshed official logo and detached signature are present in
+  `assets/` (owner supplied and signed 2026-12-27). The design lineage
+  directories `00-original-master/` through `05-source-files/` remain
+  pending until the owner supplies those source materials.
 - `01-design-iterations/`, `02-selected-master/`,
   `03-human-design-contributions/`, `04-prompts-and-decisions/`,
   `05-source-files/` - the design-history lanes, created when

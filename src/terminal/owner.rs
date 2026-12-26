@@ -161,6 +161,9 @@ fn announce(file: &mut File) -> std::io::Result<()> {
     writeln!(file, "{}", std::process::id())
 }
 
+// Miri's isolation forbids every op these tests need (create,
+// flock, symlink, unlink) - the same ignore-with-reason idiom the
+// prebuilt tests carry, so the miri run still counts them.
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -178,6 +181,10 @@ mod tests {
     /// the same file is refused and names the first holder's pid;
     /// the lock dies with the first owner.
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "miri's isolation forbids create/flock/unlink on the lock file"
+    )]
     fn a_second_writer_is_refused_by_pid() {
         let path = scratch("second");
         let mut first = open_lock(&path).expect("the first open creates the lock file");
@@ -199,6 +206,10 @@ mod tests {
     /// A lock file that is a symlink is never followed: the pid
     /// write can never land on the link's target.
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "miri's isolation forbids symlink/unlink on the lock file"
+    )]
     fn a_symlinked_lock_file_is_not_followed() {
         let target = scratch("target");
         let link = scratch("link");

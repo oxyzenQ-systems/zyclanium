@@ -90,9 +90,16 @@ released; the owner decides when that lands.
   any first-publish checks live only on crates.io, and only the
   owner's step 6 meets them. If crates.io refuses, the refusal text
   names the reason; nothing in this repository can clear it.
-- A detached `.asc` signature on the tarball needs the
-  `ZYCLANIUM_GPG_SEC` repository secret. Without it the release ships
-  checksums-only (SHA-512 + SHAKE256) and says so in the release log.
+- A detached `.asc` signature on the tarball needs the two signing
+  secrets in the owner's standard: `GPG_SUBKEY_SEC` (the armored
+  private key) and `GPG_SUBKEY_PW` (its passphrase, when the subkey
+  is passphrase-protected). The release lane maps them onto the
+  script's `ZYCLANIUM_GPG_SEC` / `ZYCLANIUM_GPG_PW`. Without them the
+  release ships checksums-only (SHA-512 + SHAKE256) and says so in
+  the release log.
+- `CRATES_IO_TOKEN` is the owner's manual-upload token (step 6, the
+  only hand crates.io trusts). CI never publishes: the crates-io lane
+  runs `--dry-run` only, so the token rides NO workflow, by law.
 - Semver is one-way: `2.0.0-alpha.1` sorts above `1.0.0`, so after
   this upload a later stable is `2.0.0`, not `1.0.0`. The owner owns
   that numbering.

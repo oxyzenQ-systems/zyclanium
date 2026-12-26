@@ -13,12 +13,16 @@ name: zyclanium - release
 # never fires until the owner tags one (git tag vX.Y.Z && git push
 # origin vX.Y.Z).
 #
-# The signing contract (the zyntralium template): when the
-# ZYCLANIUM_GPG_SEC secret is configured, the tarball is detached-
-# signed with the maintainer key; when it is not, the release ships
-# checksums-only (sha512 + shake256) with a loud note - a release is
-# never blocked on signing configuration, and the checksums always
-# ride along.
+# The signing contract (the owner's secret standard): the release
+# lane maps GPG_SUBKEY_SEC (the armored private key) and
+# GPG_SUBKEY_PW (its passphrase, when the subkey is
+# passphrase-protected) onto the package script's ZYCLANIUM_GPG_SEC
+# / ZYCLANIUM_GPG_PW envs; when they are not configured, the release
+# ships checksums-only (sha512 + shake256) with a loud note - a
+# release is never blocked on signing configuration, and the
+# checksums always ride along. CRATES_IO_TOKEN rides NO workflow: CI
+# never publishes (the crates-io lane is --dry-run; the upload is
+# PUBLISH-CHECKLIST step 6, the owner's hand).
 "on":
   push:
     tags:
@@ -97,7 +101,10 @@ jobs:
       - name: Build + package + prove (the one recipe)
         run: ./scripts/release/package-release.sh
         env:
-          ZYCLANIUM_GPG_SEC: ${{ secrets.ZYCLANIUM_GPG_SEC }}
+          # The owner's secret standard: the armored subkey and its
+          # passphrase, mapped onto the script's contract names.
+          ZYCLANIUM_GPG_SEC: ${{ secrets.GPG_SUBKEY_SEC }}
+          ZYCLANIUM_GPG_PW: ${{ secrets.GPG_SUBKEY_PW }}
       - uses: actions/upload-artifact@v4
         with:
           name: release-package

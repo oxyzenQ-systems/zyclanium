@@ -214,15 +214,36 @@ fi
 # ── 7. the detached GPG signature (never a blocker) ──────────────────
 SIGNED="unsigned (checksums-only, the documented fallback)"
 if [ -n "${ZYCLANIUM_GPG_SEC:-}" ]; then
-	# the CI shape: the armored secret key rides the env (release.yml
-	# holds it in a step-scoped env, never GITHUB_ENV)
+	# The CI shape (release.yml maps the owner's secret standard
+	# onto these names): GPG_SUBKEY_SEC -> ZYCLANIUM_GPG_SEC (the
+	# armored private key), GPG_SUBKEY_PW -> ZYCLANIUM_GPG_PW (its
+	# passphrase, when the subkey is passphrase-protected). Step-
+	# scoped env only, never GITHUB_ENV, never a log line.
 	keydir="$(mktemp -d)"
 	printf '%s' "${ZYCLANIUM_GPG_SEC}" | gpg --batch --homedir "${keydir}" --import >/dev/null 2>&1
-	gpg --batch --homedir "${keydir}" --yes \
-		-u "130107241+oxyzenQ@users.noreply.github.com" \
-		--armor --detach-sign "${PKG}.tar.gz" >/dev/null 2>&1 \
-		|| gpg --batch --homedir "${keydir}" --yes \
-			--armor --detach-sign "${PKG}.tar.gz" >/dev/null 2>&1
+	if gpg --batch --homedir "${keydir}" --list-secret-keys >/dev/null 2>&1; then
+		# The passphrase rides argv only inside the batch call
+		# (gpg --batch has no fd-0 channel while the file arg
+		# sits in the command); single-tenant runners only.
+		PWARGS=()
+		if [ -n "${ZYCLANIUM_GPG_PW:-}" ]; then
+			PWARGS=(--pinentry-mode loopback --passphrase "${ZYCLANIUM_GPG_PW}")
+		fi
+		gpg --batch --homedir "${keydir}" --yes "${PWARGS[@]}" \
+			-u "130107241+oxyzenQ@users.noreply.github.com" \
+			--armor --detach-sign "${PKG}.tar.gz" >/dev/null 2>&1 \
+			|| gpg --batch --homedir "${keydir}" --yes "${PWARGS[@]}" \
+				--armor --detach-sign "${PKG}.tar.gz" >/dev/null 2>&1
+	else
+		echo "package: NOTE: the configured key material did not import as a secret key - shipping checksums-only." >&2
+	fi
+	if [ ! -f "${PKG}.tar.gz.asc" ] && gpg --batch --homedir "${keydir}" --list-secret-keys >/dev/null 2>&1; then
+		if [ -n "${ZYCLANIUM_GPG_PW:-}" ]; then
+			echo "package: NOTE: the key imported but the sign failed - shipping checksums-only." >&2
+		else
+			echo "package: NOTE: the subkey imported but is passphrase-protected and no passphrase came in - set the GPG_SUBKEY_PW secret (or export ZYCLANIUM_GPG_PW locally); shipping checksums-only." >&2
+		fi
+	fi
 	rm -rf "${keydir}"
 	[ -f "${PKG}.tar.gz.asc" ] && SIGNED="signed (detached ascii armor)"
 elif gpg --list-secret-keys 2>/dev/null | grep -q "9877FF11433117A3"; then
@@ -231,7 +252,8 @@ elif gpg --list-secret-keys 2>/dev/null | grep -q "9877FF11433117A3"; then
 	[ -f "${PKG}.tar.gz.asc" ] && SIGNED="signed (detached ascii armor, the pinned maintainer key)"
 else
 	echo "package: NOTE: no GPG key material configured - shipping checksums-only." >&2
-	echo "package:       to sign: export ZYCLANIUM_GPG_SEC='<armored key>' or import the pinned" >&2
+	echo "package:       to sign: export ZYCLANIUM_GPG_SEC='<armored key>' and ZYCLANIUM_GPG_PW='<passphrase>' (the" >&2
+	echo "package:       GPG_SUBKEY_SEC / GPG_SUBKEY_PW secrets on CI) or import the pinned" >&2
 	echo "package:       maintainer key 9877FF11433117A3 locally, then re-run." >&2
 fi
 

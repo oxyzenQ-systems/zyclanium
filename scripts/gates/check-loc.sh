@@ -3,34 +3,78 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # OS: Linux only - zyclanium is a Linux eBPF tool; no other OS is supported.
 #
-# FILE SIZE CAP GUARD (the RULES.md file-size law, the zyntralium
-# check-loc shape at M0a scale)
+# ZYCLANIUM RUST SOURCE FILE LOC CHECK
 #
-# Rust sources cap at 600 lines (a file past the cap is a design
-# bug: split the concern, never raise the cap). scripts cap at
-# 500. a violation is a red gate, never a warning.
+# Ensures every Rust source file in the tree stays under the hard LOC
+# cap. Owner rule (synced with the zyntralium NIGHT-improve-44
+# no-mercy era): the cap is 600 lines, it applies to EVERY tracked
+# *.rs file ANYWHERE in the tree — the checker autodetects the file
+# type and walks the whole git index, not a hand-listed directory set
+# (the M0a-era scope was src/ + ebpf/src/ only, and 13 files rode
+# unseen under build/, build.rs, fuzz/, proofs/ and test/; the
+# 600-era scope is the tree: any future .rs home is covered the day
+# it lands). Untracked-but-present files are checked too (respects
+# .gitignore), so a new over-cap file fails BEFORE the commit — the
+# pre-commit proxy parity the family's discipline set. NO file is
+# exempt: over the cap means SPLIT, the same hour, no marker, no
+# mercy (the owner's wording), with precision kept (the split is a
+# pure move, gates green in between).
+#
+# The src/ root single-file law rides its own gate
+# (scripts/gates/check-src-root.sh, the law-3 walk) — one invariant
+# per gate, the zyclanium shape.
+#
+# Usage: scripts/gates/check-loc.sh [MAX_LINES]
+#   MAX_LINES: override the default limit (default: 600)
+#
+# Platform: UNIX-only (uses `git`, `wc -l`). Not for Windows cmd.exe.
 
 set -euo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-cd "$REPO_ROOT"
 
-BAD=0
+MAX_LINES="${1:-600}"
+FAILED=0
+FOUND=0
 
-# Rust sources: src/ and ebpf/src/, tracked files only
-while IFS= read -r -d '' f; do
-	lines=$(wc -l <"$f")
-	if [ "$lines" -gt 600 ]; then
-		echo "loc: $f is $lines lines (cap 600) - split the concern"
-		BAD=$((BAD + 1))
+echo "Rust source file line counts, tree-wide by type (max ${MAX_LINES}):"
+echo ""
+
+# Autodetect by FILE TYPE, not by directory (the zyntralium
+# 600-era shape): every git-tracked *.rs file anywhere in the repo
+# plus untracked-but-present (respecting .gitignore), so a new
+# over-cap file fails before the commit. Cargo build dirs are
+# excluded by .gitignore already; the grep below is defensive.
+FILES=$(git ls-files --cached --others --exclude-standard -- '*.rs' 2>/dev/null |
+	grep -v -E '^(target|ebpf/target)/' | sort)
+
+if [ -z "$FILES" ]; then
+	echo "No .rs files found in the tree"
+	exit 0
+fi
+
+# Compute and display line counts, descending failures named
+while IFS= read -r f; do
+	LINES=$(wc -l <"$f")
+	printf "  %5d  %s\n" "$LINES" "$f"
+	if [ "$LINES" -gt "$MAX_LINES" ]; then
+		FAILED=$((FAILED + 1))
+		echo "    ^^^ VIOLATES ${MAX_LINES} limit (the no-mercy law:"
+		echo "           over the cap means SPLIT, precision kept)"
 	fi
-done < <(git ls-files -z -- 'src/*.rs' 'src/**/*.rs' 'ebpf/src/*.rs' 'ebpf/src/**/*.rs' 2>/dev/null)
+	FOUND=$((FOUND + 1))
+done <<<"$FILES"
 
-# Scripts carry their own gate: scripts/gates/check-scripts-loc.sh
-# (cap 1000 + the LOC_EXEMPT marker mechanism - the family shape;
-# version-to.sh is the tracked-debt file the marker exists for).
+echo ""
+echo "Total files: ${FOUND}"
+echo "Files over ${MAX_LINES}: ${FAILED} (the 600-era law: zero allowed)"
 
-if [ "$BAD" -gt 0 ]; then
-	echo "loc check: $BAD violation(s)"
+if [ "$FAILED" -gt 0 ]; then
+	echo ""
+	echo "FAIL: ${FAILED} file(s) exceed ${MAX_LINES} lines."
+	echo "The law: no exemptions, no markers — split the file into"
+	echo "modules (a pure move, gates green in between)."
 	exit 1
 fi
-echo "loc check: ok (rust cap 600, scripts cap 500)"
+
+echo ""
+echo "OK: all ${FOUND} .rs files are within the ${MAX_LINES}-line cap."
+exit 0

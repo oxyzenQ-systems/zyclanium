@@ -51,22 +51,47 @@ file at `src/` root.
 ### Rust sources (hard cap 600, no mercy)
 
 a source file past 600 lines is a design bug: split the concern,
-do not raise the cap. the honest current shape: the largest file
-(`src/cli/mod.rs`) is 584; the headroom is for growth inside the
-law, not for sloppiness. a file that cannot be split at 600 is a
-file whose concern was never named.
+do not raise the cap. the scope is EVERY tracked `.rs` file
+ANYWHERE in the tree (synced with the zyntralium
+NIGHT-improve-44 shape): the checker autodetects the file type
+and walks the whole git index - `src/**`, `ebpf/src/**`,
+`build.rs` + `build/*.rs`, `fuzz/**`, `proofs/**`, `test/**`,
+and any future `.rs` home is covered the day it lands.
+untracked-but-present `.rs` files are checked too (respecting
+.gitignore), so a new over-cap file fails BEFORE the commit.
+no exemptions: a file over the cap is split into modules the
+same hour - a pure move, precision kept, gates green in between.
+the honest current shape: the largest file
+(`src/ebpf/runtime.rs`) is 600; the headroom is for growth
+inside the law, not for sloppiness. a file that cannot be split
+at 600 is a file whose concern was never named.
 
-### Scripts (hard cap 500)
+### Scripts (hard cap 1000, the marker IOU)
 
-the shell and python scripts cap at 500 lines each. the largest
-today is the cla-dco gate at 308. past the cap, the concern
-splits into a lib/ module (the zyntralium scripts/lib/ shape) or
-a second script - never a megafile.
+the shell and python scripts cap at 1000 lines each (the
+zyntralium NIGHT-lts-2 law; the wider budget is on purpose: a
+one-shot harness legitimately bundles its constants, its stage
+table, and its verdict plumbing in one self-contained file - but
+no script grows unbounded). the largest today is rootfs-pack.py
+at 990. past the cap, the concern splits into a lib/ module or
+a second script - never a megafile. a script that cannot split
+the same hour self-declares with a marker comment:
+
+    # LOC_EXEMPT: <one-line justification>
+
+the marker is tracked migration debt: the exemption lives WITH
+the file it exempts, removing it means deleting the comment, and
+the justification is visible at the top of the exempt file. no
+hardcoded allowlist anywhere.
 
 ### enforcement
 
-the caps are checked by `scripts/gates/check-loc.sh`-class gates
-at commit time; a violation is a red gate, never a warning.
+the caps are checked by `scripts/gates/check-loc.sh` (the rust
+cap, tree-wide by type) and `scripts/gates/check-scripts-loc.sh`
+(the scripts cap with the marker) at commit time - both wired
+into `scripts/gate-keepers.sh`, which the CI gatekeepers job
+runs wholesale on every push; a violation is a red gate, never
+a warning.
 
 ## CI runtime caps
 

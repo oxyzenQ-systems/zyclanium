@@ -480,16 +480,20 @@ mod tests {
         let tree = TreeNode::leaf(1, "p", 1.0);
         let out = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
         assert!(!out.is_empty(), "the first frame paints");
-        assert!(grid.painted_row(0).contains("zyclanium - oQs"));
         assert!(
-            grid.painted_row(1).starts_with('─'),
-            "the rule: {:?}",
-            grid.painted_row(1)
+            grid.painted_row(0).contains("CPU "),
+            "the hadal stratum 1: {:?}",
+            grid.painted_row(0)
         );
         assert!(
-            grid.painted_row(2).contains("1 p"),
-            "the body under the chrome: {:?}",
+            grid.painted_row(2).starts_with('─'),
+            "the rule: {:?}",
             grid.painted_row(2)
+        );
+        assert!(
+            grid.painted_row(3).contains("1 p"),
+            "the body under the chrome: {:?}",
+            grid.painted_row(3)
         );
     }
 

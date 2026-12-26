@@ -1,0 +1,193 @@
+// SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+
+//! The header builders' tests (split from headers.rs under
+//! the size-cap law: a pure move, no assertion changed).
+
+use super::*;
+
+fn st() -> Styles {
+    Styles::mono()
+}
+
+fn host() -> HostStats {
+    HostStats {
+        cpu_pct: Some(23.0),
+        mem_pct: Some(41.0),
+        swap_pct: Some(12.0),
+        mem_bytes: Some((2_300_000_000, 4_000_000_000)),
+        swap_bytes: Some((500_000_000, 4_000_000_000)),
+        load1: Some(0.42),
+        load5: Some(0.31),
+        load15: Some(0.28),
+        runqueue: Some((2, 8)),
+        per_core: Vec::new(),
+        knob: crate::tui::stats::Knob::On,
+    }
+}
+
+fn ticks() -> TickStats {
+    TickStats {
+        page_pages: 3,
+        block_bytes: 3_400_000,
+        ..TickStats::default()
+    }
+}
+
+/// oQs: two strata - the bar line (cpu, mem, swap, load, rq)
+/// and the rates line (pg, io, loss). The micro-bar glyphs
+/// ride, the separators are the middot.
+#[test]
+fn hadal_wears_two_strata() {
+    let lines = hadal("zyclanium", &host(), &ticks(), 1.0, 120, &st(), false);
+    assert_eq!(lines.len(), 2);
+    let one = lines[0].text();
+    assert!(one.starts_with("zyclanium"), "{one:?}");
+    assert!(one.contains("CPU "), "{one:?}");
+    assert!(
+        one.contains('\u{25b0}') && one.contains('\u{25b1}'),
+        "{one:?}"
+    );
+    assert!(one.contains("23%"), "{one:?}");
+    assert!(one.contains("MEM ") && one.contains("41%"), "{one:?}");
+    assert!(one.contains("swap 12%"), "{one:?}");
+    assert!(one.contains("load 0.42 0.31 0.28"), "{one:?}");
+    assert!(one.contains("rq 2/8"), "{one:?}");
+    let two = lines[1].text();
+    assert!(two.contains("pg 3/s"), "{two:?}");
+    assert!(two.contains("io 3.4MB/s"), "{two:?}");
+    assert!(two.contains("loss drop=0 evict=0 overflow=0"), "{two:?}");
+}
+
+/// The per-core ribbon rides stratum 2 (up to 32 cores, one
+/// height glyph each); past 32 it collapses to the count.
+#[test]
+fn the_core_ribbon_rides_stratum_two() {
+    let mut h = host();
+    h.per_core = vec![10.0, 62.0, 90.0];
+    let lines = hadal("zyclanium", &h, &ticks(), 1.0, 120, &st(), false);
+    let two = lines[1].text();
+    assert!(
+        two.contains("cores \u{2581}\u{2586}\u{2588}"),
+        "one glyph per core, kernel order: {two:?}"
+    );
+    h.per_core = vec![50.0; 40];
+    let lines = hadal("zyclanium", &h, &ticks(), 1.0, 120, &st(), false);
+    assert!(lines[1].text().contains("cores 40"), "past 32: the count");
+}
+
+/// The precision strata: byte pairs on the bar line, exact
+/// rates on the rates line.
+#[test]
+fn hadal_precision_carries_the_exact_counters() {
+    let lines = hadal("zyclanium", &host(), &ticks(), 1.0, 160, &st(), true);
+    let one = lines[0].text();
+    assert!(one.contains("23.0%"), "{one:?}");
+    assert!(one.contains("2.3GB/4.0GB"), "{one:?}");
+    assert!(one.contains("500.0MB/4.0GB"), "{one:?}");
+    let two = lines[1].text();
+    assert!(two.contains("pg 3 pages/s"), "{two:?}");
+    assert!(two.contains("io 3400000B/s"), "{two:?}");
+}
+
+/// The orrery wears four rows: the arcs, the labels, the
+/// satellites, the orbit dots. The arcs fill from the left.
+#[test]
+fn orrery_wears_four_rows() {
+    let mut h = host();
+    h.per_core = vec![70.0, 20.0];
+    let lines = orrery(&h, &ticks(), 1.0, 120, &st(), false);
+    assert_eq!(lines.len(), 4);
+    let arcs = lines[0].text();
+    assert!(arcs.contains('\u{2588}'), "the filled arc peak: {arcs:?}");
+    assert!(arcs.contains('\u{2581}'), "the empty arc base: {arcs:?}");
+    let labels = lines[1].text();
+    assert!(labels.contains("cpu 23%"), "{labels:?}");
+    assert!(labels.contains("mem 41%"), "{labels:?}");
+    let satellites = lines[2].text();
+    assert!(satellites.contains("load 0.42"), "{satellites:?}");
+    assert!(satellites.contains("pg 3/s"), "{satellites:?}");
+    let orbits = lines[3].text();
+    assert!(orbits.contains("cores "), "{orbits:?}");
+    assert!(orbits.contains('\u{25cf}'), "the hot dot: {orbits:?}");
+}
+
+/// Below 24 columns the arcs degrade to the compact line.
+#[test]
+fn orrery_degrades_below_twenty_four_columns() {
+    let mut h = host();
+    h.per_core = vec![70.0, 20.0];
+    let lines = orrery(&h, &ticks(), 1.0, 20, &st(), false);
+    assert_eq!(lines.len(), 1, "the compact shape");
+    let text = lines[0].text();
+    assert!(text.contains("cpu 23%"), "{text:?}");
+    assert!(text.contains("mem 41%"), "{text:?}");
+    assert!(!text.contains('\u{2588}'), "no arc glyphs: {text:?}");
+}
+
+/// Past 64 cores the orbit dots collapse to hot N/M and a
+/// micro-bar.
+#[test]
+fn orrery_collapses_past_sixty_four_cores() {
+    let mut h = host();
+    h.per_core = vec![70.0; 80];
+    let lines = orrery(&h, &ticks(), 1.0, 120, &st(), false);
+    let orbits = lines[3].text();
+    assert!(orbits.contains("cores hot 80/80"), "{orbits:?}");
+}
+
+/// The vellum masthead right-aligns the loads; the hairline
+/// gauges wear the heavy-over-light hairlines, no blocks.
+#[test]
+fn vellum_wears_the_masthead_and_hairlines() {
+    let lines = vellum("zyclanium", &host(), &ticks(), 1.0, 100, &st(), false);
+    assert_eq!(lines.len(), 2);
+    let masthead = lines[0].text();
+    assert!(masthead.starts_with("zyclanium"), "{masthead:?}");
+    assert!(masthead.contains("0.42 0.31 0.28"), "{masthead:?}");
+    assert!(masthead.contains("rq 2/8"), "{masthead:?}");
+    let gauges = lines[1].text();
+    assert!(gauges.contains('\u{2501}'), "the heavy fill: {gauges:?}");
+    assert!(
+        gauges.contains('\u{2500}'),
+        "the light baseline: {gauges:?}"
+    );
+    assert!(gauges.contains("cpu "), "{gauges:?}");
+    assert!(gauges.contains(" 23%"), "{gauges:?}");
+    assert!(gauges.contains("mem "), "{gauges:?}");
+    assert!(gauges.contains("swap "), "{gauges:?}");
+    assert!(gauges.contains(" 12%"), "{gauges:?}");
+}
+
+/// The spire header is one line over the split body.
+#[test]
+fn spire_wears_one_line() {
+    let lines = spire("zyclanium", &host(), &ticks(), 1.0, 120, &st(), false);
+    assert_eq!(lines.len(), 1);
+    let text = lines[0].text();
+    assert!(text.starts_with("zyclanium"), "{text:?}");
+    assert!(text.contains("cpu 23%"), "{text:?}");
+}
+
+/// A narrow terminal drops the tail segments whole, never
+/// overlapping; every framework obeys its width.
+#[test]
+fn every_builder_respects_the_width() {
+    for cols in [20usize, 40, 80, 120, 300] {
+        let frames: Vec<Vec<Line>> = vec![
+            hadal("zyclanium", &host(), &ticks(), 1.0, cols, &st(), false),
+            orrery(&host(), &ticks(), 1.0, cols, &st(), false),
+            vellum("zyclanium", &host(), &ticks(), 1.0, cols, &st(), false),
+            spire("zyclanium", &host(), &ticks(), 1.0, cols, &st(), false),
+        ];
+        for lines in &frames {
+            for line in lines {
+                assert!(
+                    line.width() <= cols,
+                    "a header line overflows {cols}: {:?}",
+                    line.text()
+                );
+            }
+        }
+    }
+}

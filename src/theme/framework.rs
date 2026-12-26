@@ -49,13 +49,16 @@ pub fn frame_for(name: &str) -> Option<Frame> {
             footer: true,
         }),
         "spaceship" => Some(Frame {
-            header_rows: 2,
+            // The orrery dashboard: arcs, labels, satellites,
+            // orbit dots - four rows over the double rule.
+            header_rows: 4,
             rule: Some('═'),
             footer: true,
         }),
         "focus" => Some(Frame {
-            header_rows: 1,
-            // The vellum masthead closes with its double rule.
+            // The vellum pair: masthead + hairline gauges, closed
+            // by the masthead's double rule.
+            header_rows: 2,
             rule: Some('═'),
             footer: true,
         }),
@@ -237,41 +240,41 @@ mod tests {
         assert!(grid.painted_row(23).starts_with("footer"));
     }
 
-    /// spaceship: two header rows and the double rule (the orrery
-    /// dashboard's strata).
+    /// spaceship: four header rows and the double rule (the
+    /// orrery dashboard's strata).
     #[test]
-    fn spaceship_uses_two_rows_and_the_double_rule() {
+    fn spaceship_uses_four_rows_and_the_double_rule() {
         let mut grid = DiffGrid::new(24, 80);
         let (top, _) = paint_frame(
             &mut grid,
             "spaceship",
-            &bare_lines(2, "zyclanium"),
+            &bare_lines(4, "zyclanium"),
             Some(&bare_lines(1, "footer")[0]),
             &mono(),
         );
         let _ = grid.flush();
-        assert_eq!(top, 3, "two header rows + rule");
-        assert!(grid.painted_row(2).starts_with('═'), "the double rule");
+        assert_eq!(top, 5, "four header rows + rule");
+        assert!(grid.painted_row(4).starts_with('═'), "the double rule");
         assert!(grid.painted_row(23).starts_with("footer"));
     }
 
-    /// focus closes its masthead with the double rule (vellum);
-    /// cyberblade's header flows straight into the split body
-    /// (spire: no horizontal stratum).
+    /// focus closes its masthead pair with the double rule
+    /// (vellum); cyberblade's header flows straight into the
+    /// split body (spire: no horizontal stratum).
     #[test]
     fn focus_and_cyberblade_carry_their_own_masthead_shapes() {
         let mut grid = DiffGrid::new(24, 80);
         let (top, budget) = paint_frame(
             &mut grid,
             "focus",
-            &bare_lines(1, "zyclanium"),
+            &bare_lines(2, "zyclanium"),
             Some(&bare_lines(1, "footer")[0]),
             &mono(),
         );
         let _ = grid.flush();
-        assert_eq!(top, 2, "masthead + the double rule");
-        assert_eq!(budget, 21);
-        assert!(grid.painted_row(1).starts_with('═'), "the masthead rule");
+        assert_eq!(top, 3, "masthead pair + the double rule");
+        assert_eq!(budget, 20);
+        assert!(grid.painted_row(2).starts_with('═'), "the masthead rule");
 
         let mut grid = DiffGrid::new(24, 80);
         let (top, budget) = paint_frame(

@@ -16,9 +16,11 @@
 
 #![allow(dead_code)]
 
+pub mod chrome;
 pub mod line;
 pub mod render;
 pub mod session;
+pub mod stats;
 pub mod view_table;
 pub mod view_tree;
 
@@ -32,6 +34,9 @@ pub struct TuiState {
     /// The grid row the body's row 0 paints on (the frame's
     /// chrome height; 0 when bare).
     pub row_base: usize,
+    /// The grid column the body's cell 0 paints on (sci-fi's box
+    /// walls take the edge cells; 0 on the open frames).
+    pub col_base: usize,
     /// The first VISIBLE row index (the scroll window's top).
     pub scroll: usize,
     /// The horizontal pan offset (the tree's sideways shift).
@@ -49,6 +54,7 @@ impl TuiState {
     pub fn new(rows: usize, cols: usize) -> Self {
         Self {
             row_base: 0,
+            col_base: 0,
             scroll: 0,
             pan: 0,
             palette_index: 0,

@@ -129,7 +129,19 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
                 })
                 .collect();
             let tree = crate::commands::focused::snapshot_tree_pub(&rows);
-            Ok(crate::tui::session::SessionTick { rows, tree })
+            let stats = crate::tui::stats::TickStats {
+                page_pages: tick.pages.iter().map(|(_, p)| *p).sum(),
+                block_bytes: tick.block.iter().map(|(_, b)| b.read + b.write).sum(),
+                drop: tick.drop_count,
+                evict: tick.evictions,
+                overflow: tick.runtime_overflow
+                    + tick.wait_overflow
+                    + tick.page_overflow
+                    + tick.block_overflow,
+                wait_offers: tick.wait_offers,
+                runtime_offers: tick.runtime_offers,
+            };
+            Ok(crate::tui::session::SessionTick { rows, tree, stats })
         });
     }
     let interval_ms = realtime * 1000;

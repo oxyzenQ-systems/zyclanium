@@ -241,7 +241,7 @@ pub fn paint_tree(
         // into the grid from column 0 (whole rows, wide glyphs
         // never split).
         let visible = line.skip_cells(state.pan);
-        grid.put_line(state.row_base + painted, 0, &visible);
+        grid.put_line(state.row_base + painted, state.col_base, &visible);
         painted += 1;
     });
 }

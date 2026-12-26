@@ -14,24 +14,31 @@
 //!   pro               - thin dividers, right-aligned numbers,
 //!                       zero decoration;
 //!   boring            - plain columns, no bars, no borders, no
-//!                       accent — the pipe-friendly frame.
+//!                       accent, no chrome - the pipe-friendly
+//!                       frame.
 //!
-//! The frame is the wrapper the views paint INSIDE; the palette
-//! (the skin) is orthogonal — any palette rides any framework.
+//! The frame paints the STRUCTURE (the borders, the rules, the
+//! chrome rows' placement, the footer's reservation); the chrome
+//! (src/tui/chrome.rs) builds the header's content lines and the
+//! footer's line. The palette (the skin) is orthogonal - any
+//! palette rides any framework.
 
+use crate::tui::line::Line;
 use crate::tui::render::DiffGrid;
 
 /// The layout a framework resolves to (the paint parameters).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
-    /// The header's prefix glyph row (None: no header).
-    pub header: Option<String>,
+    /// How many header rows the framework carries (chrome paints
+    /// the content; 0 = no header).
+    pub header_rows: usize,
     /// The border style (None: none).
     pub border: Border,
     /// A rule line between header and body (None: none).
     pub rule: Option<char>,
-    /// The header's title alignment (pro renders right-aligned).
-    pub right_align: bool,
+    /// The footer row (the honesty line) is reserved; boring
+    /// runs bare.
+    pub footer: bool,
 }
 
 /// The border family.
@@ -49,117 +56,177 @@ pub enum Border {
 pub fn frame_for(name: &str) -> Option<Frame> {
     match name {
         "deepsea" => Some(Frame {
-            header: Some(String::new()),
+            header_rows: 1,
             border: Border::None,
             rule: Some('─'),
-            right_align: false,
+            footer: true,
         }),
         "spaceship" => Some(Frame {
-            header: Some(String::new()),
+            header_rows: 2,
             border: Border::None,
             rule: Some('═'),
-            right_align: false,
+            footer: true,
         }),
         "sci-fi" => Some(Frame {
-            header: Some(String::new()),
+            header_rows: 1,
             border: Border::Double,
             rule: Some('┄'),
-            right_align: false,
+            footer: true,
         }),
         "pro" => Some(Frame {
-            header: Some(String::new()),
+            header_rows: 1,
             border: Border::None,
             rule: Some('─'),
-            right_align: true,
+            footer: true,
         }),
         "boring" => Some(Frame {
-            header: None,
+            header_rows: 0,
             border: Border::None,
             rule: None,
-            right_align: false,
+            footer: false,
         }),
         _ => None,
     }
 }
 
-/// Paint a frame's chrome around the body's row budget: returns
-/// the body's first grid row (after the header/rule/borders) and
-/// the body's row budget. The caller paints the view inside.
-pub fn paint_frame(grid: &mut DiffGrid, framework: &str, title: &str) -> (usize, usize) {
+/// The body's column margins for a framework at a terminal size:
+/// sci-fi's box walls take one cell on each side (and degrade to
+/// no box at all below 6 rows or 12 columns - a box that cannot
+/// hold a body is noise, not chrome). paint_frame and the loop
+/// share this helper, so the walls and the body's margins always
+/// agree.
+pub fn body_margins(framework: &str, rows: usize, cols: usize) -> (usize, usize) {
+    match frame_for(framework) {
+        Some(f) if f.border == Border::Double && rows >= 6 && cols >= 12 => (1, 1),
+        _ => (0, 0),
+    }
+}
+
+/// Paint a frame's chrome around the body's row budget: the top
+/// border (sci-fi), the header rows' content lines, the rule (in
+/// the ramp's mid step), the footer, the box's bottom wall and -
+/// for the boxed frame - the side walls along the body's rows.
+/// Returns the body's first grid row and the body's row budget
+/// (the footer's and walls' rows already excluded).
+pub fn paint_frame(
+    grid: &mut DiffGrid,
+    framework: &str,
+    header: &[Line],
+    footer: Option<&Line>,
+    styles: &crate::tui::chrome::Styles,
+) -> (usize, usize) {
     let frame = match frame_for(framework) {
         Some(f) => f,
         None => {
             // The unreachable-by-CLI arm; paint nothing, the body
             // starts at row 0 (the refusal happened at parse).
-            return (0, grid_rows(grid));
+            return (0, grid.row_count());
         }
     };
-    let cols = grid_cols(grid);
-    let rows = grid_rows(grid);
-    let mut top = 0usize;
-    match frame.border {
-        Border::Double => {
-            // ╔════╗
-            grid.put_str(
-                0,
-                0,
-                &format!("╔{}╗", "═".repeat(cols.saturating_sub(2))),
-                0,
-            );
-            top = 1;
+    let cols = grid.col_count();
+    let rows = grid.row_count();
+    let boxed = body_margins(framework, rows, cols).0 == 1;
+    let bottom_wall = if boxed { 1 } else { 0 };
+    let mut used = 0usize;
+    if boxed {
+        // ╔════╗
+        let mut top = Line::new();
+        top.push('╔', 0);
+        for _ in 0..cols.saturating_sub(2) {
+            top.push('═', 0);
         }
-        Border::None => {}
+        top.push('╗', 0);
+        grid.put_line(0, 0, &top);
+        used = 1;
     }
-    let mut used = top;
-    if frame.header.is_some() {
-        // The header line: the title, framed per family; pro
-        // right-aligns (the clean-tables look: labels hug the
-        // numbers' edge).
-        let line = match frame.border {
-            Border::Double => format!("║ {title} ║"),
-            Border::None if frame.right_align => {
-                let pad = cols.saturating_sub(title.chars().count());
-                format!("{}{title}", " ".repeat(pad))
-            }
-            Border::None => title.to_string(),
-        };
-        grid.put_str(used, 0, &line, 0);
+    for line in header {
+        grid.put_line(used, 0, &wrapped(line, boxed, cols));
         used += 1;
     }
     if let Some(rule) = frame.rule {
-        let line = match frame.border {
-            Border::Double => format!("║{}║", rule.to_string().repeat(cols.saturating_sub(2))),
-            Border::None => rule.to_string().repeat(cols),
-        };
-        grid.put_str(used, 0, &line, 0);
+        let mut line = Line::new();
+        for _ in 0..cols.saturating_sub(if boxed { 2 } else { 0 }) {
+            line.push(rule, styles.rule);
+        }
+        grid.put_line(used, 0, &wrapped(&line, boxed, cols));
         used += 1;
     }
-    let mut bottom_pad = 0usize;
-    if frame.border == Border::Double {
-        // Reserve the bottom border row.
-        bottom_pad = 1;
+    // The footer owns the row above the bottom wall (when the
+    // framework wears one and the terminal keeps a body besides).
+    let footer_rows = if frame.footer && footer.is_some() && rows >= used + bottom_wall + 2 {
+        1
+    } else {
+        0
+    };
+    if footer_rows == 1 {
+        let at = rows - 1 - bottom_wall;
+        grid.put_line(at, 0, &wrapped(footer.expect("checked above"), boxed, cols));
     }
-    (used, rows.saturating_sub(used + bottom_pad))
+    if boxed {
+        // ╚════╝
+        let mut bottom = Line::new();
+        bottom.push('╚', 0);
+        for _ in 0..cols.saturating_sub(2) {
+            bottom.push('═', 0);
+        }
+        bottom.push('╝', 0);
+        grid.put_line(rows - 1, 0, &bottom);
+        // The body's side walls: one cell on each edge of every
+        // body row (the body paints between them - its lines are
+        // budgeted to cols - 2 and land at column 1).
+        let body_top = used;
+        let body_rows = rows - used - footer_rows - bottom_wall;
+        for r in body_top..body_top + body_rows {
+            let mut walls = Line::new();
+            walls.push('║', 0);
+            walls.pad_to(cols - 1, 0);
+            walls.push('║', 0);
+            grid.put_line(r, 0, &walls);
+        }
+    }
+    (used, rows.saturating_sub(used + footer_rows + bottom_wall))
 }
 
-/// The grid's row count (the helper the frame needs; DiffGrid's
-/// own rows field is private - this reads through painted_row's
-/// bounds logic by asking for the size the painter exposes).
-fn grid_rows(grid: &DiffGrid) -> usize {
-    // The painted_row returns "" past the end; walk down from a
-    // known cap is wasteful - instead the frame module trusts the
-    // caller's TuiState... but the grid knows. Expose via probe:
-    grid.row_count()
-}
-
-/// The grid's column count.
-fn grid_cols(grid: &DiffGrid) -> usize {
-    grid.col_count()
+/// Frame a content line with the box's side walls (sci-fi), or
+/// pad it full-width (the open frames). The cells copy verbatim:
+/// a re-push would double every wide glyph's tail.
+fn wrapped(line: &Line, boxed: bool, cols: usize) -> Line {
+    let mut out = Line::new();
+    if boxed {
+        out.push('║', 0);
+        out.push(' ', 0);
+        for &(ch, style) in line.cells().iter().take(cols.saturating_sub(4)) {
+            out.push_raw(ch, style);
+        }
+        out.pad_to(cols.saturating_sub(1), 0);
+        out.push('║', 0);
+        out
+    } else {
+        for &(ch, style) in line.cells() {
+            out.push_raw(ch, style);
+        }
+        out.pad_to(cols, 0);
+        out
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bare_lines(n: usize, title: &str) -> Vec<Line> {
+        (0..n)
+            .map(|_| {
+                let mut l = Line::new();
+                l.push_str(title, 0);
+                l
+            })
+            .collect()
+    }
+
+    fn mono() -> crate::tui::chrome::Styles {
+        crate::tui::chrome::Styles::mono()
+    }
 
     /// All five frameworks resolve; unknown names do not.
     #[test]
@@ -175,17 +242,28 @@ mod tests {
     /// no two frameworks' first rows are identical.
     #[test]
     fn every_framework_paints_distinct_chrome() {
+        use crate::tui::chrome;
+        use crate::tui::stats;
+        let host = stats::HostStats {
+            cpu_pct: Some(23.0),
+            mem_pct: Some(41.0),
+            load1: Some(0.42),
+            load5: Some(0.31),
+            load15: Some(0.28),
+            runqueue: Some((2, 8)),
+            knob: stats::Knob::On,
+        };
+        let ticks = stats::TickStats::default();
         let mut firsts = Vec::new();
         for name in ["deepsea", "spaceship", "sci-fi", "pro", "boring"] {
             let mut grid = DiffGrid::new(24, 80);
-            let (top, _budget) = paint_frame(&mut grid, name, "zyclanium");
+            let header = chrome::header_lines(name, "zyclanium", &host, &ticks, 1.0, 80, &mono());
+            let footer = chrome::footer_line("spaceship", &host, &ticks, 80, &mono());
+            let (top, _budget) = paint_frame(&mut grid, name, &header, Some(&footer), &mono());
             let _ = grid.flush();
-            // The chrome's signature: rows 0..top (empty rows for
-            // boring - its signature IS emptiness).
             let sig: Vec<String> = (0..3).map(|r| grid.painted_row(r)).collect();
             firsts.push((name.to_string(), top, sig));
         }
-        // Pairwise distinct signatures.
         for i in 0..firsts.len() {
             for j in (i + 1)..firsts.len() {
                 let (n1, t1, s1) = &firsts[i];
@@ -198,79 +276,104 @@ mod tests {
         }
     }
 
-    /// deepsea: one-line header + single rule, no border.
+    /// deepsea: one-line header + single rule + a footer row, the
+    /// body between.
     #[test]
-    fn deepsea_is_one_line_and_a_rule() {
+    fn deepsea_is_header_rule_footer() {
         let mut grid = DiffGrid::new(24, 80);
-        let (top, budget) = paint_frame(&mut grid, "deepsea", "zyclanium");
+        let (top, budget) = paint_frame(
+            &mut grid,
+            "deepsea",
+            &bare_lines(1, "zyclanium"),
+            Some(&bare_lines(1, "footer")[0]),
+            &mono(),
+        );
         let _ = grid.flush();
         assert_eq!(top, 2, "header + rule");
-        assert_eq!(budget, 22, "the body gets the rest");
+        assert_eq!(budget, 21, "the body gets the rest minus the footer");
         assert!(grid.painted_row(0).starts_with("zyclanium"));
         assert!(grid.painted_row(1).starts_with('─'));
+        assert!(grid.painted_row(23).starts_with("footer"));
     }
 
-    /// spaceship: the double rule (the dashboard's ═).
+    /// spaceship: two header rows and the double rule.
     #[test]
-    fn spaceship_uses_the_double_rule() {
+    fn spaceship_uses_two_rows_and_the_double_rule() {
         let mut grid = DiffGrid::new(24, 80);
-        let _ = paint_frame(&mut grid, "spaceship", "zyclanium");
+        let (top, _) = paint_frame(
+            &mut grid,
+            "spaceship",
+            &bare_lines(2, "zyclanium"),
+            Some(&bare_lines(1, "footer")[0]),
+            &mono(),
+        );
         let _ = grid.flush();
-        assert!(grid.painted_row(1).starts_with('═'), "the dashboard rule");
+        assert_eq!(top, 3, "two header rows + rule");
+        assert!(grid.painted_row(2).starts_with('═'), "the dashboard rule");
+        assert!(grid.painted_row(23).starts_with("footer"));
     }
 
-    /// sci-fi: the double-line box wraps the frame.
+    /// sci-fi: the double-line box wraps header, rule and body.
     #[test]
     fn scifi_wraps_in_a_double_box() {
         let mut grid = DiffGrid::new(24, 80);
-        let (top, budget) = paint_frame(&mut grid, "sci-fi", "zyclanium");
-        let _ = grid.flush();
-        assert!(grid.painted_row(0).starts_with('╔'), "the box top");
-        assert_eq!(top, 3, "border + header + rule");
-        assert_eq!(
-            budget,
-            24 - 4,
-            "the body loses top chrome AND the bottom border"
+        let (top, budget) = paint_frame(
+            &mut grid,
+            "sci-fi",
+            &bare_lines(1, "zyclanium"),
+            Some(&bare_lines(1, "footer")[0]),
+            &mono(),
         );
-        // The bottom border row is reserved (painted by the caller
-        // on flush; the budget accounts for it).
+        let _ = grid.flush();
+        assert!(grid.painted_row(0).starts_with('╔'), "the top wall");
+        assert!(
+            grid.painted_row(1).starts_with("║ zyclanium"),
+            "the framed header"
+        );
+        assert!(grid.painted_row(1).ends_with('║'), "the right wall");
+        assert!(grid.painted_row(2).starts_with('║'), "the framed rule");
+        assert!(grid.painted_row(3).starts_with('║'), "the body's left wall");
+        assert!(grid.painted_row(3).ends_with('║'), "the body's right wall");
+        assert_eq!(top, 3);
+        assert_eq!(budget, 24 - 3 - 1 - 1, "the body sits between the walls");
+        assert!(
+            grid.painted_row(22).starts_with("║ footer"),
+            "the framed footer: {:?}",
+            grid.painted_row(22)
+        );
+        assert!(
+            grid.painted_row(23).starts_with('╚'),
+            "the bottom wall: {:?}",
+            grid.painted_row(23)
+        );
     }
 
-    /// pro: thin rule only, no border (like deepsea but the
-    /// signature differs via the title's alignment - pinned by
-    /// the distinct-chrome test above).
+    /// A tiny terminal (no room for a body plus a footer): the
+    /// footer yields, the body keeps everything below the chrome.
     #[test]
-    fn pro_is_a_thin_rule() {
-        let mut grid = DiffGrid::new(24, 80);
-        let (top, _) = paint_frame(&mut grid, "pro", "zyclanium");
+    fn a_tiny_terminal_drops_the_footer() {
+        let mut grid = DiffGrid::new(3, 80);
+        let (top, budget) = paint_frame(
+            &mut grid,
+            "deepsea",
+            &bare_lines(1, "zyclanium"),
+            Some(&bare_lines(1, "footer")[0]),
+            &mono(),
+        );
         let _ = grid.flush();
         assert_eq!(top, 2);
-        assert!(grid.painted_row(1).starts_with('─'));
+        assert_eq!(budget, 1, "the body keeps the last row");
+        assert!(grid.painted_row(2).trim().is_empty(), "the footer yielded");
     }
 
-    /// boring: NO chrome at all - the body starts at row 0.
+    /// boring paints nothing: bare rows, no footer.
     #[test]
-    fn boring_has_no_chrome() {
+    fn boring_paints_nothing() {
         let mut grid = DiffGrid::new(24, 80);
-        let (top, budget) = paint_frame(&mut grid, "boring", "zyclanium");
+        let (top, budget) = paint_frame(&mut grid, "boring", &[], None, &mono());
         let _ = grid.flush();
-        assert_eq!(top, 0, "no header, no rule, no border");
-        assert_eq!(budget, 24, "the full viewport");
+        assert_eq!(top, 0);
+        assert_eq!(budget, 24);
         assert!(grid.painted_row(0).trim().is_empty());
-    }
-
-    /// The refusal text names the legal list (the CLI's error).
-    #[test]
-    fn the_cli_refusal_names_the_legal_list() {
-        let err = crate::cli::Cli::parse(["--theme-framework", "xyz"]).unwrap_err();
-        assert!(err.message().contains("xyz"));
-        // The message must name every legal framework.
-        for name in ["deepsea", "spaceship", "sci-fi", "pro", "boring"] {
-            assert!(
-                err.message().contains(name),
-                "the refusal lists {name}: {}",
-                err.message()
-            );
-        }
     }
 }

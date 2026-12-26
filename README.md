@@ -109,8 +109,11 @@ end-to-end with the seven-program tap:
   CPU%, RUNTIME(ms), WAIT(ms), COMM) every `--realtime` seconds,
   with the per-cgroup page-allocation and block-I/O rate lines and
   the honesty footer; on a terminal it is the interactive
-  viewport instead (alternate screen, the tree through the diff
-  renderer, t / arrows / q). `-v` adds the lifecycle stream
+  viewport instead (alternate screen; a header of host gauges -
+  cpu, mem, load, runqueue, the page-alloc and block-io rates and
+  the loss line; the tree as a tree-table; a footer carrying the
+  loss certificate, the schedstats verdict, the theme and the
+  keys; t / arrows / q). `-v` adds the lifecycle stream
   (exec/fork/exit) after each tick of the piped table. Needs the
   tap attached. Ctrl-C stops (exit 130).
 - `sudo zyclanium detach` - unpin everything; the link pins go

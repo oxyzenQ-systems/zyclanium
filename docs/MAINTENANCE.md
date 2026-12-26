@@ -128,6 +128,6 @@ After time away, in order:
 
 No version bumps, no tags, no dependency upgrades "while we're in
 there", no refactors a task did not ask for, no new surfaces
-beyond the milestone plan (M0b owns the TUI render lane, the
-show-process/show-cgroup refusals, the update-fetch lane). The
-LTS focus: if a thing is already at peak, skip it and move on.
+beyond a task's charter (the TUI render lane, the focused views'
+refusals and the update-check lane are all live now). The LTS
+focus: if a thing is already at peak, skip it and move on.

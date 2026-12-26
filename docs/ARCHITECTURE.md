@@ -244,10 +244,26 @@ the render stack, all in-tree, no crossterm/ratatui:
   the hue anchored), the rgb256 cube, the legacy 8; the
   capability ladder picks the rung (NO_COLOR/--no-color plain;
   --force-color wins over NO_COLOR);
+- src/tui/chrome.rs - the frame's flesh: the header's metric
+  lines (cpu, mem, load, runqueue, the page-alloc and block-io
+  rates, the loss line - trailing segments drop on a narrow
+  terminal, nothing overflows), spaceship's bar gauges, the
+  footer (the loss certificate, the schedstats verdict with the
+  loud WAIT-unavailable truth, the theme, the keys), and the
+  palette ramp registered as styles (mono registers none; boring
+  never wears an accent);
+- src/tui/stats.rs - the host sampler: pure parsers over
+  /proc/stat, /proc/meminfo and /proc/loadavg (the CPU gauge is a
+  real interval delta, the first sample dashes out) plus the
+  kernel.sched_schedstats knob's state (the WAIT verdict's
+  source);
 - src/theme/framework.rs - the five frames (deepsea's one-line
-  header + rule, spaceship's double rule, sci-fi's double-line
-  box, pro's right-aligned clean tables, boring's no chrome) -
-  pairwise-distinct by test, the CLI refusal names all five;
+  header + rule + footer, spaceship's two header rows with
+  gauges + double rule + footer, sci-fi's full double box - top,
+  framed lines, side walls along the body, framed footer, bottom
+  wall - degrading below 6 rows or 12 columns, pro's
+  right-aligned title, boring's bare rows) - pairwise-distinct by
+  test, the CLI refusal names all five;
 - src/terminal/ - the TUI's terminal lifecycle, no TUI framework:
   lifecycle.rs enters in a fixed order (the terminal's writer
   seat, the exit signals delayed, alternate screen + cursor

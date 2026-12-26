@@ -198,11 +198,11 @@ pub fn paint_table(grid: &mut DiffGrid, state: &TuiState, rows: &[TableRow]) {
 
     let mut header = header_line(&cols, state.cols);
     header.pad_to(state.cols, 0);
-    grid.put_line(state.row_base, 0, &header);
+    grid.put_line(state.row_base, state.col_base, &header);
     for (i, row) in rows[start..end].iter().enumerate() {
         let mut line = table_line(row, &cols, state.cols);
         line.pad_to(state.cols, 0);
-        grid.put_line(state.row_base + 1 + i, 0, &line);
+        grid.put_line(state.row_base + 1 + i, state.col_base, &line);
     }
 }
 

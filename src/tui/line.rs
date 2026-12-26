@@ -126,6 +126,13 @@ impl Line {
         }
     }
 
+    /// Append one cell VERBATIM (a built line's cells, tails
+    /// included - the framing copies an existing line exactly; a
+    /// re-push would double every wide glyph's tail).
+    pub fn push_raw(&mut self, ch: char, style: u8) {
+        self.cells.push((ch, style));
+    }
+
     /// Append a string.
     pub fn push_str(&mut self, text: &str, style: u8) {
         for ch in text.chars() {

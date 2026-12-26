@@ -101,9 +101,9 @@ success exits 0 (USAGE.md holds the full table).
 
 ## 5. theme axes (the dragon's skin and bones)
 
-Two independent axes, both M0a scaffold state (the CLI parses and
-validates the names; the TUI render lane is M0b - nothing here
-pretends to render yet):
+Two independent axes, both live (the CLI validates the names;
+the interactive viewport renders them - the ramp is the skin,
+the frame is the bones):
 
 - `--theme-colors <name>` - the palette (kulit naga / the skin)
 - `--theme-framework <name>` - the layout metaphor (tulang naga /

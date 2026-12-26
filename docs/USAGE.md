@@ -173,7 +173,12 @@ frames back):
   hidden, raw mode (echo and line buffering off, ISIG kept), the
   clear, the signal handlers. frame 0 is a full redraw over that
   clean slate, never a diff against the shell prompt that was
-  there.
+  there. the chrome: a header of host gauges (cpu, mem, load,
+  runqueue, the page-alloc and block-io rates, the loss line;
+  spaceship wears bar gauges) and a footer (the loss certificate,
+  the schedstats verdict - "schedstats off - WAIT unavailable"
+  when the kernel does not offer the events - the theme and the
+  keys).
 - keys paint the moment they land (the loop waits for keys
   between ticks, never once per tick): t cycles the palette,
   arrows scroll and pan, q quits (exit 0).

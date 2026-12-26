@@ -23,6 +23,7 @@ use nix::sys::termios::{LocalFlags, tcgetattr};
 
 use super::vt::Screen;
 use crate::tui::session::{SessionTick, TuiOptions};
+use crate::tui::stats::TickStats;
 use crate::tui::view_table::TableRow;
 use crate::tui::view_tree::TreeNode;
 
@@ -389,7 +390,11 @@ pub(super) fn synthetic() -> SessionTick {
     }
     let mut tree = TreeNode::leaf(1, "PIDONE-ROOT", 0.0);
     tree.children = children;
-    SessionTick { rows, tree }
+    SessionTick {
+        rows,
+        tree,
+        stats: TickStats::default(),
+    }
 }
 
 /// The probe's session: the real loop on the synthetic estate,
@@ -402,6 +407,7 @@ pub(super) fn probe_run(mut tick: impl FnMut(u64) -> SessionTick, refusal_code: 
         depth: 6,
         framework: "deepsea".to_string(),
         palette: "spaceship".to_string(),
+        color: None, // mono: the byte assertions stay deterministic
         tick: Duration::from_secs(1),
     };
     let mut number = 0;

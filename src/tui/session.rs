@@ -28,8 +28,9 @@ use std::time::{Duration, Instant};
 
 use super::TuiState;
 use super::render::DiffGrid;
+use super::stats::{HostStats, Sampler, TickStats};
 use super::view_tree::{TreeCol, TreeNode, paint_tree};
-use crate::cli::Cli;
+use crate::cli::{Cli, ColorMode};
 use crate::error::Result;
 use crate::terminal::{self, Key, KeyReader, Ready};
 use crate::tui::view_table::{TableRow, paint_table};
@@ -82,6 +83,9 @@ pub struct TuiOptions {
     pub framework: String,
     /// The palette the session OPENS on (--theme-colors, honored).
     pub palette: String,
+    /// The color pipeline the ladder chose (None = mono: NO_COLOR,
+    /// --no-color, or a dumb pipe - the ramp registers nothing).
+    pub color: Option<ColorMode>,
     pub tick: Duration,
 }
 
@@ -91,15 +95,43 @@ impl TuiOptions {
             depth: cli.depth,
             framework: cli.theme_framework.clone(),
             palette: cli.theme_colors.clone(),
+            color: color_of(cli),
             tick: Duration::from_secs(cli.realtime.max(1)),
         }
     }
+}
+
+/// The color ladder the session renders with: --no-color is the
+/// explicit off; NO_COLOR wins over any capability unless
+/// --force-color names its pipeline explicitly (the owner's
+/// forced-explicit-beats-implicit law); the terminal's own rung
+/// decides otherwise (truecolor -> oklab, 256 -> the cube, else
+/// legacy).
+fn color_of(cli: &Cli) -> Option<ColorMode> {
+    if cli.no_color {
+        return None;
+    }
+    if std::env::var_os("NO_COLOR").is_some() && !cli.color_forced {
+        return None;
+    }
+    Some(if cli.color_forced {
+        cli.color_mode
+    } else {
+        match crate::output::stdout_capability() {
+            crate::output::ColorCapability::TrueColor => ColorMode::Oklab,
+            crate::output::ColorCapability::Color256 => ColorMode::Rgb256,
+            _ => ColorMode::Legacy,
+        }
+    })
 }
 
 /// One tick's data from the engine (the tick closure's answer).
 pub struct SessionTick {
     pub rows: Vec<TableRow>,
     pub tree: TreeNode,
+    /// The tap's counters for this tick (the header's rates and
+    /// the footer's loss certificate).
+    pub stats: TickStats,
 }
 
 /// How long a lone ESC waits for a sequence tail before it is
@@ -132,7 +164,19 @@ fn drive(
     state.palette_index = palette_start(&options.palette);
     let mut grid = DiffGrid::new(rows, cols);
     let mut keys = KeyReader::new();
-    let view = View::Tree; // the vision tree is the default view
+    // The body per framework: spaceship is the dashboard (the
+    // table), the rest run the vision tree.
+    let view = if options.framework == "spaceship" {
+        View::Table
+    } else {
+        View::Tree
+    };
+    // The host sampler (the header's gauges): the CPU gauge needs
+    // the previous sample, so it lives with the loop; the first
+    // rendered frame samples (its CPU gauge answers the honest
+    // dash - no interval yet).
+    let mut sampler = Sampler::new();
+    let mut host = HostStats::default();
     // The first tick before the first frame: real data on frame 0.
     let mut data = tick()?;
     let mut next_tick = Instant::now() + options.tick;
@@ -177,6 +221,9 @@ fn drive(
         let now = Instant::now();
         if now >= next_tick {
             data = tick()?;
+            // The host gauges ride the tick (the CPU delta is the
+            // tick's interval - the same window the tap's rates use).
+            host = sampler.sample();
             next_tick = now + options.tick;
             dirty = true;
         }
@@ -194,6 +241,10 @@ fn drive(
                 depth: options.depth,
                 framework: &options.framework,
                 palette,
+                color: options.color,
+                host: &host,
+                ticks: &data.stats,
+                interval_secs: options.tick.as_secs_f64(),
             };
             let out = render_tick(&mut grid, &frame);
             if !out.is_empty() {
@@ -252,6 +303,14 @@ pub struct TickRender<'a> {
     pub depth: u8,
     pub framework: &'a str,
     pub palette: &'a str,
+    /// The color pipeline the ladder chose (None = mono).
+    pub color: Option<ColorMode>,
+    /// The host's gauges (the header's metrics).
+    pub host: &'a HostStats,
+    /// The tap's counters (the footer's certificate, the rates).
+    pub ticks: &'a TickStats,
+    /// The tick's length in seconds (the rates' denominator).
+    pub interval_secs: f64,
 }
 
 /// The loop's one frame render: the chrome + the view's body, into
@@ -264,19 +323,31 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
     // tail instead of ghosting (the diff emits only the changed
     // cells, so the cost rides the actual delta).
     grid.clear_all();
-    let (body_top, _body_budget) = crate::theme::framework::paint_frame(
-        grid,
+    // The ramp rides the grid as styles: mono registers nothing.
+    let styles = crate::tui::chrome::apply(grid, t.palette, t.color, t.framework == "boring");
+    let title = format!("zyclanium - {}", t.palette);
+    let header = crate::tui::chrome::header_lines(
         t.framework,
-        &format!("zyclanium - {}", t.palette),
+        &title,
+        t.host,
+        t.ticks,
+        t.interval_secs,
+        t.state.cols,
+        &styles,
     );
+    let footer = crate::tui::chrome::footer_line(t.palette, t.host, t.ticks, t.state.cols, &styles);
+    let (body_top, _body_budget) =
+        crate::theme::framework::paint_frame(grid, t.framework, &header, Some(&footer), &styles);
+    let margins =
+        crate::theme::framework::body_margins(t.framework, grid.row_count(), grid.col_count());
     match t.view {
         View::Table => {
-            paint_table(grid, &body_view(t.state, body_top), t.rows);
+            paint_table(grid, &body_view(t.state, body_top, margins), t.rows);
         }
         View::Tree => {
             paint_tree(
                 grid,
-                &body_view(t.state, body_top),
+                &body_view(t.state, body_top, margins),
                 t.tree,
                 t.depth,
                 TREE_COLS,
@@ -288,16 +359,18 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
 
 /// The state the body paints with: the chrome's height rides
 /// row_base (the views paint their row N on grid row
-/// row_base + N), and the row budget shrinks by the chrome so
-/// top-N still means "the visible viewport".
-fn body_view(state: &TuiState, body_top: usize) -> TuiState {
+/// row_base + N), the box walls ride col_base (sci-fi), and the
+/// row/column budgets shrink by the chrome so top-N still means
+/// "the visible viewport".
+fn body_view(state: &TuiState, body_top: usize, margins: (usize, usize)) -> TuiState {
     TuiState {
         row_base: state.row_base + body_top,
+        col_base: state.col_base + margins.0,
         scroll: state.scroll,
         pan: state.pan,
         palette_index: state.palette_index,
         rows: state.rows.saturating_sub(body_top),
-        cols: state.cols,
+        cols: state.cols.saturating_sub(margins.0 + margins.1),
     }
 }
 
@@ -309,6 +382,25 @@ mod tests {
         TuiState::new(rows, 80)
     }
 
+    static HOST: HostStats = HostStats {
+        cpu_pct: None,
+        mem_pct: None,
+        load1: None,
+        load5: None,
+        load15: None,
+        runqueue: None,
+        knob: crate::tui::stats::Knob::Absent,
+    };
+    static TICKS: TickStats = TickStats {
+        page_pages: 0,
+        block_bytes: 0,
+        drop: 0,
+        evict: 0,
+        overflow: 0,
+        wait_offers: 0,
+        runtime_offers: 0,
+    };
+
     fn frame<'a>(state: &'a TuiState, tree: &'a TreeNode, palette: &'a str) -> TickRender<'a> {
         TickRender {
             state,
@@ -318,6 +410,10 @@ mod tests {
             depth: 6,
             framework: "deepsea",
             palette,
+            color: None,
+            host: &HOST,
+            ticks: &TICKS,
+            interval_secs: 1.0,
         }
     }
 

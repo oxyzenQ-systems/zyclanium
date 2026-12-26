@@ -88,8 +88,9 @@ plain bytes everywhere, `CLICOLOR=0` disables colors, a pipe renders
 plain so ANSI codes never leak into scripts and logs, and only
 `CLICOLOR_FORCE=1` promises color over a dead probe
 ([BRANDING.md](BRANDING.md)). The CLI also accepts `--no-color` and
-`--force-color <rgb256|oklab|legacy>` - parsed and validated now,
-consumed by the TUI render lane that arrives with M0b.
+`--force-color <rgb256|oklab|legacy>` - the interactive viewport
+consumes both: mono registers no SGR, and a forced pipeline wins
+over NO_COLOR (forced-explicit-beats-implicit).
 
 ## Verifying a release
 

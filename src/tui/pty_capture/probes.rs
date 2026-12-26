@@ -169,7 +169,11 @@ fn shrink_tick(number: u64) -> crate::tui::session::SessionTick {
     }
     let mut tree = TreeNode::leaf(1, "PIDONE-ROOT", 0.0);
     tree.children = children;
-    SessionTick { rows, tree }
+    SessionTick {
+        rows,
+        tree,
+        stats: crate::tui::stats::TickStats::default(),
+    }
 }
 
 /// A session that holds the tty until the release file appears

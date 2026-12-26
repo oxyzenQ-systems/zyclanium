@@ -246,3 +246,72 @@ fn every_extreme_size_renders_inside_its_grid() {
         }
     }
 }
+
+/// The steady-state heap law: for IDENTICAL data, every frame
+/// allocates the SAME count and the SAME bytes - the renderer
+/// churns at a constant, bounded rate and never grows with
+/// the frame count (the near-zero-heap contract's own
+/// definition: bounded churn, zero drift). The counter rides
+/// the test build's counting allocator (test_alloc).
+#[test]
+fn the_steady_state_frame_allocates_a_constant_cost() {
+    let tree = TreeNode::leaf(1, "p", 1.0);
+    let rows: Vec<TableRow> = (0..40)
+        .map(|i| TableRow {
+            pid: i,
+            cgroup: String::new(),
+            cpu_pct: 1.0,
+            runtime_ms: 1,
+            wait_ms: Some(1),
+            rss_bytes: Some(2048),
+            state: 'S',
+            name: format!("proc{i}"),
+        })
+        .collect();
+    let mut grid = DiffGrid::new(24, 80);
+    let s = state(24);
+    let make = || TickRender {
+        state: &s,
+        view: View::Table,
+        rows: &rows,
+        tree: &tree,
+        depth: 6,
+        framework: "oQs",
+        palette: "oQs",
+        color: None,
+        host: &HOST,
+        ticks: &TICKS,
+        interval_secs: 1.0,
+        precision: false,
+        help_open: false,
+        spire: None,
+    };
+    // Warm the caches (the first frame registers the styles).
+    for _ in 0..10 {
+        let _ = render_tick(&mut grid, &make());
+    }
+    let (calls_warm, _bytes_warm) = crate::test_alloc::alloc_snapshot();
+    let _ = render_tick(&mut grid, &make());
+    let (calls_one, bytes_one) = crate::test_alloc::alloc_snapshot();
+    let per_frame_calls = calls_one - calls_warm;
+    let per_frame_bytes = bytes_one - _bytes_warm;
+    // Forty more frames of the SAME data: exactly forty times
+    // the per-frame cost - any drift is a leak by another name.
+    for _ in 0..40 {
+        let _ = render_tick(&mut grid, &make());
+    }
+    let (calls_total, bytes_total) = crate::test_alloc::alloc_snapshot();
+    assert_eq!(
+        calls_total - calls_one,
+        40 * per_frame_calls,
+        "the alloc call count drifts per frame"
+    );
+    assert_eq!(
+        bytes_total - bytes_one,
+        40 * per_frame_bytes,
+        "the alloc byte count drifts per frame"
+    );
+    println!(
+        "steady-state render cost: {per_frame_calls} allocs, {per_frame_bytes} bytes per frame (constant across 40 frames)"
+    );
+}

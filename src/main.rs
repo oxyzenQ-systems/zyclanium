@@ -23,6 +23,9 @@ mod tui;
 mod update;
 mod util;
 
+#[cfg(test)]
+mod test_alloc;
+
 fn main() {
     match try_main() {
         Ok(code) => std::process::exit(code),

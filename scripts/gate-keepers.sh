@@ -10,7 +10,8 @@
 # repository). Pure stdlib - no external linters required for the
 # M0a set.
 #
-# Sections:
+# Sections (the map mirrors the run order below - one entry per
+# gate, renumbered whenever a gate joins or moves):
 #   1. SPDX license headers (scripts/gates/check-headers.sh)
 #   2. File permissions 644/755 (check-permissions.sh)
 #   3. Emoji/symbol sweep (check-emoji.sh)
@@ -20,27 +21,34 @@
 #   7. File size caps (check-loc.sh)
 #   8. Toolchain pin sync (check-rust-version-sync.sh)
 #   9. Signature assets (check-signature-assets.sh)
-#  10. bash -n on every .sh (syntax check)
-#  11. TOML syntax (python3 tomllib)
-#  12. YAML parse (python3, best-effort; CI carries yamllint)
-#  13. Hook self-install (core.hooksPath=.githooks, the commit
-#      law gate goes live on the committing machine; skipped in CI)
-#  14. Prebuilt eBPF parity, the structural rows
+#  10. Scripts LOC cap (check-scripts-loc.sh)
+#  11. Release version parity (check-version-parity.sh)
+#  12. README price echo (check-readme-prices.sh)
+#  13. Actions pins (check-actions-pins.sh)
+#  14. Fuzz include law (check-fuzz-includes.sh)
+#  15. Prebuilt eBPF parity, the structural rows
 #      (check-prebuilt-parity.sh; the BLAKE3 rows ride cargo test)
-#  15. Branding law (check-branding-law.sh: docs/BRANDING.md's
+#  16. Branding law (check-branding-law.sh: docs/BRANDING.md's
 #      palette rows pinned against the code constants)
-#  16. Doc links (check-doc-links.sh: every relative Markdown link
-run_gate "scale claims" bash scripts/gates/check-scale-claims.sh
+#  17. Doc links (check-doc-links.sh: every relative Markdown link
 #      resolves to a tracked file or directory)
-#  17b. Harness references (check-harness-refs.py: every item the
+#  18. Scale claims (check-scale-claims.sh: every README headline
+#      number carries its design-target/tested qualifier - the
+#      anti-gimmick gate)
+#  19. Harness references (check-harness-refs.py: every item the
 #      proofs and fuzz harnesses reach through an included module is
 #      still a pub item of the included file)
-#  17. Evidence manifest (check-evidence-manifest.sh: the manifest
-#      covers the tree and the generator reproduces it)
-#  18. Commit-gate self-test (check-commit-gate.sh --self-test: the
+#  20. Commit-gate self-test (check-commit-gate.sh --self-test: the
 #      verdict matrix + a live commit-msg hook rehearsal in a fresh
 #      throwaway repository - the shape that exposed the pre-commit
 #      defect, so the hook is proven, not assumed)
+#  21. Evidence manifest (check-evidence-manifest.sh: the manifest
+#      covers the tree and the generator reproduces it)
+#  22. bash -n on every .sh (syntax check)
+#  23. TOML syntax (python3 tomllib)
+#  24. YAML parse (python3, best-effort; CI carries yamllint)
+#  25. Hook self-install (core.hooksPath=.githooks, the commit
+#      law gate goes live on the committing machine; skipped in CI)
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -76,6 +84,7 @@ run_gate "fuzz-includes" bash scripts/gates/check-fuzz-includes.sh
 run_gate "prebuilt-parity" bash scripts/gates/check-prebuilt-parity.sh
 run_gate "branding-law" bash scripts/gates/check-branding-law.sh
 run_gate "doc-links" bash scripts/gates/check-doc-links.sh
+run_gate "scale claims" bash scripts/gates/check-scale-claims.sh
 run_gate "harness-refs" python3 scripts/gates/check-harness-refs.py
 run_gate "commit-gate self-test" bash scripts/gates/check-commit-gate.sh --self-test
 run_gate "evidence-manifest" bash scripts/gates/check-evidence-manifest.sh

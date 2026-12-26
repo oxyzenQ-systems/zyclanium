@@ -23,7 +23,11 @@
 //!                     bars, the vellum charter);
 //!   cyberblade (spire) - one line: the title, then the metrics
 //!                     (the split body paints through the spire
-//!                     panel).
+//!                     panel);
+//!   oQs-2 (tubruk)  - the btop-style gauge stack (oqs2.rs): the
+//!                     per-core pipe gauges in columns, the
+//!                     mem/swap bars with the tasks/load/uptime
+//!                     band, the rates row.
 //!
 //! Every builder owns its own budget: a segment that does not fit
 //! the terminal's width is dropped whole, never overlapped. The
@@ -35,8 +39,10 @@ use super::super::stats::{HostStats, TickStats};
 use super::Styles;
 use crate::theme::colors::{HEAT_HOT_CPU, HEAT_HOT_MEM, heat};
 
+mod oqs2;
 mod parts;
 
+use oqs2::tubruk;
 use parts::{Piece, core_ribbon, heat_style, micro_bar, push_metric_line, push_piece, rate_pieces};
 
 /// The metrics one header names (the dispatch per framework).
@@ -55,6 +61,7 @@ pub fn header_lines(
         "oQs" => hadal(title, host, ticks, interval_secs, cols, st, precision),
         "spaceship" => orrery(host, ticks, interval_secs, cols, st, precision),
         "focus" => vellum(title, host, ticks, interval_secs, cols, st, precision),
+        "oQs-2" => tubruk(host, ticks, interval_secs, cols, st, precision),
         _ => spire(title, host, ticks, interval_secs, cols, st, precision),
     }
 }

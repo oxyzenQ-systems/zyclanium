@@ -489,3 +489,50 @@ fn the_precision_lane_paints_exact_counters_live() {
     );
     let _ = std::fs::remove_dir_all(runtime);
 }
+
+/// The fifth framework (tubruk, night-kafe-1), live on the pty: f
+/// cycled four times wears oQs-2 - the btop-style head (the
+/// per-core pipe gauges, the mem/swap bars, the tasks/load/uptime
+/// band) over the SAME hadal tree (only the head differs, the
+/// owner's law). The core gauges need the sampler's interval, so
+/// the grid assertion rides the second tick's frame.
+#[test]
+fn the_fifth_framework_wears_the_tubruk_gauge_stack() {
+    if cfg!(miri) {
+        return;
+    }
+    let (mut pty, runtime) = opened("tubruk");
+    let mut child = pty.spawn("tui", &runtime);
+    the_first_frame(&mut pty);
+    // oQs -> spaceship -> focus -> cyberblade -> oQs-2 (the f law).
+    for _ in 0..4 {
+        pty.send(b"f");
+    }
+    let swapped = pty.wait_until(&|p: &Pty| {
+        let text = p.screen.text();
+        text.contains("Mem[")
+            && text.contains("Swp[")
+            && text.contains("Tasks:")
+            && text.contains("Load average:")
+            && text.contains("Uptime:")
+    });
+    pty.checked(
+        swapped,
+        "f x4 wears the tubruk stack: bars + the tasks/load/uptime band",
+    );
+    pty.checked(
+        pty.screen.text().contains("PIDONE-ROOT"),
+        "the oQs tree rides under the gauge stack, unchanged",
+    );
+    let gauged = pty.wait_until(&|p: &Pty| p.screen.text().contains("0["));
+    pty.checked(
+        gauged,
+        "the live per-core gauges paint once the sampler has an interval",
+    );
+    pty.checked(
+        !pty.screen.out_of_bounds,
+        "nothing was painted past the screen",
+    );
+    quit(&mut pty, &mut child);
+    let _ = std::fs::remove_dir_all(runtime);
+}

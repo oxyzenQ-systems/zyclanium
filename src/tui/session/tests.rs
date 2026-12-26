@@ -21,6 +21,7 @@ static HOST: HostStats = HostStats {
     load15: None,
     runqueue: None,
     per_core: Vec::new(),
+    uptime_secs: None,
     knob: crate::tui::stats::Knob::Absent,
 };
 static TICKS: TickStats = TickStats {
@@ -164,15 +165,15 @@ fn the_palette_cycle_shows_in_the_footer() {
     assert!(!out.is_empty());
 }
 
-/// The four frameworks paint pairwise-distinct frames from
+/// The five frameworks paint pairwise-distinct frames from
 /// the same data, at both the standard and the wide size (the
 /// owner's verification law: 80x24 and 120x40).
 #[test]
-fn the_four_frameworks_paint_pairwise_distinct_frames() {
+fn the_five_frameworks_paint_pairwise_distinct_frames() {
     let tree = TreeNode::leaf(1, "p", 1.0);
     for (rows, cols) in [(24usize, 80usize), (40, 120)] {
         let mut sigs = Vec::new();
-        for framework in ["oQs", "spaceship", "focus", "cyberblade"] {
+        for framework in ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"] {
             let mut grid = DiffGrid::new(rows, cols);
             let s = state(rows);
             let out = render_tick(

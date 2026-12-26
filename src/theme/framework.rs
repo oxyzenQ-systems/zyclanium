@@ -70,6 +70,15 @@ pub fn frame_for(name: &str) -> Option<Frame> {
             rule: None,
             footer: true,
         }),
+        "oQs-2" => Some(Frame {
+            // The tubruk gauge stack: the row count adapts to the
+            // core grid the data brings (2 cores ride 5 rows: two
+            // core rows + the three-row info band; 16 cores ride
+            // seven). The field names the shape, not a promise.
+            header_rows: 5,
+            rule: Some('─'),
+            footer: true,
+        }),
         _ => None,
     }
 }
@@ -172,11 +181,11 @@ mod tests {
         crate::tui::chrome::Styles::mono()
     }
 
-    /// All four frameworks resolve; the retired names and unknown
+    /// All five frameworks resolve; the retired names and unknown
     /// names do not.
     #[test]
-    fn the_four_resolve_and_the_rest_refuse() {
-        for name in ["oQs", "spaceship", "focus", "cyberblade"] {
+    fn the_five_resolve_and_the_rest_refuse() {
+        for name in ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"] {
             assert!(frame_for(name).is_some(), "{name} must resolve");
         }
         assert!(frame_for("deepsea").is_none(), "the retired set refuses");
@@ -204,11 +213,12 @@ mod tests {
             load15: Some(0.28),
             runqueue: Some((2, 8)),
             per_core: Vec::new(),
+            uptime_secs: Some(200_000),
             knob: stats::Knob::On,
         };
         let ticks = stats::TickStats::default();
         let mut firsts = Vec::new();
-        for name in ["oQs", "spaceship", "focus", "cyberblade"] {
+        for name in ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"] {
             let mut grid = DiffGrid::new(24, 80);
             let header =
                 chrome::header_lines(name, "zyclanium", &host, &ticks, 1.0, 80, &mono(), false);
@@ -301,6 +311,25 @@ mod tests {
             !grid.painted_row(1).starts_with('─'),
             "no horizontal stratum under the spire's header"
         );
+    }
+
+    /// oQs-2: the tubruk gauge stack closes with the same hairline
+    /// stratum oQs wears (btop's thin box line), the footer below.
+    #[test]
+    fn oqs2_closes_with_the_hairline_rule() {
+        let mut grid = DiffGrid::new(24, 80);
+        let (top, budget) = paint_frame(
+            &mut grid,
+            "oQs-2",
+            &bare_lines(5, "zyclanium"),
+            Some(&bare_lines(1, "footer")[0]),
+            &mono(),
+        );
+        let _ = grid.flush();
+        assert_eq!(top, 6, "the gauge stack + rule");
+        assert_eq!(budget, 17);
+        assert!(grid.painted_row(5).starts_with('─'), "the hairline rule");
+        assert!(grid.painted_row(23).starts_with("footer"));
     }
 
     /// A tiny terminal (no room for a body plus a footer): the

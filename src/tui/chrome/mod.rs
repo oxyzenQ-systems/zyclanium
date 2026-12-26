@@ -132,6 +132,7 @@ mod tests {
             load15: Some(0.28),
             runqueue: Some((2, 8)),
             per_core: Vec::new(),
+            uptime_secs: None,
             knob: crate::tui::stats::Knob::On,
         }
     }

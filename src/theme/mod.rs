@@ -11,7 +11,7 @@
 //!                       bones): what goes where, which shapes the
 //!                       data takes — NOT what hue it wears.
 //!
-//! Colors: 8 locked palettes. Frameworks: 4 locked layouts.
+//! Colors: 8 locked palettes. Frameworks: 5 locked layouts.
 #![allow(dead_code)]
 
 /// One color palette: the accent hex + the vibe line. The hex is
@@ -78,9 +78,11 @@ pub struct Framework {
     pub layout: &'static str,
 }
 
-/// The 4 locked frameworks (oQs default; the night-zyclanium-tui-2
-/// set: the old deepsea/sci-fi/pro/boring layouts retired).
-pub const FRAMEWORKS: [Framework; 4] = [
+/// The 5 locked frameworks (oQs default; the night-zyclanium-tui-2
+/// set: the old deepsea/sci-fi/pro/boring layouts retired; oQs-2
+/// joined with night-kafe-1 - the owner's btop-style gauge stack
+/// over the same hadal tree).
+pub const FRAMEWORKS: [Framework; 5] = [
     Framework {
         name: "oQs",
         layout: "hadal: zero chrome, hairline strata, depth-of-field tree dimming (OKLab lightness by depth), micro-block bars, accent only at focal points (the default)",
@@ -96,6 +98,10 @@ pub const FRAMEWORKS: [Framework; 4] = [
     Framework {
         name: "cyberblade",
         layout: "spire: twin-spire split, the tree left (~62%), a vertical telemetry spire right with per-metric micro-strips; collapses below 100 columns",
+    },
+    Framework {
+        name: "oQs-2",
+        layout: "tubruk: btop-style gauge stack - per-core pipe gauges in columns, mem/swap bars with the tasks/load/uptime band beside, the oQs tree below",
     },
 ];
 
@@ -123,7 +129,7 @@ mod tests {
     #[test]
     fn the_locked_sets_are_complete() {
         assert_eq!(PALETTES.len(), 8);
-        assert_eq!(FRAMEWORKS.len(), 4);
+        assert_eq!(FRAMEWORKS.len(), 5);
     }
 
     #[test]
@@ -135,6 +141,11 @@ mod tests {
         // name "spaceship" rides only the framework axis now.
         assert!(palette("spaceship").is_none());
         assert!(framework("oQs").is_some());
+        assert!(framework("oQs-2").is_some(), "the fifth framework resolves");
+        // The successor keeps its own name: neither the brand mark
+        // nor the lowercase form resolves to the other.
+        assert!(framework("oQs-3").is_none());
+        assert!(framework("oqs-2").is_none(), "the brand mark keeps its Q");
     }
 
     #[test]

@@ -118,8 +118,8 @@ pub const THEME_COLORS: [&str; 8] = [
     "mono",
 ];
 
-/// The legal theme-framework names (4, the owner's locked set).
-pub const THEME_FRAMEWORKS: [&str; 4] = ["oQs", "spaceship", "focus", "cyberblade"];
+/// The legal theme-framework names (5, the owner's locked set).
+pub const THEME_FRAMEWORKS: [&str; 5] = ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"];
 
 /// The words `help <topic>` and `<topic> -h` accept (the reference's
 /// per-command doors). The default run has no word of its own, so it
@@ -418,6 +418,11 @@ mod tests {
         assert!(Cli::parse(["--theme-framework", "oQs"]).is_ok());
         assert!(Cli::parse(["--theme-framework", "focus"]).is_ok());
         assert!(Cli::parse(["--theme-framework", "cyberblade"]).is_ok());
+        assert!(Cli::parse(["--theme-framework", "oQs-2"]).is_ok());
+        // The successor's name is exact: neither the brand mark
+        // nor a lowercase form resolves to it.
+        assert!(Cli::parse(["--theme-framework", "oqs-2"]).is_err());
+        assert!(Cli::parse(["--theme-framework", "oQs-3"]).is_err());
         // The retired set refuses (the old names are gone).
         assert!(Cli::parse(["--theme-framework", "deepsea"]).is_err());
         assert!(Cli::parse(["--theme-framework", "sci-fi"]).is_err());

@@ -22,6 +22,7 @@ fn host() -> HostStats {
         load15: Some(0.28),
         runqueue: Some((2, 8)),
         per_core: Vec::new(),
+        uptime_secs: Some(200_194),
         knob: crate::tui::stats::Knob::On,
     }
 }
@@ -170,7 +171,7 @@ fn spire_wears_one_line() {
 }
 
 /// A narrow terminal drops the tail segments whole, never
-/// overlapping; every framework obeys its width.
+/// overlapping; every builder obeys its width.
 #[test]
 fn every_builder_respects_the_width() {
     for cols in [20usize, 40, 80, 120, 300] {
@@ -179,6 +180,7 @@ fn every_builder_respects_the_width() {
             orrery(&host(), &ticks(), 1.0, cols, &st(), false),
             vellum("zyclanium", &host(), &ticks(), 1.0, cols, &st(), false),
             spire("zyclanium", &host(), &ticks(), 1.0, cols, &st(), false),
+            tubruk(&host(), &ticks(), 1.0, cols, &st(), false),
         ];
         for lines in &frames {
             for line in lines {
@@ -190,4 +192,131 @@ fn every_builder_respects_the_width() {
             }
         }
     }
+}
+
+/// oQs-2 (tubruk): the btop-style gauge stack - the per-core
+/// pipe gauges in columns (column-major, btop's shape), the
+/// mem/swap bars with the tasks/load/uptime band beside, the
+/// rates row with the uptime right-anchored.
+#[test]
+fn tubruk_wears_the_gauge_stack() {
+    let mut h = host();
+    h.per_core = vec![50.0, 0.0, 25.0, 75.0, 100.0, 12.5];
+    let lines = tubruk(&h, &ticks(), 1.0, 120, &st(), false);
+    // Six cores, two columns of three (btop's column-of-four law).
+    assert_eq!(lines.len(), 6, "3 core rows + the 3-row band");
+    let zero = lines[0].text();
+    assert!(zero.contains("  0[|||···]    50%"), "{zero:?}");
+    assert!(zero.contains("  3[|||||·]    75%"), "{zero:?}");
+    let one = lines[1].text();
+    assert!(one.contains("  1[······]     0%"), "{one:?}");
+    assert!(one.contains("  4[||||||]   100%"), "{one:?}");
+    let two = lines[2].text();
+    assert!(two.contains("  2[||····]    25%"), "{two:?}");
+    assert!(two.contains("  5[|·····]    12%"), "{two:?}");
+    // The band: bars left, info right-anchored on the edge.
+    let mem = lines[3].text();
+    assert!(mem.starts_with("Mem["), "{mem:?}");
+    assert!(mem.contains("41%"), "{mem:?}");
+    assert!(mem.ends_with("Tasks: 8, 2 running"), "{mem:?}");
+    let swp = lines[4].text();
+    assert!(swp.starts_with("Swp["), "{swp:?}");
+    assert!(swp.ends_with("Load average: 0.42 0.31 0.28"), "{swp:?}");
+    let rates = lines[5].text();
+    assert!(rates.contains("pg 3/s"), "{rates:?}");
+    assert!(rates.contains("io 3.4MB/s"), "{rates:?}");
+    assert!(rates.ends_with("Uptime: 2 days, 07:36:34"), "{rates:?}");
+}
+
+/// The tubruk precision law: the byte pairs on the bars, the
+/// exact rates, the one-decimal core percents.
+#[test]
+fn tubruk_precision_carries_the_exact_counters() {
+    let mut h = host();
+    h.per_core = vec![50.0, 0.0];
+    let lines = tubruk(&h, &ticks(), 1.0, 160, &st(), true);
+    let zero = lines[0].text();
+    assert!(zero.contains("  0[|||···]  50.0%"), "{zero:?}");
+    let mem = lines[2].text();
+    assert!(mem.contains("2.3GB/4.0GB"), "{mem:?}");
+    let swp = lines[3].text();
+    assert!(swp.contains("500.0MB/4.0GB"), "{swp:?}");
+    let rates = lines[4].text();
+    assert!(rates.contains("pg 3 pages/s"), "{rates:?}");
+    assert!(rates.contains("io 3400000B/s"), "{rates:?}");
+}
+
+/// The first sample (no interval yet) dashes the grid; the bars
+/// and the band still ride under it.
+#[test]
+fn tubruk_first_sample_dashes_the_grid() {
+    let lines = tubruk(&host(), &ticks(), 1.0, 120, &st(), false);
+    assert_eq!(lines[0].text(), "cores -", "the honest dash");
+    assert!(lines[1].text().starts_with("Mem["), "the band rides");
+    assert_eq!(lines.len(), 4);
+}
+
+/// Past the row cap (32+ cores at 80 columns) the grid collapses
+/// to the count, the hottest, the average micro-bar.
+#[test]
+fn tubruk_collapses_the_huge_core_counts() {
+    let mut h = host();
+    h.per_core = vec![50.0; 33];
+    let lines = tubruk(&h, &ticks(), 1.0, 80, &st(), false);
+    assert_eq!(lines.len(), 4, "the summary + the 3-row band");
+    let summary = lines[0].text();
+    assert!(summary.starts_with("cores 33 hot 50% "), "{summary:?}");
+    assert!(summary.contains('\u{25b0}'), "the micro-bar rides");
+    assert!(summary.contains('\u{25b1}'));
+}
+
+/// Under 24 columns the stack degrades to the compact metric
+/// line (the resize law); a mid-width terminal stacks the band
+/// under the bars instead of anchoring it beside them.
+#[test]
+fn tubruk_degrades_and_stacks_by_width() {
+    let narrow = tubruk(&host(), &ticks(), 1.0, 20, &st(), false);
+    assert_eq!(narrow.len(), 1, "the compact line");
+    assert!(
+        narrow[0].text().contains("cpu 23%"),
+        "{:?}",
+        narrow[0].text()
+    );
+
+    let mut h = host();
+    h.per_core = vec![50.0, 25.0];
+    let stacked = tubruk(&h, &ticks(), 1.0, 40, &st(), false);
+    // 2 core rows + bars + rates + the three info rows, stacked.
+    assert_eq!(stacked.len(), 8, "{:?}", stacked.len());
+    assert!(stacked[2].text().starts_with("Mem["));
+    assert!(stacked[3].text().starts_with("Swp["));
+    assert!(stacked[4].text().contains("pg 3/s"), "the rates row");
+    assert!(
+        stacked[5].text().contains("Tasks: 8, 2 running"),
+        "{:?}",
+        stacked[5].text()
+    );
+    assert!(stacked[6].text().contains("Load average:"), "the load row");
+    assert!(stacked[7].text().contains("Uptime: 2 days, 07:36:34"));
+}
+
+/// The uptime clock: btop's shape over a day, the plain clock
+/// under it, the singular day.
+#[test]
+fn tubruks_uptime_clock_writes_btops_shape() {
+    let mut h = host();
+    h.uptime_secs = Some(86_401);
+    let lines = tubruk(&h, &ticks(), 1.0, 120, &st(), false);
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.text().contains("Uptime: 1 day, 00:00:01")),
+        "the singular day"
+    );
+    h.uptime_secs = Some(27_394);
+    let lines = tubruk(&h, &ticks(), 1.0, 120, &st(), false);
+    assert!(
+        lines.iter().any(|l| l.text().contains("Uptime: 07:36:34")),
+        "under a day: the clock alone"
+    );
 }

@@ -123,8 +123,9 @@ the lowercase law's brand exception):
 | 7 | `deepsea` | `#38bdf8` | deep blue |
 | 8 | `mono` | `#d4d4d8` | greyscale |
 
-The 4 locked frameworks (source of truth `src/theme/mod.rs`,
-`FRAMEWORKS`; default `oQs`; the night-zyclanium-tui-2 set):
+The 5 locked frameworks (source of truth `src/theme/mod.rs`,
+`FRAMEWORKS`; default `oQs`; the night-zyclanium-tui-2 set, oQs-2
+joined with night-kafe-1):
 
 | # | Framework | Layout metaphor |
 |---|---|---|
@@ -132,6 +133,7 @@ The 4 locked frameworks (source of truth `src/theme/mod.rs`,
 | 2 | `spaceship` | orrery: radial arc gauges for CPU/MEM, satellites for load/runqueue/page/block/loss, per-core orbit segments, table below |
 | 3 | `focus` | vellum: editorial ledger, double-rule masthead, hairline gauges over baselines, right-aligned numbers, no block bars |
 | 4 | `cyberblade` | spire: twin-spire split, the tree left (~62%), a vertical telemetry spire right; collapses below 100 columns |
+| 5 | `oQs-2` | tubruk: btop-style gauge stack - per-core pipe gauges in columns, mem/swap bars with the tasks/load/uptime band beside, the oQs tree below |
 
 An unknown name on either axis is a usage error (exit 2) that names
 the token and the near-miss.

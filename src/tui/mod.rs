@@ -101,7 +101,7 @@ impl TuiState {
         crate::theme::PALETTES[self.palette_index].name
     }
 
-    /// Cycle the framework (the `f` key): wraps around the 4
+    /// Cycle the framework (the `f` key): wraps around the 5
     /// locked frameworks, session-only (the body's shape changes
     /// with it - the view the loop renders reads this name).
     pub fn cycle_framework(&mut self) -> &'static str {
@@ -143,14 +143,15 @@ mod tests {
     }
 
     #[test]
-    fn the_f_key_cycles_all_four_and_wraps() {
+    fn the_f_key_cycles_all_five_and_wraps() {
         let mut s = TuiState::new(24, 80);
         let mut seen = Vec::new();
-        for _ in 0..4 {
+        for _ in 0..5 {
             seen.push(s.cycle_framework());
         }
-        assert_eq!(seen.len(), 4, "one lap names each framework once");
+        assert_eq!(seen.len(), 5, "one lap names each framework once");
         assert_eq!(seen[0], "spaceship", "first press leaves oQs");
+        assert_eq!(seen[3], "oQs-2", "the gauge stack rides the lap's last leg");
         let names: Vec<&str> = crate::theme::FRAMEWORKS.iter().map(|f| f.name).collect();
         assert!(seen.iter().all(|n| names.contains(n)));
         assert_eq!(s.framework(), "oQs", "the lap wraps home");

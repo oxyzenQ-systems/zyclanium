@@ -109,6 +109,9 @@ pub struct HostStats {
     /// kernel's cpu0..cpuN order (empty on the first sample: no
     /// interval to diff yet - the ribbons render the honest dash).
     pub per_core: Vec<f64>,
+    /// The host's uptime, whole seconds (None: /proc/uptime would
+    /// not answer - the honest dash, never a guess).
+    pub uptime_secs: Option<u64>,
     pub knob: Knob,
 }
 
@@ -211,6 +214,14 @@ pub fn parse_loadavg(text: &str) -> Option<(f64, f64, f64, (u32, u32))> {
     Some((l1, l5, l15, (running.parse().ok()?, total.parse().ok()?)))
 }
 
+/// Parse /proc/uptime: the first field as whole seconds (the idle
+/// column is the machine's, not a session's - not carried).
+pub fn parse_uptime(text: &str) -> Option<u64> {
+    let first = text.split_whitespace().next()?;
+    let secs: f64 = first.parse().ok()?;
+    Some(secs as u64)
+}
+
 /// The sampler: the previous /proc/stat samples ride inside (the
 /// aggregate AND the per-core lines), so every call answers the
 /// interval's delta.
@@ -303,6 +314,9 @@ impl Sampler {
         let load = std::fs::read_to_string("/proc/loadavg")
             .ok()
             .and_then(|t| parse_loadavg(&t));
+        let uptime_secs = std::fs::read_to_string("/proc/uptime")
+            .ok()
+            .and_then(|t| parse_uptime(&t));
         HostStats {
             cpu_pct,
             mem_pct,
@@ -314,6 +328,7 @@ impl Sampler {
             load15: load.map(|l| l.2),
             runqueue: load.map(|l| l.3),
             per_core,
+            uptime_secs,
             knob: read_knob(),
         }
     }
@@ -362,6 +377,11 @@ mod tests {
         let (l1, l5, l15, rq) = parse_loadavg("0.42 0.31 0.28 2/8 1234\n").unwrap();
         assert_eq!((l1, l5, l15), (0.42, 0.31, 0.28));
         assert_eq!(rq, (2, 8));
+        // uptime: the first field only, floored to whole seconds.
+        assert_eq!(parse_uptime("200000.45 400000.90\n"), Some(200_000));
+        assert_eq!(parse_uptime("59.99 119.98\n"), Some(59));
+        assert_eq!(parse_uptime("junk"), None, "no number: no guess");
+        assert_eq!(parse_uptime(""), None, "empty: no guess");
         assert_eq!(knob_of("1\n"), Knob::On);
         assert_eq!(knob_of("0\n"), Knob::Off);
         assert_eq!(knob_of("junk"), Knob::Absent);

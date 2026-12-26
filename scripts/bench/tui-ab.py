@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # PLATFORM: UNIX-only (Linux). zyclanium is a Linux-only tool.
 #
-# THE TUI A/B BENCH (night-zyclanium-tui-2): the four locked
+# THE TUI A/B BENCH (night-zyclanium-tui-2): the five locked
 # frameworks measured on a real pty, one window each, the same
 # synthetic estate. One 10-second window per framework (the
 # owner's A/B law), the session cycled with the f key between
@@ -60,7 +60,7 @@ from pathlib import Path
 
 PROBE = "ZYCLANIUM_PTY_PROBE"
 ROWS, COLS = 24, 80
-FRAMEWORKS = ["oQs", "spaceship", "focus", "cyberblade"]
+FRAMEWORKS = ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"]
 
 
 def find_test_binary() -> Path:

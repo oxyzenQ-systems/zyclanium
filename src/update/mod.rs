@@ -4,7 +4,9 @@
 //! --check-update: the ONE outbound surface zyclanium carries.
 //! A plain-HTTP client over std's TcpStream (no HTTP crate, no
 //! TLS stack - the skinny-diet law): one time-boxed exchange with
-//! the release host, then an answer in words. The contract:
+//! the release host, then the branded Update Check report (the
+//! zyntralium layout - the banner frame, then the Current / Latest /
+//! Status / Source field rows). The contract:
 //!
 //!   - REFUSED AS ROOT: a release check needs no privilege, so a
 //!     root invocation (a `sudo` still in the shell) refuses with
@@ -32,6 +34,7 @@ use std::time::Duration;
 use crate::cli::Cli;
 use crate::error::{Error, Result};
 use crate::jobj;
+use crate::output::{banner, field, ok_bold_out, println_safe, warn_bold_out};
 
 /// The release host: the latest-release record of the project.
 pub const RELEASE_URL: &str =
@@ -95,16 +98,31 @@ pub fn check_update(cli: &Cli) -> Result<i32> {
         );
         return Ok(0);
     }
-    match &verdict {
-        Verdict::UpToDate { latest } => {
-            println!("check-update: this build {this} is the latest release ({latest})");
-        }
-        Verdict::UpdateAvailable { latest } => {
-            println!("check-update: update available - this build {this}, latest {latest}");
-            println!("check-update: {url}");
-        }
+    for line in report(&verdict, &url) {
+        println_safe(&line);
     }
     Ok(0)
+}
+
+/// The human report (the zyntralium Update Check layout): the family
+/// banner frame, then the field rows - Current, Latest, Status (the
+/// semantic ink: bold green up to date, bold yellow update available),
+/// Source (the effective URL, the env override included). Returned as
+/// plain bytes, one line per String - the ink wrappers render
+/// identity in Mono and NO_COLOR, so the tests pin the exact surface.
+fn report(verdict: &Verdict, url: &str) -> Vec<String> {
+    let (latest, status_line) = match verdict {
+        Verdict::UpToDate { latest } => (latest, ok_bold_out("up to date")),
+        Verdict::UpdateAvailable { latest } => (latest, warn_bold_out("update available")),
+    };
+    vec![
+        banner("zyclanium Update Check"),
+        String::new(),
+        field("Current:", crate::info::VERSION),
+        field("Latest:", latest),
+        field("Status:", &status_line),
+        field("Source:", url),
+    ]
 }
 
 /// One parsed URL: scheme, host, port, path.
@@ -540,5 +558,37 @@ mod tests {
         assert_eq!(version_from_body("\n  2.0.0\n").unwrap(), "2.0.0");
         assert!(version_from_body("").is_err());
         assert!(version_from_body("nightly").is_err());
+    }
+
+    /// The human report: the branded Update Check layout - the banner
+    /// frame, the blank, the Current / Latest / Status / Source rows
+    /// (the field geometry, the value column at 14), the status ink
+    /// an identity in the Mono test build.
+    #[test]
+    fn the_human_report_is_the_branded_update_check_layout() {
+        let url = "http://api.github.com/repos/oxyzenQ-systems/zyclanium/releases/latest";
+        let lines = report(
+            &Verdict::UpToDate {
+                latest: "2.0.0".to_string(),
+            },
+            url,
+        );
+        assert_eq!(lines[0], "━━━ zyclanium Update Check ━━━");
+        assert_eq!(lines[1], "");
+        assert_eq!(
+            lines[2],
+            format!("  {:<11} {}", "Current:", crate::info::VERSION)
+        );
+        assert_eq!(lines[3], "  Latest:     2.0.0");
+        assert_eq!(lines[4], "  Status:     up to date");
+        assert_eq!(lines[5], format!("  {:<11} {}", "Source:", url));
+        let newer = report(
+            &Verdict::UpdateAvailable {
+                latest: "2.0.1".to_string(),
+            },
+            "http://h/x",
+        );
+        assert_eq!(newer[4], "  Status:     update available");
+        assert_eq!(newer[5], "  Source:     http://h/x");
     }
 }

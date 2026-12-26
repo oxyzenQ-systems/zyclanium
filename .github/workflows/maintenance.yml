@@ -124,20 +124,31 @@ jobs:
           # supersede a same-day lane that already exists
           git push origin --delete "${BRANCH}" 2>/dev/null || true
           git checkout -B "${BRANCH}"
-          # exact-path staging (never git add -A)
+          # exact-path staging (never git add -A); the path list is
+          # space-safe by the tree law (no tracked name carries a space)
+          # shellcheck disable=SC2046 # word splitting is the path list
           git add $(git diff --name-only --cached || true)
+          # shellcheck disable=SC2046 # word splitting is the path list
           git diff --cached --name-only | grep -q . || git add $(git diff --name-only)
-          git commit -m "chore: weekly dependency update" \
-            -m "Dragon Guard sweep: every committed Cargo.lock refreshed via scripts/dev/update-deps.sh; the AXP1-ZnQ sentinel arbitrated pre/post and the scope lock held the diff to lockfiles."
+          DG_NOTE="Dragon Guard sweep: every committed Cargo.lock refreshed"
+          DG_NOTE="${DG_NOTE} via scripts/dev/update-deps.sh; the AXP1-ZnQ"
+          DG_NOTE="${DG_NOTE} sentinel arbitrated pre/post and the scope"
+          DG_NOTE="${DG_NOTE} lock held the diff to lockfiles."
+          git commit -m "chore: weekly dependency update" -m "${DG_NOTE}"
           git fetch origin main && git rebase origin/main
           git push origin "${BRANCH}"
+          DG_BODY="The Dragon Guard weekly sweep (scheduled or dispatched)."
+          DG_BODY="${DG_BODY} Lockfiles only - the scope lock enforced it at"
+          DG_BODY="${DG_BODY} the diff. The AXP1-ZnQ verdict rides the run"
+          DG_BODY="${DG_BODY} summary."
           gh pr create --head "${BRANCH}" --base main \
             --title "chore: weekly dependency update" \
-            --body "The Dragon Guard weekly sweep (scheduled or dispatched). Lockfiles only - the scope lock enforced it at the diff. The AXP1-ZnQ verdict rides the run summary."
+            --body "${DG_BODY}"
           # the job token fires no events on push: dispatch the CI lane
           # onto the branch so the required check reports on the PR head
           gh workflow run ci.yml --ref "${BRANCH}" || \
-            echo "::warning::could not dispatch ci.yml onto ${BRANCH} - the lane-watchdog falls back to the base-gate dispatch"
+            echo "::warning::could not dispatch ci.yml onto ${BRANCH}" \
+              "- the lane-watchdog falls back to the base-gate dispatch"
           # arm server-side auto-merge (rebase); a refusal is a warning
           # - the post-ship witness owns the merge as the fallback
           pr_number=$(gh pr view --json number -q .number)

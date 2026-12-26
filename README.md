@@ -119,8 +119,8 @@ end-to-end with one probe:
   recovery for a terminal a dead TUI left broken.
 - `./scripts/build.sh package` - the release package lane: build
   under the HEAD commit's SOURCE_DATE_EPOCH, prove the eBPF
-  object's two-route byte-identity, stage the flat tarball (binary
-  + LICENSE + README + proof pack), write SHA-512 + SHAKE256
+  object's two-route byte-identity, stage the flat tarball (binary +
+  LICENSE + README + proof pack), write SHA-512 + SHAKE256
   checksums, detach-sign with GPG when key material exists
   (checksums-only otherwise, never a silent skip), self-verify the
   extraction. one recipe, two entry points (local and CI).
@@ -204,11 +204,10 @@ install -Dm755 zyclanium ~/.local/bin/zyclanium
 
 The flat tarball carries the static musl binary (runs on any
 amd64 Linux with the x86-64-v3 baseline and kernel 5.15+),
-LICENSE, README.md, and `proof/`
-- the package manifest (git sha, SOURCE_DATE_EPOCH, toolchain
-pins, binary sha512, the eBPF object sha256), the claims ledger,
-and the two-route byte-identity record. See
-[Release Verification](#release-verification).
+LICENSE, README.md, and `proof/` - the package manifest (git
+sha, SOURCE_DATE_EPOCH, toolchain pins, binary sha512, the eBPF
+object sha256), the claims ledger, and the two-route byte-identity
+record. See [Release Verification](#release-verification).
 
 ### Install from crates.io
 

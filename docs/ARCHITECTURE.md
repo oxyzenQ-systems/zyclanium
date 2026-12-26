@@ -212,12 +212,13 @@ that is untested and labeled as such.
 
 ## the theme axes (the renderers and the interactive loop)
 
---theme-colors is the skin (8 locked palettes, spaceship
-#a855f7 default). --theme-framework is the bones (5 locked
-layouts, deepsea default). the two axes are independent: any
-palette rides any framework.
+--theme-colors is the skin (8 locked palettes, spaceship #a855f7
+default). --theme-framework is the bones (5 locked layouts,
+deepsea default). the two axes are independent: any palette
+rides any framework.
 
 the render stack, all in-tree, no crossterm/ratatui:
+
 - src/tui/render.rs - the diff renderer: cell-grid double
   buffer, dirty map, jump-only-delta emitter, SGR cache, the
   idle skip (a repeat frame emits zero bytes - unit-pinned);

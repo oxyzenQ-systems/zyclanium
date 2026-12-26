@@ -1,5 +1,7 @@
-# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
-# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+<!--
+  SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+  SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
+-->
 
 # ai agents: read this first
 
@@ -21,9 +23,9 @@ write a single line, read docs/RULES.md; the short form:
    ratatui are BANNED. the CLI parser is hand-rolled, the JSON
    writer is hand-rolled, the terminal layer is custom.
 5. commit law: one task = one commit, message starts with
-   `Internal research: ` + pure English, ends with the maintainer
-   `Signed-off-by` trailer. versions and tags are owner-owned:
-   never bump, never tag, never publish.
+   `Internal research:` (one space after the colon) + pure English,
+   ends with the maintainer `Signed-off-by` trailer. versions and
+   tags are owner-owned: never bump, never tag, never publish.
 6. honesty law: never claim something works that was not verified
    by a real command. unimplemented surfaces exit non-zero with an
    honest refusal, never a silent no-op. no fabricated checksums,

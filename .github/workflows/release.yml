@@ -56,7 +56,8 @@ jobs:
           VERSION="${TAG#v}"
           CARGO_VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
           if [ "${VERSION}" != "${CARGO_VERSION}" ]; then
-            echo "release refused: tag says ${VERSION} but Cargo.toml says ${CARGO_VERSION} - bump them together (the owner owns bumps)" >&2
+            echo "release refused: tag says ${VERSION} but Cargo.toml says ${CARGO_VERSION}" \
+              "- bump them together (the owner owns bumps)" >&2
             exit 1
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"

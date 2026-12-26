@@ -21,8 +21,8 @@ with zyclanium's own (much skinnier) truth.
 - 26 locked crates in the root Cargo.lock, 28 in the nested ebpf
   lock - zero from the banned family in either
 - the CLI parser is hand-rolled (`src/cli/`), the JSON lane is
-  hand-written (`src/json/`), the terminal layer is custom termios
-  + ANSI (`src/terminal/`) - the crates a normal tool would lean on
+  hand-written (`src/json/`), the terminal layer is custom termios +
+  ANSI (`src/terminal/`) - the crates a normal tool would lean on
   are absent by design, not by oversight
 
 ## the audited dependency table

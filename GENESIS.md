@@ -4,7 +4,7 @@
 # genesis
 
 zyclanium began as the successor of lyvoxa (archived:
-https://github.com/oxyzenQ/lyvoxa): the same read-only posture,
+<https://github.com/oxyzenQ/lyvoxa>): the same read-only posture,
 rebuilt on a pure-Rust eBPF core. the repository you are reading
 was created by the owner, rezky_nightky (oxyzenQ), on 2026-12-24,
 initial commit b1a859f (LICENSE + .gitignore).

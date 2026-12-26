@@ -1,5 +1,7 @@
----
-extends: default
+yaml-files:
+  - '*.yml'
+  - '*.yaml'
+
 rules:
   document-start: disable
   truthy:

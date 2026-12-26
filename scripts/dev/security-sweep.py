@@ -71,8 +71,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SWEEP_DIR = Path(
-    os.environ.get("ZYLAXION_SWEEP_DIR")
-    or Path(tempfile.gettempdir()) / "zyclanium-security-sweep"
+    os.environ.get("ZYLAXION_SWEEP_DIR") or Path(tempfile.gettempdir()) / "zyclanium-security-sweep"
 )
 PRE_DIR = SWEEP_DIR / "pre"
 POST_DIR = SWEEP_DIR / "post"
@@ -175,14 +174,8 @@ def parse_sweep(lockfile: str, doc: dict) -> LockSweep:
         advisory = as_dict(item.get("advisory"))
         package = as_dict(item.get("package"))
         patched = tuple(
-            str(v)
-            for v in walk_list(item, "versions", "patched")
-            if isinstance(v, str)
-        ) or tuple(
-            str(v)
-            for v in as_list(advisory.get("patched"))
-            if isinstance(v, str)
-        )
+            str(v) for v in walk_list(item, "versions", "patched") if isinstance(v, str)
+        ) or tuple(str(v) for v in as_list(advisory.get("patched")) if isinstance(v, str))
         vulns.append(
             Vuln(
                 lockfile=lockfile,
@@ -400,7 +393,7 @@ def classify(
             continue
         post_ids = {v.advisory_id for v in post_sweep.vulns}
         pre_sweep = pre.get(lock)
-        for vuln in (pre_sweep.vulns if pre_sweep else []):
+        for vuln in pre_sweep.vulns if pre_sweep else []:
             if vuln.advisory_id in post_ids:
                 continue
             now = post_versions.get(lock, {}).get(vuln.package, [])
@@ -484,7 +477,6 @@ def cmd_post() -> int:
     post_vulns = [v for sweep in post_list for v in sweep.vulns]
     post_warnings = [w for sweep in post_list for w in sweep.warnings]
     post_errors = [sweep for sweep in post_list if sweep.error]
-    pre_errors = [sweep for sweep in pre.values() if sweep.error]
     fixed = classify(pre, post, locks)
 
     red = bool(post_vulns or post_warnings or post_errors)
@@ -523,9 +515,11 @@ def cmd_post() -> int:
             f"::error::AXP1-ZnQ: {sweep.lockfile} - {sweep.error} - "
             "a scanner that cannot run fails the lane, never passes it"
         )
-    print(f"{ECHO} fixed this run: {len(fixed)}; remaining findings: "
-          f"{len(post_vulns)} vulnerability(ies), {len(post_warnings)} warning(s), "
-          f"{len(post_errors)} scan error(s)")
+    print(
+        f"{ECHO} fixed this run: {len(fixed)}; remaining findings: "
+        f"{len(post_vulns)} vulnerability(ies), {len(post_warnings)} warning(s), "
+        f"{len(post_errors)} scan error(s)"
+    )
     print(f"{ECHO} verdict: {'RED - CALL THE OWNER' if red else 'GREEN'}")
     return 0
 
@@ -538,7 +532,9 @@ def build_report(
     red: bool,
 ) -> str:
     lines: list[str] = []
-    lines.append("## AXP1-ZnQ (Architect's eXecution Protocol 1) - the Sunday supply-chain sentinel (night-solid-defense-1)")
+    lines.append(
+        "## AXP1-ZnQ (Architect's eXecution Protocol 1) - the Sunday supply-chain sentinel (night-solid-defense-1)"
+    )
     lines.append("")
     lines.append(
         f"Swept {len(locks)} tracked lockfile(s): {', '.join(f'`{lock}`' for lock in locks)}."
@@ -581,13 +577,9 @@ def build_report(
             ]
             for f in fixed
         ]
-        lines += markdown_table(
-            ["lockfile", "package", "was", "now", "advisory", "title"], rows
-        )
+        lines += markdown_table(["lockfile", "package", "was", "now", "advisory", "title"], rows)
     else:
-        lines.append(
-            "None - the pre-update tree carried no advisory an in-range bump could clear."
-        )
+        lines.append("None - the pre-update tree carried no advisory an in-range bump could clear.")
     lines.append("")
 
     lines.append(f"### CALL THE OWNER ({len(post_vulns)} dangerous dependency finding(s))")
@@ -619,14 +611,14 @@ def build_report(
             [w.lockfile, f"{w.package} {w.version}", w.kind, w.advisory_id, w.title]
             for w in post_warnings
         ]
-        lines += markdown_table(
-            ["lockfile", "package version", "kind", "advisory", "title"], rows
-        )
+        lines += markdown_table(["lockfile", "package version", "kind", "advisory", "title"], rows)
     else:
         lines.append("None.")
     lines.append("")
 
-    lines.append(f"### Scan errors ({len(post_errors)} - a scanner that cannot run is a red verdict)")
+    lines.append(
+        f"### Scan errors ({len(post_errors)} - a scanner that cannot run is a red verdict)"
+    )
     lines.append("")
     if post_errors:
         rows = [[sweep.lockfile, sweep.error or ""] for sweep in post_errors]

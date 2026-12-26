@@ -109,6 +109,7 @@ SUITE_TABLE = {
 def suite_packages_url(pocket, base=ARCHIVE_DIST):
     return f"{base}{pocket}/main/binary-amd64/Packages.gz"
 
+
 # iproute2 for the loopback bring-up, jq for the typed JSON law.
 ROOT_PACKAGES = ["iproute2", "jq"]
 
@@ -488,14 +489,16 @@ def fetch_suite_kernel(cache, suite):
         )
     cands.sort()
     abi, name, meta = cands[-1]
-    note = entry.get(
-        "resolver_note", "the {pocket} GA release-day kernel"
-    ).format(pocket=entry["pocket"])
+    note = entry.get("resolver_note", "the {pocket} GA release-day kernel").format(
+        pocket=entry["pocket"]
+    )
     say(f"{suite} kernel: {name} ({meta['version']}, {note})")
     deb_path = os.path.join(cache, f"{name}.deb")
     if not _intact_deb(deb_path):
         say(f"downloading {os.path.basename(meta['filename'])}...")
-        download_atomic(entry.get("pool_base", ARCHIVE_POOL) + meta["filename"], deb_path, timeout=900)
+        download_atomic(
+            entry.get("pool_base", ARCHIVE_POOL) + meta["filename"], deb_path, timeout=900
+        )
     with open(deb_path, "rb") as fh:
         data = deb_data_tar(fh.read())
     with open(out, "wb") as fh:
@@ -544,7 +547,7 @@ def fetch_mainline_kernel(cache, suite):
             "different kernel under the suite's name"
         )
     deb = debs[0]
-    version = deb[len("amd64/linux-image-unsigned-"):].split("-generic_")[0]
+    version = deb[len("amd64/linux-image-unsigned-") :].split("-generic_")[0]
     if not version.startswith(entry["version_prefix"]):
         raise SystemExit(
             f"the pinned mainline deb {deb} does not carry the "
@@ -814,8 +817,7 @@ def self_test():
     # modules, arm64 flavors, and rc builds never match).
     mainline = SUITE_TABLE["mainline-7.4"]
     pinned = mainline["pkg_re"].search(
-        'href="amd64/linux-image-unsigned-7.4.0-070400-generic_'
-        '7.4.0-070400.202612202132_amd64.deb"'
+        'href="amd64/linux-image-unsigned-7.4.0-070400-generic_7.4.0-070400.202612202132_amd64.deb"'
     )
     check(
         "mainline-7.4 regex matches the pinned GA build's image deb",
@@ -824,12 +826,10 @@ def self_test():
     check(
         "mainline-7.4 regex rejects headers, modules, and foreign flavors",
         not mainline["pkg_re"].search(
-            'href="amd64/linux-headers-7.4.0-070400-generic_'
-            '7.4.0-070400.202612202132_amd64.deb"'
+            'href="amd64/linux-headers-7.4.0-070400-generic_7.4.0-070400.202612202132_amd64.deb"'
         )
         and not mainline["pkg_re"].search(
-            'href="amd64/linux-modules-7.4.0-070400-generic_'
-            '7.4.0-070400.202612202132_amd64.deb"'
+            'href="amd64/linux-modules-7.4.0-070400-generic_7.4.0-070400.202612202132_amd64.deb"'
         )
         and not mainline["pkg_re"].search(
             'href="arm64/linux-image-unsigned-7.4.0-070400-generic_'
@@ -952,11 +952,16 @@ def main():
     i.add_argument("--init", required=True)
     i.add_argument("--payload", default=None)
     i.add_argument(
-        "--lane", choices=["floor", "arbitrary"], default=None,
+        "--lane",
+        choices=["floor", "arbitrary"],
+        default=None,
         help="the lane marker packed at .sandbox/lane (absent = floor)",
     )
     i.add_argument(
-        "--extra", action="append", default=[], metavar="HOST:GUEST",
+        "--extra",
+        action="append",
+        default=[],
+        metavar="HOST:GUEST",
         help="overlay one host file into the image (repeatable, GUEST "
         "is relative to /; executable bits ride the host file)",
     )
@@ -970,8 +975,13 @@ def main():
         print(fetch_suite_kernel(args.cache, args.suite))
         return 0
     build_initrd(
-        args.cache, args.repo, args.binary, args.init, args.payload,
-        args.lane, args.extra,
+        args.cache,
+        args.repo,
+        args.binary,
+        args.init,
+        args.payload,
+        args.lane,
+        args.extra,
     )
     return 0
 

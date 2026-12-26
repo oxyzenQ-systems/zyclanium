@@ -33,5 +33,32 @@ jobs:
           git log --oneline -1
       - name: Harden DNS (the poisoned-resolver defense)
         uses: ./.github/actions/harden-dns
+      - name: Install shellcheck (pinned v0.10.0)
+        # actionlint's embedded shellcheck lane runs when the binary
+        # is on PATH: the workflow run-blocks get the same static
+        # analysis locally and in CI.
+        run: |
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 --retry-max-time 300 --connect-timeout 15 \
+            -o /tmp/shellcheck.tar.xz \
+            https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.linux.x86_64.tar.xz
+          tar -xf /tmp/shellcheck.tar.xz -C /tmp
+          sudo install -m755 /tmp/shellcheck-v0.10.0/shellcheck /usr/local/bin/shellcheck
+          shellcheck --version | head -2
+      - name: Install yamllint, codespell, actionlint, ruff (pinned)
+        run: |
+          python3 -m pip install --user yamllint==1.38.0 codespell==2.4.3 ruff==0.16.8
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 --retry-max-time 300 --connect-timeout 15 \
+            -o /tmp/actionlint.tgz \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
+          tar -xzf /tmp/actionlint.tgz -C /tmp actionlint
+          sudo install -m755 /tmp/actionlint /usr/local/bin/actionlint
+          yamllint --version
+          codespell --version
+          actionlint --version
+          ruff --version
+      - name: Install markdownlint-cli2 (pinned v0.18.1)
+        run: |
+          npm install -g markdownlint-cli2@0.18.1
+          markdownlint-cli2 --version
       - name: Run
         run: bash scripts/gate-keepers.sh

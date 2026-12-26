@@ -28,13 +28,21 @@ ROOT = os.environ.get("HARNESS_CHECK_ROOT") or os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 )
 
-INCLUDE = re.compile(
-    r'#\[path\s*=\s*"([^"]+)"\]\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;'
-)
+INCLUDE = re.compile(r'#\[path\s*=\s*"([^"]+)"\]\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;')
 PUB_ITEM = r"^\s*pub(?:\([^)]*\))?\s+(?:const|fn|struct|enum|mod|type|static|trait)\s+{item}\b"
 
 # A harness unit: its own source files, and the includes read from them.
-UNITS = [("proofs", ["proofs/src"]), ("fuzz", [f"fuzz/fuzz_targets/{f}" for f in sorted(os.listdir(os.path.join(ROOT, "fuzz/fuzz_targets"))) if f.endswith(".rs")])]
+UNITS = [
+    ("proofs", ["proofs/src"]),
+    (
+        "fuzz",
+        [
+            f"fuzz/fuzz_targets/{f}"
+            for f in sorted(os.listdir(os.path.join(ROOT, "fuzz/fuzz_targets")))
+            if f.endswith(".rs")
+        ],
+    ),
+]
 
 
 def read(rel):
@@ -59,7 +67,9 @@ def source_files(directory):
 bad = 0
 checked = 0
 for unit, dirs in UNITS:
-    files = [f for d in dirs for f in (source_files(d) if os.path.isdir(os.path.join(ROOT, d)) else [d])]
+    files = [
+        f for d in dirs for f in (source_files(d) if os.path.isdir(os.path.join(ROOT, d)) else [d])
+    ]
     files = [f for f in files if os.path.isfile(os.path.join(ROOT, f))]
     modules = {}
     for f in files:

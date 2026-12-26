@@ -34,8 +34,7 @@ readiness lane: on every `v*` tag it asserts the inventory and runs
 `cargo publish --dry-run --locked` - it never uploads. The manual
 upload steps live in [PUBLISH-CHECKLIST.md](PUBLISH-CHECKLIST.md).
 
-## Q3 - Why do the commits read "Internal research: ..." instead of
-conventional commits (feat:/fix:)?
+## Q3 - Why do the commits read "Internal research: ..." instead of conventional commits (feat:/fix:)?
 
 Because this repository is a research workspace, not a product
 backlog: every task is an experiment with a verdict, and the prefix

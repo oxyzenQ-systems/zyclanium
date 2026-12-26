@@ -38,48 +38,51 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BIN_ENV = os.environ.get("ZYCLANIUM_BIN")
-BINARY = Path(BIN_ENV) if BIN_ENV else (
-    REPO_ROOT / "target/x86_64-unknown-linux-musl/release/zyclanium")
+BINARY = (
+    Path(BIN_ENV) if BIN_ENV else (REPO_ROOT / "target/x86_64-unknown-linux-musl/release/zyclanium")
+)
 if not BINARY.exists():
     BINARY = REPO_ROOT / "target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium"
 
 # The bounds (see each row's provenance comment).
-COLD_START_MS_MAX = 30        # calibrated on the sandbox 5.10.134 host,
-                              # 2026-12-24: 14ms cold; 2x headroom
-WARM_START_MS_P95_MAX = 25    # calibrated 2026-12-24: 6ms warm p95
-PEAK_RSS_KB_MAX = 16384       # the family's <16 MB contract row; the
-                              # measured peak is 10.3 MB (sandbox 5.10,
-                              # 2026-12-24) - the bound keeps the family
-                              # contract while holding across runners
-LEAK_SLOPE_KB_MAX = 256       # RSS growth across K=8 status runs; a
-                              # leak shows as slope, not jitter
-THROUGHPUT_MIN_SPS = 30       # sig one-shots per second floor (the
-                              # sandbox calibrates ~180/s; the CI
-                              # runner floor is set at the measured
-                              # slowest hosted run, not this host)
+COLD_START_MS_MAX = 30  # calibrated on the sandbox 5.10.134 host,
+# 2026-12-24: 14ms cold; 2x headroom
+WARM_START_MS_P95_MAX = 25  # calibrated 2026-12-24: 6ms warm p95
+PEAK_RSS_KB_MAX = 16384  # the family's <16 MB contract row; the
+# measured peak is 10.3 MB (sandbox 5.10,
+# 2026-12-24) - the bound keeps the family
+# contract while holding across runners
+LEAK_SLOPE_KB_MAX = 256  # RSS growth across K=8 status runs; a
+# leak shows as slope, not jitter
+THROUGHPUT_MIN_SPS = 30  # sig one-shots per second floor (the
+# sandbox calibrates ~180/s; the CI
+# runner floor is set at the measured
+# slowest hosted run, not this host)
 
 CHECKS: list[dict] = []
 
 
 def check(name: str, ok: bool, value, bound, unit: str) -> bool:
-    CHECKS.append({
-        "name": name, "ok": bool(ok), "value": value,
-        "bound": bound, "unit": unit,
-    })
-    print(f"  [{'PASS' if ok else 'FAIL'}] {name}: {value} {unit} "
-          f"(bound {bound} {unit})")
+    CHECKS.append(
+        {
+            "name": name,
+            "ok": bool(ok),
+            "value": value,
+            "bound": bound,
+            "unit": unit,
+        }
+    )
+    print(f"  [{'PASS' if ok else 'FAIL'}] {name}: {value} {unit} (bound {bound} {unit})")
     return bool(ok)
 
 
 def run(args: list, timeout: float = 30) -> subprocess.CompletedProcess:
-    return subprocess.run([str(BINARY)] + args, capture_output=True,
-                          text=True, timeout=timeout)
+    return subprocess.run([str(BINARY)] + args, capture_output=True, text=True, timeout=timeout)
 
 
 def peak_rss_kb(args: list) -> int:
@@ -92,7 +95,6 @@ def peak_rss_kb(args: list) -> int:
             if "Maximum resident set size" in line:
                 return int(line.strip().split()[-1])
         raise RuntimeError("time -v produced no RSS line")
-    import resource
     pid = os.fork()
     if pid == 0:
         os.execv(str(BINARY), [str(BINARY)] + args)
@@ -114,9 +116,9 @@ def main() -> int:
     print(f"RRC: measuring {BINARY}")
     pin_dir = Path("/sys/fs/bpf/zyclanium")
     pin_before = sorted(p.name for p in pin_dir.glob("*")) if pin_dir.exists() else []
-    git_head_before = subprocess.run(["git", "rev-parse", "HEAD"],
-                                     capture_output=True, text=True,
-                                     cwd=REPO_ROOT).stdout.strip()
+    git_head_before = subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=REPO_ROOT
+    ).stdout.strip()
 
     # 1. cold start: the first invocation after a sync (the binary is
     #    warm in page cache on CI; the bound absorbs that - a REAL
@@ -124,8 +126,7 @@ def main() -> int:
     t0 = time.perf_counter_ns()
     run(["-V"])
     cold_ms = (time.perf_counter_ns() - t0) / 1e6
-    check("cold_start", cold_ms <= COLD_START_MS_MAX,
-          round(cold_ms, 2), COLD_START_MS_MAX, "ms")
+    check("cold_start", cold_ms <= COLD_START_MS_MAX, round(cold_ms, 2), COLD_START_MS_MAX, "ms")
 
     # 2. warm start p95 over 20 runs
     times = []
@@ -135,21 +136,20 @@ def main() -> int:
         times.append((time.perf_counter_ns() - t0) / 1e6)
     times.sort()
     p95 = times[int(len(times) * 0.95) - 1]
-    check("warm_start_p95", p95 <= WARM_START_MS_P95_MAX,
-          round(p95, 2), WARM_START_MS_P95_MAX, "ms")
+    check(
+        "warm_start_p95", p95 <= WARM_START_MS_P95_MAX, round(p95, 2), WARM_START_MS_P95_MAX, "ms"
+    )
 
     # 3. peak RSS: status (the heaviest always-exit-0 surface; doctor
     #    honestly exits 1 on a below-floor host, so its cost row keys
     #    on status - the RSS profile is the same read path)
     rss = peak_rss_kb(["status"])
-    check("peak_rss_status", rss <= PEAK_RSS_KB_MAX,
-          rss, PEAK_RSS_KB_MAX, "kB")
+    check("peak_rss_status", rss <= PEAK_RSS_KB_MAX, rss, PEAK_RSS_KB_MAX, "kB")
 
     # 4. leak slope across 8 status invocations
     samples = [peak_rss_kb(["status"]) for _ in range(8)]
     slope = max(samples) - min(samples)
-    check("rss_slope_status", slope <= LEAK_SLOPE_KB_MAX,
-          slope, LEAK_SLOPE_KB_MAX, "kB")
+    check("rss_slope_status", slope <= LEAK_SLOPE_KB_MAX, slope, LEAK_SLOPE_KB_MAX, "kB")
 
     # 5. throughput: sig one-shots per second over 3 seconds
     deadline = time.perf_counter() + 3.0
@@ -158,8 +158,7 @@ def main() -> int:
         run(["sig"])
         n += 1
     sps = n / 3.0
-    check("throughput_sig", sps >= THROUGHPUT_MIN_SPS,
-          round(sps, 1), THROUGHPUT_MIN_SPS, "1/s")
+    check("throughput_sig", sps >= THROUGHPUT_MIN_SPS, round(sps, 1), THROUGHPUT_MIN_SPS, "1/s")
 
     # 6. exit codes: the refusal lanes answer their documented codes.
     #    attach without root (when not root) refuses with exit 1 and
@@ -168,35 +167,48 @@ def main() -> int:
     #    0 (all green) or 1 (failures named) - on a below-floor host
     #    the failures ARE the honest evidence.
     doctor = run(["doctor"])
-    check("doctor_verdict", doctor.returncode in (0, 1) and "checks" in doctor.stdout,
-          doctor.returncode, "0|1+verdict", "exit")
+    check(
+        "doctor_verdict",
+        doctor.returncode in (0, 1) and "checks" in doctor.stdout,
+        doctor.returncode,
+        "0|1+verdict",
+        "exit",
+    )
     detached = run(["status"])
-    check("status_detached_exit0", detached.returncode == 0,
-          detached.returncode, 0, "exit")
+    check("status_detached_exit0", detached.returncode == 0, detached.returncode, 0, "exit")
     if os.geteuid() != 0:
         attach_try = run(["attach"])
-        check("attach_refusal_nonroot",
-              attach_try.returncode != 0 and
-              ("root" in (attach_try.stderr + attach_try.stdout).lower()
-               or "refus" in (attach_try.stderr + attach_try.stdout).lower()),
-              attach_try.returncode, "nonzero+reason", "exit")
+        check(
+            "attach_refusal_nonroot",
+            attach_try.returncode != 0
+            and (
+                "root" in (attach_try.stderr + attach_try.stdout).lower()
+                or "refus" in (attach_try.stderr + attach_try.stdout).lower()
+            ),
+            attach_try.returncode,
+            "nonzero+reason",
+            "exit",
+        )
     else:
         # root: attach refusal is the kernel-floor lane's subject;
         # this row asserts the tool at least refuses cleanly BELOW
         # the floor by faking nothing - it only checks the detached
         # status contract here (the live attach is netrunner's lane).
-        check("root_status_contract", detached.returncode == 0,
-              detached.returncode, 0, "exit")
+        check("root_status_contract", detached.returncode == 0, detached.returncode, 0, "exit")
 
     # 7. post-state: nothing moved.
     pin_after = sorted(p.name for p in pin_dir.glob("*")) if pin_dir.exists() else []
-    git_head_after = subprocess.run(["git", "rev-parse", "HEAD"],
-                                    capture_output=True, text=True,
-                                    cwd=REPO_ROOT).stdout.strip()
-    check("pins_unchanged", pin_before == pin_after,
-          len(pin_after), len(pin_before), "pins")
-    check("tree_unchanged", git_head_before == git_head_after,
-          git_head_after[:8], git_head_before[:8], "head")
+    git_head_after = subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=REPO_ROOT
+    ).stdout.strip()
+    check("pins_unchanged", pin_before == pin_after, len(pin_after), len(pin_before), "pins")
+    check(
+        "tree_unchanged",
+        git_head_before == git_head_after,
+        git_head_after[:8],
+        git_head_before[:8],
+        "head",
+    )
 
     passed = sum(1 for c in CHECKS if c["ok"])
     verdict = "PASS" if passed == len(CHECKS) else "FAIL"

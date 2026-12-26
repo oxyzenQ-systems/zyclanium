@@ -6,9 +6,12 @@
 # GATE-KEEPERS: the wholesale non-code gates. Run before every
 # commit (the commit-msg hook - .githooks/commit-msg, the
 # commit-message law - self-installs on first run via
-# core.hooksPath, and section 18 proves it live in a throwaway
-# repository). Pure stdlib - no external linters required for the
-# M0a set.
+# core.hooksPath, and section 20 proves it live in a throwaway
+# repository). The named gates are pure stdlib; the linter seats
+# (26-30) run the estate's external linters and skip gracefully
+# when a tool is absent locally - the CI wholesale seat installs
+# every pinned tool first (gate-keepers.yml), so a red CI means a
+# real finding, never a missing binary.
 #
 # Sections (the map mirrors the run order below - one entry per
 # gate, renumbered whenever a gate joins or moves):
@@ -49,6 +52,13 @@
 #  24. YAML parse (python3, best-effort; CI carries yamllint)
 #  25. Hook self-install (core.hooksPath=.githooks, the commit
 #      law gate goes live on the committing machine; skipped in CI)
+#  26. Yamllint (.github/**, --strict, repo .yamllint)
+#  27. Actionlint (every workflow; defaults - no runner-label
+#      allowlist file, this tree rides only hosted 22.04/24.04)
+#  28. Codespell (repo .codespellrc vocabulary)
+#  29. Markdown lint (markdownlint-cli2, repo .markdownlint.json;
+#      CHANGELOG.md stays excluded - frozen keepachangelog history)
+#  30. Python lint + format (ruff, repo .ruff.toml; check + format)
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -111,6 +121,74 @@ if python3 -c "import yaml" 2>/dev/null; then
 	done < <(git ls-files -z -- '*.yml' '*.yaml' 2>/dev/null)
 fi
 if [ "$YAML_FAIL" -gt 0 ]; then FAILED_SECTIONS+=("yaml"); fi
+
+# The external linter seats (the zyntralium gate parity). Every seat
+# skips gracefully when its tool is absent - a local machine without
+# node never fails on markdownlint - and the CI wholesale seat
+# installs every pinned version first, so CI red is always a real
+# finding. Nothing here auto-fixes: a red seat names the file, the
+# fix is deliberate.
+
+echo "--- gate: yamllint (.github, --strict)"
+if command -v yamllint >/dev/null 2>&1; then
+	# shellcheck disable=SC2086 # word splitting is intentional for file list
+	if yamllint -c .yamllint --strict $(find .github -name '*.yml' -o -name '*.yaml' 2>/dev/null); then
+		echo "yamllint: all .github YAML files pass (repo config)"
+	else
+		FAILED_SECTIONS+=("yamllint")
+	fi
+else
+	echo "yamllint: not installed - skipped (CI installs yamllint==1.38.0)"
+fi
+
+echo "--- gate: actionlint"
+if command -v actionlint >/dev/null 2>&1; then
+	if actionlint .github/workflows/*.yml; then
+		echo "actionlint: all workflow files pass"
+	else
+		FAILED_SECTIONS+=("actionlint")
+	fi
+else
+	echo "actionlint: not installed - skipped (CI installs v1.7.7)"
+fi
+
+echo "--- gate: codespell"
+if command -v codespell >/dev/null 2>&1; then
+	if codespell --config .codespellrc .; then
+		echo "codespell: no spelling errors"
+	else
+		FAILED_SECTIONS+=("codespell")
+	fi
+else
+	echo "codespell: not installed - skipped (CI installs codespell==2.4.3)"
+fi
+
+echo "--- gate: markdownlint"
+if command -v markdownlint-cli2 >/dev/null 2>&1; then
+	if markdownlint-cli2 '**/*.md' '!CHANGELOG.md' '!target/**' '!ebpf/target/**' '!node_modules/**'; then
+		echo "markdownlint: all .md files pass (repo .markdownlint.json config)"
+	else
+		FAILED_SECTIONS+=("markdownlint")
+	fi
+else
+	echo "markdownlint-cli2: not installed - skipped (CI installs v0.18.1)"
+fi
+
+echo "--- gate: ruff (lint + format)"
+PY_FILES=$(find scripts -name '*.py' -not -path '*/target/*' 2>/dev/null)
+if command -v ruff >/dev/null 2>&1; then
+	if [ -n "$PY_FILES" ]; then
+		if ruff check scripts/ && ruff format --check scripts/; then
+			echo "ruff: all python files lint-clean and formatted (.ruff.toml contract)"
+		else
+			FAILED_SECTIONS+=("ruff")
+		fi
+	else
+		echo "ruff: no .py files found"
+	fi
+else
+	echo "ruff: not installed - skipped (CI installs ruff==0.16.8)"
+fi
 
 echo "--- gate: hook self-install"
 # The commit-msg hook (the commit-message law) self-installs on

@@ -13,6 +13,7 @@ what a verifier does with the artifact.
 ## the package's own verification (inside the lane)
 
 the lane proves, before the tarball may exist:
+
 - the binary answers `-V` (the version report, the source-built
   lane) and `--reset-terminal` (exit 0)
 - the eBPF object is byte-identical between the nested route and

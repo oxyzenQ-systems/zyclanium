@@ -18,6 +18,7 @@
 # so this file carries no literal it would flag itself on.
 
 from __future__ import annotations
+
 import subprocess
 import sys
 from pathlib import Path
@@ -34,6 +35,7 @@ CAPITALIZED = NAME[0].upper() + NAME[1:]
 # the scan skips them - a marked file is audited by reading it, not
 # by this gate.
 LAW_MARKER = "name-case-law: this file names the illegal forms"
+
 
 def scan(path: Path) -> list[str]:
     problems = []
@@ -52,19 +54,26 @@ def scan(path: Path) -> list[str]:
                 if UPPER in rest:
                     stripped = line.lstrip("#/*> <!-")
                     if not stripped.startswith(UPPER):
-                        problems.append(f"{path}:{lineno}: non-identifier all-caps use: {line.strip()}")
+                        problems.append(
+                            f"{path}:{lineno}: non-identifier all-caps use: {line.strip()}"
+                        )
             else:
                 problems.append(f"{path}:{lineno}: capitalized form: {line.strip()}")
     return problems
 
+
 def main() -> int:
     root = Path(__file__).resolve().parent.parent.parent
-    files = subprocess.run(
-        ["git", "ls-files", "-z"], cwd=root, capture_output=True
-    ).stdout.decode().split("\0")
+    files = (
+        subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
+        .stdout.decode()
+        .split("\0")
+    )
     problems = []
     for name in files:
-        if not name or not any(name.endswith(ext) for ext in (".rs", ".py", ".sh", ".toml", ".yml", ".yaml", ".md")):
+        if not name or not any(
+            name.endswith(ext) for ext in (".rs", ".py", ".sh", ".toml", ".yml", ".yaml", ".md")
+        ):
             continue
         problems.extend(scan(root / name))
     if problems:
@@ -74,6 +83,7 @@ def main() -> int:
         return 1
     print("name-case check: ok")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

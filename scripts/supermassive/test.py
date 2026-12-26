@@ -19,10 +19,9 @@
 # to test what it does not test.
 
 import os
-import shutil
+import platform
 import subprocess
 import sys
-import platform
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
@@ -43,9 +42,7 @@ def run(cmd: list[str], cwd: Path | None = None, env: dict | None = None) -> tup
     # bare cron/CI environment may not carry.
     merged["PATH"] = os.path.expanduser("~/.cargo/bin") + os.pathsep + merged.get("PATH", "")
     merged["PATH"] = os.path.expanduser("~/.local/bin") + os.pathsep + merged["PATH"]
-    proc = subprocess.run(
-        cmd, cwd=cwd or REPO, capture_output=True, text=True, env=merged
-    )
+    proc = subprocess.run(cmd, cwd=cwd or REPO, capture_output=True, text=True, env=merged)
     return proc.returncode, (proc.stdout + proc.stderr).strip()
 
 
@@ -59,7 +56,10 @@ def main() -> int:
     record("gate-keepers", "all sections green" if code == 0 else out[-400:], code == 0)
 
     # 2. tests, both lanes
-    for lane, flags in [("tests-full", ["--all-features"]), ("tests-dormant", ["--no-default-features"])]:
+    for lane, flags in [
+        ("tests-full", ["--all-features"]),
+        ("tests-dormant", ["--no-default-features"]),
+    ]:
         code, out = run(["cargo", "test", "--locked"] + flags)
         record(lane, "suite green" if code == 0 else out[-400:], code == 0)
 
@@ -72,9 +72,17 @@ def main() -> int:
         checks = [
             (["-V"], 0, "Signature: Pure eBPF builtin"),
             (["--help"], 0, "attach"),
-            (["doctor"], None, "5.15"),          # exit 0 or 1 (env verdict), never 2; the kernel row names the floor
+            (
+                ["doctor"],
+                None,
+                "5.15",
+            ),  # exit 0 or 1 (env verdict), never 2; the kernel row names the floor
             (["status"], 0, "tap:"),
-            (["sig"], None, "D4 object-integrity"),  # exit 0 (authentic) or 1 (unsigned/tampered), never 2; the depth row renders
+            (
+                ["sig"],
+                None,
+                "D4 object-integrity",
+            ),  # exit 0 (authentic) or 1 (unsigned/tampered), never 2; the depth row renders
             # ZX19 shipped the focused modes: a live target
             # renders (0) when the tap is attached, refuses its
             # own honest text when detached (1) - both pass the
@@ -135,7 +143,9 @@ def main() -> int:
             why.append("bpffs not mounted")
         record(
             "attach-smoke",
-            "SKIPPED and reported: " + "; ".join(why) + ". the live proof stays with a 5.15+ root host (the owner's machine or the future KVM lane)",
+            "SKIPPED and reported: "
+            + "; ".join(why)
+            + ". the live proof stays with a 5.15+ root host (the owner's machine or the future KVM lane)",
             True,  # a reported skip is an honest pass of the harness's own contract
         )
 
@@ -147,8 +157,10 @@ def main() -> int:
             print(f"  FAILED: {name}: {verdict}")
         return 1
     print()
-    print("multi-kernel KVM matrix: the kernel-witnesses lane owns it "
-          "(supermassive-kernel-witnesses.yml - jammy/noble/mainline-7.4, per push)")
+    print(
+        "multi-kernel KVM matrix: the kernel-witnesses lane owns it "
+        "(supermassive-kernel-witnesses.yml - jammy/noble/mainline-7.4, per push)"
+    )
     return 0
 
 

@@ -75,7 +75,10 @@ jobs:
             fi
           done
           for f in ebpf-prebuilt/zyclanium-ebpf.o ebpf-prebuilt/manifest.toml Cargo.lock LICENSE; do
-            grep -qxF "${f}" <<<"${LIST}" || { echo "crates.io lane refused: ${f} is missing from the package" >&2; exit 1; }
+            grep -qxF "${f}" <<<"${LIST}" || {
+              echo "crates.io lane refused: ${f} is missing from the package" >&2
+              exit 1
+            }
           done
       - name: "Assert the packaged size (crates.io caps a crate at 10 MiB)"
         run: |
@@ -96,5 +99,8 @@ jobs:
             MiB) kib="$(awk -v m="${size}" 'BEGIN { printf "%.1f", m * 1024 }')" ;;
             *) kib=99999 ;;
           esac
-          awk -v k="${kib}" 'BEGIN { exit !(k < 5120) }' || { echo "crates.io lane refused: ${kib} KiB compressed is past the 5 MiB lane cap" >&2; exit 1; }
+          awk -v k="${kib}" 'BEGIN { exit !(k < 5120) }' || {
+            echo "crates.io lane refused: ${kib} KiB compressed is past the 5 MiB lane cap" >&2
+            exit 1
+          }
           echo "compressed size: ${kib} KiB (lane cap 5120)"

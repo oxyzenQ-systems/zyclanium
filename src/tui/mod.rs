@@ -21,6 +21,7 @@ pub mod line;
 pub mod overlay;
 pub mod render;
 pub mod session;
+pub mod spire;
 pub mod stats;
 pub mod view_table;
 pub mod view_tree;

@@ -6,6 +6,13 @@
 //! pan retired with the MVP key law: the tree renders whole rows
 //! from column 0.
 //!
+//! The night-zyclanium-tui-2 dressing: each row wears its DEPTH's
+//! style (the hadal depth-of-field law - the caller passes the
+//! six OKLab depth styles, empty for mono), and the hottest
+//! VISIBLE row (the interval's CPU% leader; only when that
+//! leader is actually busy) carries the selection marker and the
+//! bright name - the accent at the focal point, nowhere else.
+//!
 //! The tree is a TREE-TABLE: left of the metric block sit the
 //! connectors, the PID and the comm; right of it the metric
 //! columns (CPU%, RUNTIME(ms), WAIT(ms), RSS, STATE - the
@@ -189,6 +196,8 @@ pub fn paint_tree(
     root: &TreeNode,
     depth: u8,
     wanted: &[TreeCol],
+    depth_styles: &[u8],
+    accent_style: u8,
 ) {
     let total = root.visible_rows(depth);
     let data_budget = state.rows.saturating_sub(1);
@@ -206,11 +215,42 @@ pub fn paint_tree(
     }
     let metrics_at = state.cols.saturating_sub(metrics_width(&cols));
 
+    // The selection: the visible window's CPU% leader (tie: the
+    // first walked). Marked only when the leader is actually
+    // busy - a flat screen has no focal point to lie about.
+    let mut leader_cpu = f64::NEG_INFINITY;
+    let mut leader_pid: Option<u32> = None;
+    let mut probe_skipped = 0usize;
+    let mut probe_painted = 0usize;
+    walk(root, depth, "", &mut |node, _prefix, depth_lvl| {
+        let _ = depth_lvl;
+        if probe_skipped < start {
+            probe_skipped += 1;
+            return;
+        }
+        if probe_painted >= data_budget {
+            return;
+        }
+        probe_painted += 1;
+        if node.cpu_pct > leader_cpu {
+            leader_cpu = node.cpu_pct;
+            leader_pid = Some(node.pid);
+        }
+    });
+    let leader = leader_pid.filter(|_| leader_cpu > 0.0);
+
     // Walk the visible rows, painting those in [start, end).
     let mut painted = 0usize;
     let mut skipped = 0usize;
     walk(root, depth, "", &mut |node, prefix, depth_lvl| {
-        let _ = depth_lvl;
+        // The row's depth from the root (0 = the root row): the
+        // hadal lightness ladder's index.
+        let level = (depth as usize).saturating_sub(depth_lvl as usize);
+        let row_style = depth_styles
+            .get(level.min(depth_styles.len().saturating_sub(1)))
+            .copied()
+            .unwrap_or(0);
+        let selected = leader == Some(node.pid);
         if skipped < start {
             skipped += 1;
             return;
@@ -219,8 +259,11 @@ pub fn paint_tree(
             return;
         }
         let mut line = Line::new();
-        line.push_str(prefix, 0);
-        line.push_str(&format!("{:>7}", node.pid), 0);
+        if selected {
+            line.push('\u{258c}', accent_style);
+        }
+        line.push_str(prefix, row_style);
+        line.push_str(&format!("{:>7}", node.pid), row_style);
         line.push(' ', 0);
         let name_budget = metrics_at.saturating_sub(line.width());
         if name_budget >= 4 {
@@ -228,12 +271,15 @@ pub fn paint_tree(
                 &crate::util::comm_to_display(node.name.as_bytes()),
                 name_budget,
             );
-            line.push_str(&name_fitted, 0);
+            line.push_str(
+                &name_fitted,
+                if selected { accent_style } else { row_style },
+            );
         }
         line.pad_to(metrics_at, 0);
         let mut at = metrics_at;
         for col in &cols {
-            line.set_column(at, &col.text_of(node), col.width(), true, 0);
+            line.set_column(at, &col.text_of(node), col.width(), true, row_style);
             at += col.width() + 1;
         }
         line.pad_to(state.cols, 0);
@@ -294,6 +340,8 @@ mod tests {
             &tree,
             6,
             &[TreeCol::Cpu, TreeCol::Runtime, TreeCol::Wait],
+            &[],
+            0,
         );
         let _ = grid.flush();
         let row0 = grid.painted_row(0);
@@ -317,7 +365,7 @@ mod tests {
     fn depth_one_truncates_to_the_root() {
         let tree = nested(3);
         let mut grid = DiffGrid::new(24, 80);
-        paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 1, &[]);
+        paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 1, &[], &[], 0);
         let _ = grid.flush();
         assert!(grid.painted_row(0).contains("100 root"));
         assert!(
@@ -331,7 +379,7 @@ mod tests {
     fn depth_two_shows_two_levels() {
         let tree = nested(3);
         let mut grid = DiffGrid::new(24, 80);
-        paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 2, &[]);
+        paint_tree(&mut grid, &TuiState::new(24, 80), &tree, 2, &[], &[], 0);
         let _ = grid.flush();
         assert!(
             grid.painted_row(1).contains("200 mid"),
@@ -357,6 +405,8 @@ mod tests {
             &tree,
             3,
             &[TreeCol::Cpu, TreeCol::Runtime, TreeCol::Wait],
+            &[],
+            0,
         );
         let _ = grid.flush();
         // The metric block at 80 cols: left_fixed = 3*(3-1)+8 = 14,
@@ -388,7 +438,7 @@ mod tests {
         let tree = nested(3);
         let state = TuiState::new(24, 80);
         let mut grid = DiffGrid::new(24, 80);
-        paint_tree(&mut grid, &state, &tree, 3, &[]);
+        paint_tree(&mut grid, &state, &tree, 3, &[], &[], 0);
         let _ = grid.flush();
         for r in 0..3 {
             assert_eq!(
@@ -428,5 +478,72 @@ mod tests {
         root.children.push(b);
         root.sort_siblings();
         assert_eq!(root.children[0].pid, 2, "the bigger runtime first");
+    }
+
+    /// The hadal depth law on the tree: each level's row wears
+    /// its own style (the caller's ladder), the metrics aligned.
+    #[test]
+    fn the_depth_styles_ride_the_levels() {
+        let tree = nested(3);
+        let state = TuiState::new(24, 80);
+        let mut grid = DiffGrid::new(24, 80);
+        // The style indexes the test names must EXIST on the grid
+        // (the flush indexes the registered table).
+        let s4 = grid.register_style("s4");
+        let s5 = grid.register_style("s5");
+        let s6 = grid.register_style("s6");
+        paint_tree(&mut grid, &state, &tree, 3, &[], &[s4, s5, s6], 1);
+        let _ = grid.flush();
+        // The root row (level 0) wears style 4, the mid (level 1)
+        // style 5, the leaf (level 2) style 6.
+        let at = grid
+            .painted_row(0)
+            .find("100")
+            .expect("the root's pid rides");
+        assert_eq!(
+            grid.painted_row_cells(0)[at].style,
+            s4,
+            "the root's depth style"
+        );
+        let mid = grid
+            .painted_row(1)
+            .find("200")
+            .expect("the mid's pid rides");
+        assert_eq!(
+            grid.painted_row_cells(1)[mid].style,
+            s5,
+            "the mid's depth style"
+        );
+    }
+
+    /// The selection: the hottest visible row carries the marker
+    /// and the bright name; a flat estate marks nothing.
+    #[test]
+    fn the_hottest_row_wears_the_marker() {
+        let tree = nested(3);
+        let state = TuiState::new(24, 80);
+        let mut grid = DiffGrid::new(24, 80);
+        grid.register_style("accent");
+        paint_tree(&mut grid, &state, &tree, 3, &[], &[], 1);
+        let _ = grid.flush();
+        let rows: Vec<String> = (0..3).map(|r| grid.painted_row(r)).collect();
+        let marked: Vec<usize> = rows
+            .iter()
+            .enumerate()
+            .filter(|(_, r)| r.contains('\u{258c}'))
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(marked, vec![0], "one marked row: the leader's");
+        let _ = grid.flush();
+
+        // A flat estate (every cpu 0.0): no marker at all.
+        let flat = TreeNode::leaf(1, "idle", 0.0);
+        let mut grid = DiffGrid::new(24, 80);
+        paint_tree(&mut grid, &TuiState::new(24, 80), &flat, 2, &[], &[], 1);
+        let _ = grid.flush();
+        assert!(
+            !grid.painted_row(0).contains('\u{258c}'),
+            "no busy leader: no marker"
+        );
     }
 }

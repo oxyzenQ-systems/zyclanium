@@ -75,11 +75,21 @@ pub fn frame_for(name: &str) -> Option<Frame> {
 }
 
 /// The body's column margins for a framework at a terminal size:
-/// every frame runs the open body today; the spire's split body
-/// (the right telemetry panel) paints through its own panel
-/// module and lands its margins here when it does.
-pub fn body_margins(_framework: &str, _rows: usize, _cols: usize) -> (usize, usize) {
-    (0, 0)
+/// cyberblade (the spire) reserves its right telemetry panel -
+/// 38% of the columns when wide, a 12-column collapse from 60 to
+/// 99, nothing below 60 (the panel hides, the tree keeps the
+/// whole width). Every other frame runs the open body.
+pub fn body_margins(framework: &str, _rows: usize, cols: usize) -> (usize, usize) {
+    if framework != "cyberblade" {
+        return (0, 0);
+    }
+    if cols < 60 {
+        (0, 0)
+    } else if cols < 100 {
+        (0, 12)
+    } else {
+        (0, (cols * 38 / 100).max(20))
+    }
 }
 
 /// Paint a frame's chrome around the body's row budget: the

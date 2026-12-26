@@ -339,6 +339,8 @@ fn render_focused(tree: TreeNode, depth: u8, title: &str) -> Result<i32> {
             crate::tui::view_tree::TreeCol::Rss,
             crate::tui::view_tree::TreeCol::State,
         ],
+        &[],
+        0,
     );
     // The non-interactive pass paints row 0 with the title (the
     // rest of the row stays blank - the body starts below it).

@@ -189,6 +189,10 @@ fn drive(
     // dash - no interval yet).
     let mut sampler = Sampler::new();
     let mut host = HostStats::default();
+    // The spire's telemetry ring (cyberblade's right panel): an
+    // in-memory push per tick, dead with the session (the
+    // no-history law: nothing touches the disk).
+    let mut spire_history = super::spire::SpireHistory::new();
     // The first tick before the first frame: real data on frame 0.
     let mut data = tick()?;
     let mut next_tick = Instant::now() + options.tick;
@@ -236,6 +240,11 @@ fn drive(
             // The host gauges ride the tick (the CPU delta is the
             // tick's interval - the same window the tap's rates use).
             host = sampler.sample();
+            spire_history.push(super::spire::Entry::from_tick(
+                &host,
+                &data.stats,
+                options.tick.as_secs_f64(),
+            ));
             next_tick = now + options.tick;
             dirty = true;
         }
@@ -268,6 +277,11 @@ fn drive(
                 interval_secs: options.tick.as_secs_f64(),
                 precision: options.precision,
                 help_open: state.help_open,
+                spire: if options.framework == "cyberblade" {
+                    Some(&spire_history)
+                } else {
+                    None
+                },
             };
             let out = render_tick(&mut grid, &frame);
             if !out.is_empty() {
@@ -338,6 +352,9 @@ pub struct TickRender<'a> {
     pub precision: bool,
     /// The help overlay is up (painted over the frame).
     pub help_open: bool,
+    /// The spire's telemetry ring (cyberblade only; None keeps
+    /// the other frameworks honest about not owning history).
+    pub spire: Option<&'a super::spire::SpireHistory>,
 }
 
 /// The loop's one frame render: the chrome + the view's body, into
@@ -373,14 +390,47 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
             paint_table(grid, &body_view(t.state, body_top, margins), t.rows);
         }
         View::Tree => {
+            // The hadal dressing: the oQs tree wears the depth
+            // ladder (registered from the ramp when color rides);
+            // the other frameworks run plain, the accent parked
+            // at 0 (the styles' own slot).
+            let depth_styles: Vec<u8> = if t.framework == "oQs" {
+                match t.color {
+                    Some(mode) => {
+                        let ramp = crate::theme::colors::depth_ramp(t.palette, mode);
+                        match ramp {
+                            Some(ramp) => ramp.iter().map(|sgr| grid.register_style(sgr)).collect(),
+                            None => Vec::new(),
+                        }
+                    }
+                    None => Vec::new(),
+                }
+            } else {
+                Vec::new()
+            };
             paint_tree(
                 grid,
                 &body_view(t.state, body_top, margins),
                 t.tree,
                 t.depth,
                 TREE_COLS,
+                &depth_styles,
+                styles.accent,
             );
         }
+    }
+    if t.framework == "cyberblade"
+        && let Some(spire) = t.spire
+    {
+        let panel_left = grid.col_count().saturating_sub(margins.1);
+        super::spire::paint(
+            grid,
+            panel_left,
+            grid.row_count().saturating_sub(body_top),
+            grid.col_count(),
+            spire,
+            &styles,
+        );
     }
     if t.help_open {
         super::overlay::paint(grid, grid.row_count(), grid.col_count(), &styles);
@@ -452,6 +502,7 @@ mod tests {
             interval_secs: 1.0,
             precision: false,
             help_open: false,
+            spire: None,
         }
     }
 

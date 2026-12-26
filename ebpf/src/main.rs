@@ -5,18 +5,22 @@
 // the zylaxion/zejtron lineage precedent: there is no C twin, the
 // aya-ebpf program IS the production source).
 //
-// FIVE programs, ONE ring, FOUR maps (M0a + ZX5..ZX7):
+// SEVEN programs, ONE ring, SIX maps (M0a + ZX5..ZX9):
 //
 //   sched_process_exec    -> TaskEvent{kind=EXEC} on exec_events
 //   sched_process_fork    -> TaskEvent{kind=FORK} (parent->child)
 //   sched_process_exit    -> TaskEvent{kind=EXIT} (the dying task)
 //   sched_stat_runtime    -> runtime_ns (LRU percpu, pid -> ns)
 //   sched_stat_wait       -> wait_ns    (LRU percpu, pid -> ns)
+//   mm_page_alloc         -> page_alloc (LRU percpu, cgroup -> pages)
+//   block_bio_queue       -> block_bytes (LRU percpu, cgroup -> bytes)
 //
 //   exec_events (RingBuf, 1 MiB) - the lifecycle stream, 48-byte
 //                                  tagged records (event::TaskEvent)
 //   runtime_ns  (LruPerCpuHash)   - per-pid CPU-time nanoseconds
 //   wait_ns     (LruPerCpuHash)   - per-pid runqueue-wait ns
+//   page_alloc  (LruPerCpuHash)   - per-cgroup page allocation counts
+//   block_bytes (LruPerCpuHash)   - per-cgroup queued I/O bytes
 //   loss_stats  (Array<AtomicU64>)- the loss certificate: offered,
 //                                  dropped, submitted, runtime
 //                                  offers/overflow, wait

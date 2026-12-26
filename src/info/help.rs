@@ -493,7 +493,7 @@ pub fn print_reference(topic: Option<&str>) {
 mod tests {
     use super::*;
 
-    /// Every M0a surface is named on the reference.
+    /// Every current CLI surface is named on the reference.
     #[test]
     fn the_reference_names_every_surface() {
         let help = plain_text(None);

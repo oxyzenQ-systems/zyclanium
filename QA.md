@@ -52,10 +52,10 @@ memory, leak slope, and throughput on a real runner kernel and
 prints an `RRC-VERDICT: PASS|FAIL` line against calibrated bounds;
 the report is uploaded as an artifact on every run. The bounds in
 the script carry their provenance comment (which run calibrated
-them). The multi-kernel floor (5.15 LTS in a KVM micro-VM) is
-named but NOT claimed — see
+them). The KVM witness lane has recorded attach, stream, and detach
+on 5.15, 6.8, and 7.4; see
 [docs/CROSS_DISTRO_RESULTS.md](docs/CROSS_DISTRO_RESULTS.md) for
-the honest pending state.
+the run IDs and kernel versions.
 
 ## Q5 - What is the minimum kernel, and what happens below it?
 
@@ -106,15 +106,16 @@ object, the musl binary and the whole release tarball.
 
 - No arm64 shape ships (the release lane is amd64-v3 musl only;
   the platform law names this).
-- The KVM micro-VM kernel-floor lane (5.15 in a VM, the full
-  attach proof on the oldest promised kernel) is named-pending —
-  the sandbox stack does not exist yet; docs/CROSS_DISTRO_RESULTS.md
-  keeps the honest ledger.
+- The KVM micro-VM kernel-floor lane is proven on 5.15.0-25, with
+  additional witnesses on 6.8.0-31 and 7.4.0-070400;
+  docs/CROSS_DISTRO_RESULTS.md records the results.
 - No fuzz corpus ships beyond the committed seed anchors (the fuzz
   lane runs 60 s per target per push; a grown corpus is deliberately
   NOT committed).
-- `--check-update` is an honest stub by design (the update lane is
-  owner-owned).
+- `--check-update` is implemented and tested against a loopback
+  release host. GitHub redirects the plain-HTTP request to HTTPS,
+  which this TLS-free build cannot follow; the command reports that
+  limit by name.
 
 Every one of these is a decision with a name, not an accident —
 and none of them is claimed as done anywhere in the tree.

@@ -19,7 +19,7 @@
 //!
 //! The frame paints the STRUCTURE (the rules, the chrome rows'
 //! placement, the footer's reservation); the chrome
-//! (src/tui/chrome.rs) builds the header's content lines and the
+//! (src/tui/chrome/mod.rs) builds the header's content lines and the
 //! footer's line. The palette (the skin) is orthogonal - any
 //! palette rides any framework.
 

@@ -77,7 +77,7 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
     if std::env::var("ZYCLANIUM_TRACE_TICK").ok().as_deref() == Some("1") {
         eprintln!("tick-phase reader: booted");
     }
-    // The interactive session rides a TTY (the M0b loop: raw
+    // The interactive session rides a TTY (the viewport loop: raw
     // mode, the locked keys, the tree through the diff renderer);
     // a pipe keeps the byte-clean default - the witness battery
     // and the stress scripts ride it. The branch is chosen once.

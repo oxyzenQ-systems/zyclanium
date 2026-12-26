@@ -52,10 +52,9 @@ The env ladder is the only control surface for the CLI reports:
 pipe renders plain bytes (ANSI codes never leak into scripts or
 logs), and only `CLICOLOR_FORCE=1` promises color over a dead probe.
 
-The M0a scaffold also accepts `--no-color` and `--force-color
-<rgb256|oklab|legacy>` on the command line (parsed and validated
-now); the TUI render lane that consumes them arrives with M0b, and
-this file will carry their contract when it does.
+The CLI also accepts `--no-color` and `--force-color
+<rgb256|oklab|legacy>`. The interactive viewport and report output
+apply these options through the shared color capability layer.
 
 ## 3. semantic colors
 

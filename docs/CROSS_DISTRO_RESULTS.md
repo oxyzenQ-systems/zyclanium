@@ -24,10 +24,9 @@ kernel. the stream proof rests on the witness rows.
 | ubuntu:22.04 base (witness micro-VM) | 7.4.0-070400-generic (mainline 7.4 GA) | x86_64 | PASS | PASS (29 event lines) | PASS | the kernel-witnesses lane, 23/23 battery rows, run 51636879597 on 522217b - the owner's asked-for kernel |
 | ubuntu-22.04 hosted runner | 5.15.0-x-generic (the live root host) | x86_64 | PASS | (canary row miss, see note) | PASS | the netrunner root leg, 7/7 arbitration, run 51634771183 on bb8e01b |
 
-the first real entry will carry: the distro and version, the
-exact kernel release, the build lane (which binary), the
-attach/stream/detach verdicts, and the loss certificate numbers
-from status.
+Each recorded entry names the distro, exact kernel release,
+attach/stream/detach verdicts, and the CI run that produced it.
+Future entries should preserve that same evidence in the notes.
 
 ## the loader-side cause is named and fixed (night-masterzen-2)
 
@@ -67,10 +66,10 @@ exists to record the post-fix attach evidence per kernel.
 `.github/workflows/supermassive-kernel-witnesses.yml` boots KVM
 micro-VMs per push on the witness span - jammy GA 5.15.0 (at the
 floor), noble GA 6.8.0 (above the floor), mainline-7.4 GA (the
-newest kernel, the owner's explicit ask) - running the full M0a
+newest kernel, the owner's explicit ask) - running the full witness
 battery (doctor, attach, the live event stream, status, the depth
 matrix, detach, the refusal family) as root on the booted kernel.
 the packer resolved all three kernels live at port time (jammy
-5.15.0-XX, noble 6.8.0-XX, mainline 7.4.0-070400); the first green
-runs record the table rows above, and until they land the table
-stays empty - the lane shipping is not the lane passing.
+5.15.0-XX, noble 6.8.0-XX, mainline 7.4.0-070400). Their green
+witness runs are recorded in the table above; future kernel rows
+still require their own witnessed runs.

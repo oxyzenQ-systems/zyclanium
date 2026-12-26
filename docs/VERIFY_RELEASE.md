@@ -4,7 +4,7 @@
 # verify release (the package lane)
 
 the package lane exists now (night-init-engine-2, the zyntralium
-release template at M0a scale): the one-writer recipe is
+release template): the one-writer recipe is
 `./scripts/release/package-release.sh` - the same script the
 release workflow calls (one recipe, never two implementations) -
 and it ships its own proof with every artifact. this document is

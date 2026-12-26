@@ -55,8 +55,9 @@ is a marketing department.
 ## boring wins
 
 the CLI is small and stable. the flags are few and strict. the
-exit codes are three. the output is line-oriented (M0a) and then a
-tree (M0b) - no themes-within-themes, no plugin API, no config
-file dialect to master. when a choice arises between a feature
+exit codes are three. piped output is line-oriented, while a
+terminal gets the interactive tree view - no themes-within-themes,
+no plugin API, no config file dialect to master. when a choice
+arises between a feature
 and a refusal, zyclanium chooses the refusal, every time, because
 the operator's trust compounds and the feature's value does not.

@@ -316,8 +316,8 @@ fn cgroup_members(cgroup_id: u64) -> Result<TreeNode> {
 
 /// The shared focused render: paint the tree into a DiffGrid of
 /// the terminal's real size, print the flush's output (the
-/// non-interactive pass - the event loop's viewport comes with
-/// M0b's wiring).
+/// non-interactive pass - the default command's event loop owns
+/// the interactive viewport).
 fn render_focused(tree: TreeNode, depth: u8, title: &str) -> Result<i32> {
     println!("zyclanium: focused view - {title} (depth {depth})");
     let (rows, cols) = term_size();

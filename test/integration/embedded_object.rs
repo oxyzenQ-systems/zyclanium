@@ -37,7 +37,7 @@ fn embedded_object_parses_with_aya() {
     assert_eq!(
         parsed.programs.len(),
         7,
-        "M0a+ZX5+ZX6 ship exactly three programs, found: {:?}",
+        "the embedded tap must contain exactly seven programs, found: {:?}",
         parsed.programs.keys().collect::<Vec<_>>()
     );
     assert!(

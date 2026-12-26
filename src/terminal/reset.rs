@@ -7,7 +7,7 @@
 //! adapted to zyclanium's laws: no crossterm anywhere, so the
 //! third layer is zyclanium's own termios discipline instead.
 //!
-//! THE USE CASE: a TUI (zyclanium's own M0b lane, or any terminal
+//! THE USE CASE: a TUI (zyclanium's own interactive viewport, or any terminal
 //! app) died mid-frame — SIGKILL, a lost ssh, a jammed pty — and
 //! left the terminal broken: alternate screen still active, raw
 //! mode still on (no echo, no canonical line), mouse reporting

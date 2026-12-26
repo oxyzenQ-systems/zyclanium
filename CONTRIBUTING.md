@@ -110,10 +110,7 @@ src/
                          verdict, the warnings (refuses to guess;
                          every verdict names its evidence)
     status.rs          — pin state, counters, loss certificate
-    sig.rs             — the sig report (provenance; M0a: honest minimal)
-    update.rs          — --check-update (M0a: honest pending stub)
-    stubs.rs           — the not-implemented-in-M0a family: non-zero
-                         exit, honest message, never a silent no-op
+    sig.rs             — the binary provenance and signature report
   json/
     mod.rs             — the hand-rolled JSON writer (no serde; exact
                          escaping, tested)
@@ -121,11 +118,15 @@ src/
     mod.rs             — -V version report (name, version, description,
                          architecture: oxyzenQ-77ADC, build, license)
   theme/
-    mod.rs             — theme scaffolds: 8 color palettes, 5 frameworks
-                         (parse + validate now; TUI render is M0b)
+    mod.rs             — 8 color palettes and 4 rendered frameworks
   terminal/
-    mod.rs             — custom terminal layer scaffold (termios raw
-                         mode + ANSI writer; the M0b TUI's foundation)
+    mod.rs             — terminal lifecycle (termios raw mode, ANSI
+                         screen management, signal and panic recovery)
+  update/
+    mod.rs             — release check command
+    version.rs         — release-version parsing and comparison
+  tui/                 — interactive viewport, table/tree views,
+                         diff renderer, chrome, and PTY capture harness
 
 ebpf/                  — the pure-Rust eBPF crate (aya-ebpf 0.3; the
                          detached-workspace discipline: the empty
@@ -133,9 +134,8 @@ ebpf/                  — the pure-Rust eBPF crate (aya-ebpf 0.3; the
                          graph, its own dated nightly pin drives the
                          bpfel cross-build, build.rs nests the build
                          and embeds the object)
-  ebpf/src/main.rs     — the M0a probe: the sched:sched_process_exec
-                         tracepoint; ringbuf events (tgid, pid,
-                         cgroup_id, comm) + the loss counter array
+  ebpf/src/main.rs     — the seven-program tracepoint tap (lifecycle,
+                         runtime, wait, page allocation, and block I/O)
   ebpf/bpfel-unknown-none.json — the repo-local target spec (atomic-cas
                          enabled, the lineage pin)
   ebpf/.cargo/config.toml — the bpfel build flags (build-std, cpu v3,
@@ -190,10 +190,9 @@ scripts/
                          -V verify)
     uninstall.sh       — the uninstall twin (pins swept first)
   supermassive/
-    test.py            — the M0a harness: runs what M0a can prove
-                         (rootless unit + CLI battery + static gates);
-                         the multi-kernel KVM matrix is named pending,
-                         never faked
+    test.py            — rootless unit, CLI, and static-gate harness;
+                         the KVM witness results are recorded in
+                         docs/CROSS_DISTRO_RESULTS.md
     surfaces/          — alpine-smoke.sh + container-e2e.sh (the
                          docker surfaces the CI lanes drive)
 
@@ -214,14 +213,13 @@ IP-EVIDENCE/           — provenance manifests (hashes only of files
                          that exist; the owner-supplied logo and
                          signature are tracked, design lineage stays
                          pending until its source material is supplied)
-.github/workflows/     — ci, gate-keepers, codeql, reproducible,
-                         release (scaffolded, never auto-tagging),
-                         crates-io (readiness: dry-run only, never uploads),
-                         audit, docs-ci, fuzz, miri, lane-janitor,
-                         maintenance (the Dragon Guard), netrunner,
-                         resource-contract, supermassive-alpine,
-                         supermassive-container, cla-dco,
-                         supermassive
+.github/workflows/     — ci, gate-keepers, release, reproducible,
+                         proofs, miri, fuzz, audit, codeql, docs-ci,
+                         cla-dco, crates-io (dry-run only), lane-janitor,
+                         maintenance, netrunner, resource-contract,
+                         supermassive, supermassive-alpine,
+                         supermassive-container,
+                         supermassive-kernel-witnesses
 ```
 
 ## Coding Standards

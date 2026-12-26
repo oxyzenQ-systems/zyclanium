@@ -41,21 +41,18 @@
 
 ## Demo
 
-<!-- Screenshot assets: M0a ships a stdout stream, not a rendered TUI
-     (that is M0b) - there is no capture-dependent surface to
-     photograph yet, and a fabricated image would violate the
-     honesty law. The text below is the real session shape - the
-     pinned test family (scripts/supermassive/test.py) holds the
-     surfaces to it; the numbers are one 8-CPU host's tick. -->
+<!-- The command below is piped, so it shows the line-oriented view.
+     On a terminal, the default command opens the interactive viewport. -->
 
-The M0a surface is the stat table - one tick of the host's truth,
-then the honesty footer, every --realtime seconds:
+Example of the piped stat table; process names and values are
+illustrative. A live run refreshes the table and honesty footer
+every `--realtime` seconds:
 
 ```text
 $ sudo zyclanium attach
 attached: sched+kmem+block tap (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under /sys/fs/bpf/zyclanium (7 programs, 7 links, 6 maps); maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2 MiB of the 64 MiB budget (sized for 8 CPUs)
 
-$ zyclanium
+$ zyclanium | cat
 PID       CPU%   RUNTIME(ms)  WAIT(ms)  COMM
 1834       12.3           123        45  alacritty
 1899        0.4             4         1  tmux
@@ -98,8 +95,7 @@ Curiosity).
 
 ### What zyclanium actually does today
 
-M0a is the first working milestone - the eBPF chain proven
-end-to-end with the seven-program tap:
+The current build has an end-to-end seven-program eBPF tap:
 
 - `sudo zyclanium attach` - load the embedded eBPF object, attach
   the tracepoints, pin programs, links, and maps under
@@ -145,9 +141,9 @@ end-to-end with the seven-program tap:
   (checksums-only otherwise, never a silent skip), self-verify the
   extraction. one recipe, two entry points (local and CI).
 
-shipped in this phase: the vision-tree renderer, the table view, the diff renderer (zero
+The vision-tree renderer, table view, diff renderer (zero
 I/O on idle frames), the color engine (oklab/rgb256/legacy),
-and the five framework layouts all render and are unit-pinned;
+and all four framework layouts render and are unit-pinned;
 `show-process <PID>` and `show-cgroup <ID>` run their focused
 passes (dead targets refuse loudly), `list-available-cgroups`
 lists the host's cgroup v2 tree. the interactive terminal loop
@@ -165,7 +161,7 @@ default.
 - **pure eBPF, no daemon** - the tap is a kernel tracepoint; the
   binary itself exits after attach. nothing polls, nothing sleeps,
   nothing leaks into your process table.
-- **read-only by law** - M0a observes. it never enforces, never
+- **read-only by law** - zyclanium observes. it never enforces, never
   shapes, never drops anything. the never-be charter below is a
   contract, not a mood.
 - **the map estate sizes itself from the host** - nproc-driven
@@ -193,7 +189,7 @@ tokio, clap, crossterm, ratatui, ...) is enforced by a gate
 
 ### vs traditional tools
 
-| | ps / top / htop | zyclanium (M0a) |
+| | ps / top / htop | zyclanium |
 |---|---|---|
 | how it sees | walks /proc after the fact | the kernel's own announcements, live |
 | what it costs | polling, every interval | a tracepoint + a ringbuf (zero while idle) |
@@ -400,7 +396,7 @@ src/commands     attach/detach/run/status/doctor/sig, the focused
 src/ebpf         the loader: parse the embedded object, load,
                  attach, pin - or sweep and exit on any failure
 src/json         the hand-rolled writer (no serde)
-src/theme        8 palettes, 5 frameworks (the render stack)
+src/theme        8 palettes, 4 frameworks (the render stack)
 ```
 
 The full story: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The
@@ -449,11 +445,11 @@ chain cannot. See [TRADEMARK.md](TRADEMARK.md).
 
 ### Stable API
 
-From the first tagged release, owner-owned: the CLI surface is the
-contract (`zyclanium`, `attach`, `detach`, `status`, `doctor`,
-`sig`, `-V`, `--print-json`, `--reset-terminal`); flags may be
-added, never silently redefined. No tagged release exists yet, so
-today the contract is the M0a grammar and the claims ledger.
+The CLI surface is owner-owned: `zyclanium`, `attach`, `detach`,
+`status`, `doctor`, `sig`, `-V`, `--print-json`, and
+`--reset-terminal`; flags may be added, never silently redefined.
+The repository has the `v2.0.0-alpha.1` tag; the claims ledger
+records the current proof status.
 
 ### Release channels
 
@@ -516,9 +512,9 @@ the monitor core):
 
 ## Test Results
 
-The M0a proof set, all green on every push (the 19 CI lanes):
-fmt + clippy `-D warnings` on both feature lanes, 40+6 unit and
-integration tests, the musl release build, the eBPF object
+The proof set spans the repository's CI workflows:
+fmt + clippy `-D warnings` on both feature lanes, the unit and
+integration suites, the musl release build, the eBPF object
 byte-identity between the two build routes, the reproducible
 lane's two-path proof (object, binary and release tarball `cmp`
 clean), the wholesale gate family, and the rootless
@@ -531,11 +527,9 @@ session), the resource contract (cold start, RSS, leak slope,
 throughput - RRC-VERDICT on the runner kernel), the netrunner
 critical-usage simulation (the live attach + canary proof as root;
 the refusal direction as non-root), and the alpine + container
-E2E surfaces. The one row the sandbox cannot prove - the live
-attach on a 5.15+ root host - is skipped and reported honestly by
-the harness itself, never hidden; the KVM micro-VM floor lane is
-named pending (docs/CROSS_DISTRO_RESULTS.md), and the first live
-proof belongs to the owner's host. The claims ledger above is the
+E2E surfaces. Rootless jobs report the live-attach skip honestly;
+the KVM witness lane records attach, stream, and detach on three
+kernel generations (docs/CROSS_DISTRO_RESULTS.md). The claims ledger above is the
 single source of truth for what is proven, where, and by what
 command.
 
@@ -576,15 +570,15 @@ bounded by memory, resolution reported by `doctor` and `status` -
 "100 million cores / trillions of events" is the design goal of
 the adaptive engine, not a tested claim; no such machine exists to
 test on, and the claims ledger never pretends otherwise. The
-vision-tree (M0b) grows from this root: the seven-program tap, the
-stat estate, one ledger - then the tree that renders it. Every later milestone
+The vision-tree renderer grows from this root: the seven-program tap,
+the stat estate, and one ledger. Every later milestone
 keeps the two invariants the arc was hatched on: read-only
 forever, and no silent loss - the loss certificate is the dragon's
 own honesty about what it could not hold.
 
 ## The byte-identity proof - the reproducibility claim
 
-What M0a can already measure, and does, on every package build and
+What the current build measures on every package build and
 every CI run: the eBPF object built through the nested route
 (build.rs driving the dated nightly) and the same object built
 through the direct route (`cd ebpf && cargo build --release`)

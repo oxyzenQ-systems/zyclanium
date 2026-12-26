@@ -119,10 +119,9 @@ After time away, in order:
 5. Check the CI lanes on the last pushed commit
    (`https://github.com/oxyzenQ-systems/zyclanium/actions`) - a
    red lane from before the break is the first task back.
-6. Re-read the open LONG_HORIZON_TASK list and the honest-pending
-   rows in CLAIMS_VERIFICATION.md - the pending list is the
-   roadmap; the refusals are features until a milestone implements
-   them.
+6. Re-read the status ledger in CLAIMS_VERIFICATION.md and the
+   unresolved owner decisions. Those constraints are the roadmap;
+   permanent refusals remain product boundaries.
 
 ## 8. what maintenance is NOT
 

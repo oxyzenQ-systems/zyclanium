@@ -217,9 +217,9 @@ that is untested and labeled as such.
 
 ## the theme axes (the renderers and the interactive loop)
 
---theme-colors is the skin (8 locked palettes, spaceship #a855f7
-default). --theme-framework is the bones (5 locked layouts,
-deepsea default). the two axes are independent: any palette
+--theme-colors is the skin (8 locked palettes, `oQs` / #a855f7
+default). --theme-framework is the bones (4 locked layouts,
+`oQs` default). the two axes are independent: any palette
 rides any framework.
 
 the render stack, all in-tree, no crossterm/ratatui:
@@ -249,7 +249,7 @@ the render stack, all in-tree, no crossterm/ratatui:
   the hue anchored), the rgb256 cube, the legacy 8; the
   capability ladder picks the rung (NO_COLOR/--no-color plain;
   --force-color wins over NO_COLOR);
-- src/tui/chrome.rs - the frame's flesh: the header's metric
+- src/tui/chrome/mod.rs - the frame's flesh: the header's metric
   lines (cpu, mem, load, runqueue, the page-alloc and block-io
   rates, the loss line - trailing segments drop on a narrow
   terminal, nothing overflows), spaceship's bar gauges, the
@@ -263,13 +263,9 @@ the render stack, all in-tree, no crossterm/ratatui:
   real interval delta, the first sample dashes out) plus the
   kernel.sched_schedstats knob's state (the WAIT verdict's
   source);
-- src/theme/framework.rs - the five frames (deepsea's one-line
-  header + rule + footer, spaceship's two header rows with
-  orrery's arc gauges + double rule + footer, vellum's masthead pair,
-  framed lines, side walls along the body, framed footer, bottom
-  wall - degrading below 6 rows or 12 columns, pro's
-  spire's split body) - pairwise-distinct by
-  test, the CLI refusal names all five;
+- src/theme/framework.rs - the four frames: oQs (hadal), spaceship
+  (orrery), focus (vellum), and cyberblade (spire); pairwise-distinct
+  by test, and the CLI refusal names the legal set;
 - src/terminal/ - the TUI's terminal lifecycle, no TUI framework:
   lifecycle.rs enters in a fixed order (the terminal's writer
   seat, the exit signals delayed, alternate screen + cursor

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! Theme scaffolds: the dragon's skin (colors) and bones
-//! (frameworks). M0a parses and validates both; the TUI render
-//! lane is M0b — nothing here pretends to render.
+//! Theme definitions: the dragon's skin (colors) and bones
+//! (frameworks). The CLI validates both sets and the interactive
+//! viewport renders them.
 //!
 //! The two axes are independent by design (the owner's law):
 //!   --theme-colors    = the palette (kulit naga / the skin)
@@ -11,15 +11,11 @@
 //!                       bones): what goes where, which shapes the
 //!                       data takes — NOT what hue it wears.
 //!
-//! Colors: 8 locked palettes. Frameworks: 5 locked layouts.
-//! (M0a scaffold state: the CLI validates names, the lookup and
-//! anchor tables ship now, the renderer arrives in M0b — the
-//! allow below names that state.)
+//! Colors: 8 locked palettes. Frameworks: 4 locked layouts.
 #![allow(dead_code)]
 
 /// One color palette: the accent hex + the vibe line. The hex is
-/// the anchor the oklab/rgb256/legacy pipelines blend from (M0b's
-/// renderer derives the full ramp from it; M0a pins the anchors).
+/// the anchor the oklab/rgb256/legacy pipelines blend from.
 pub mod colors;
 pub mod framework;
 

@@ -27,7 +27,6 @@ one.
 | (none) | the stat table (ZX5-ZX9): per-task CPU time AND runqueue wait (PID, CPU%, RUNTIME(ms), WAIT(ms), COMM) plus the per-cgroup page_alloc and block_io (queued r/w bytes) rate lines, refreshed every --realtime seconds; -v adds the lifecycle event stream (exec/fork/exit) after each tick | live |
 | attach | plant the tap (root). also ensures kernel.sched_schedstats=1 (the WAIT lane's gate): the report names the action ("schedstats: enabled ... WAIT events ride" / already on / "NOT enabled ... WAIT unavailable" with the fix); the old value is recorded and detach restores it | live |
 | detach | sweep the tap (root); restores kernel.sched_schedstats to the value attach recorded ("schedstats: restored ..." / "nothing to restore") | live |
-| detach | sweep the tap (root) | live |
 | status | pin estate, counters, the complete loss certificate (drop/evict/overflow), the ZX11 map-sizing resolution line | live |
 | ZYCLANIUM_PROC_FLOOR=<cpus> | the ZX11 test seam: override the CPU count the map sizing sees (simulates huge machines; production never sets it) | env |
 | doctor | the diagnostics report: the BUILD block, the kernel/BTF/BPF fs/root/tap rows, the eBPF verdict, the warnings | live |
@@ -53,7 +52,7 @@ print the same block.
 | --realtime SECONDS | 1..30, default 1 | live: the tick interval of the table and of the interactive viewport |
 | --depth N | 1..6, default 6 | live: the depth cap of the interactive tree view and of the focused views |
 | --no-color | off | live: forces both output lanes plain (the report paint, the error line) |
-| --force-color MODE | rgb256, oklab (default), legacy | parsed |
+| --force-color MODE | rgb256, oklab (default), legacy | live |
 | --reset-terminal | - | live: the emergency 5-layer recovery |
 | --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup, list-available-cgroups) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
 | --theme-colors NAME | 8 names, oQs default | parsed + validated |
@@ -208,8 +207,8 @@ every handler); `zyclanium --reset-terminal` is the recovery.
 
 ## the package lane (build a release package, end to end)
 
-the zyntralium release template at M0a scale: one command builds,
-verifies, proves, packages, checksums, and self-verifies.
+the release template's single package command builds, verifies,
+proves, packages, checksums, and self-verifies.
 
 ```
 ./scripts/build.sh package        # or: ./scripts/release/package-release.sh

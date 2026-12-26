@@ -14,14 +14,14 @@ the capability does not exist yet and the binary says so.
 | the eBPF object builds from pure Rust | `cargo build` (nested bpfel cross-build) | sandbox + CI |
 | the object parses under aya-obj with 1 program + 2 maps | `cargo test --test integration` (embedded_object tests) | sandbox + CI |
 | the object is ELF64 BPF little-endian | same test (magic/class/machine pinned) | sandbox + CI |
-| the CLI parses the full M0a surface | `cargo test` (19 parser tests) | sandbox + CI |
+| the CLI parses the command and flag grammar | `cargo test` (16 parser tests in `src/cli/`) | sandbox + CI |
 | range enforcement (realtime 1..30, depth 1..6) | `zyclanium --realtime 0` -> exit 2 | sandbox, live |
 | theme names validated against the locked sets | `zyclanium --theme-colors nope status` -> exit 2 | sandbox, live |
 | the focused views are live and refuse honestly | `zyclanium show-process 1` -> exit 0, the rendered subtree; a dead pid -> exit 1, "is not live"; `show-cgroup <id>` lists the cgroup's live tasks, an id live nowhere -> exit 1 with the fix named | sandbox, live + CI |
 | list-available-cgroups lists the cgroup v2 tree, and a cgroup id is the cgroup directory's inode number | the kernel witness lane (run 51823320848, commit a1cd562) mounts the hierarchy in its guest and builds a child cgroup with a live member: on 5.15.0-25 the child's listed id is 22 and its inode is 22, on 6.8.0-31 both are 28, on 7.4.0-070400 both are 31; on each kernel every id the attached tap's page-alloc map holds is a row of the listing (2 ids), the root's process count equals the kernel's `cgroup.procs` (53, 56 and 65), the row count equals `find`'s directory count, and `show-cgroup <id>` resolves the child to its live members | CI (three kernel generations) |
 | a cgroup v1 or hybrid host refuses the listing by name | `zyclanium list-available-cgroups` on a hybrid v1 host -> exit 1, "no cgroup v2 hierarchy is mounted" | sandbox, live |
 | --verbose never writes to stdout | `zyclanium list-available-cgroups -v 2>/dev/null` carries the table and nothing else | CI |
-| --check-update is a real, honest release check | `zyclanium --check-update` as root -> exit 1, "running as root" (the witness battery, root); unprivileged against the live host -> exit 1, "requires TLS" (GitHub answers plain HTTP with a 301 to https; `git ls-remote --tags` shows no release tags yet); the unit suite drives the whole lane against a loopback listener: a 200 release body, a same-scheme redirect, the https redirect, a 404, an unreadable body, a closed port, and the root law as a pure function | sandbox + CI |
+| --check-update is a real, honest release check | `zyclanium --check-update` as root -> exit 1, "running as root" (the witness battery, root); unprivileged against GitHub -> exit 1, "requires TLS" (GitHub redirects plain HTTP to HTTPS); the unit suite drives the whole lane against a loopback listener: a 200 release body, a same-scheme redirect, the https redirect, a 404, an unreadable body, a closed port, and the root law as a pure function | sandbox + CI |
 | doctor names kernel floor violations | `zyclanium doctor` on a 5.10 host -> the kernel row names the 5.15 minimum, `eBPF: NOT SUPPORTED`, a kernel warning, exit 1 | sandbox, live |
 | status reports detached honestly | `zyclanium status` -> "detached", exit 0 | sandbox, live |
 | --print-json emits valid, sorted-key JSON (status, doctor, show-process, show-cgroup, the default run's one-shot snapshot) | the writer's unit laws (keys sorted whatever the insertion order; byte-exact pins of every shape); the integration battery parses each rootless surface with Python's json and asserts sorted keys at every depth; the witness battery runs jq filters on the live-tap surfaces (snapshot, show-process subtree, the JSON error object) | sandbox + CI |
@@ -79,7 +79,11 @@ the capability does not exist yet and the binary says so.
 | every scale number in the docs carries its qualifier | "design target" vs "tested at" greppable in README.md and docs/ARCHITECTURE.md: the 100M-core figure is always the design target; the tested figures (10k procs, 100k-CPU simulated sizing) name their lanes | sandbox (the docs gate's own grep) |
 | the stat aggregator's laws hold (both lanes) | `cargo test ebpf::runtime`: per-CPU sum, interval diff, vanished-pid, wrap-safety, both-lane join, footer verdicts (live/silent/overflow), render + JSON shapes | sandbox + CI |
 
-## pending (design exists, capability does not; the binary refuses honestly)
+## status ledger
+
+These rows track remaining product constraints and completed roadmap
+milestones. A row marked PROVEN or GREEN is already complete; only
+the unresolved constraints require an owner decision or future work.
 
 | surface | status |
 |---|---|

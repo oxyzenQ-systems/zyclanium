@@ -66,9 +66,10 @@ FRAMEWORKS = ["oQs", "spaceship", "focus", "cyberblade"]
 def find_test_binary() -> Path:
     """The test binary the battery rides (cargo's own answer)."""
     out = subprocess.run(
-        ["cargo", "test", "--all-features", "--locked", "--no-run",
-         "--message-format=json"],
-        capture_output=True, text=True, check=True,
+        ["cargo", "test", "--all-features", "--locked", "--no-run", "--message-format=json"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     for line in out.splitlines():
         try:
@@ -180,10 +181,20 @@ def main() -> int:
     env = dict(os.environ)
     env[PROBE] = "tui"
     child = subprocess.Popen(
-        [str(binary), "--exact", "tui::pty_capture::probes::probe_tui",
-         "--nocapture", "--test-threads", "1"],
-        stdin=slave, stdout=slave, stderr=slave,
-        start_new_session=True, env=env, close_fds=True,
+        [
+            str(binary),
+            "--exact",
+            "tui::pty_capture::probes::probe_tui",
+            "--nocapture",
+            "--test-threads",
+            "1",
+        ],
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        start_new_session=True,
+        env=env,
+        close_fds=True,
     )
     os.close(slave)
 
@@ -259,8 +270,7 @@ def main() -> int:
         "screen_rows": ROWS,
         "screen_cols": COLS,
     }
-    report = {"windows": windows, "screen": shared,
-              "seconds_per_window": args.seconds}
+    report = {"windows": windows, "screen": shared, "seconds_per_window": args.seconds}
 
     out = Path("scratch")
     out.mkdir(exist_ok=True)

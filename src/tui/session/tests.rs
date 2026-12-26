@@ -255,6 +255,12 @@ fn every_extreme_size_renders_inside_its_grid() {
 /// the test build's counting allocator (test_alloc).
 #[test]
 fn the_steady_state_probe_measures_one_frame_cost() {
+    // This helper is also collected by the parent test binary. Keep
+    // that standalone invocation idle: only the deliberately re-executed
+    // child process should measure the global counting allocator.
+    if std::env::var_os("ZYCLANIUM_ALLOC_PROBE_ATTEMPT").is_none() {
+        return;
+    }
     let tree = TreeNode::leaf(1, "p", 1.0);
     let rows: Vec<TableRow> = (0..40)
         .map(|i| TableRow {

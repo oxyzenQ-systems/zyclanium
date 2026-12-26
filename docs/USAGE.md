@@ -55,8 +55,9 @@ print the same block.
 | --force-color MODE | rgb256, oklab (default), legacy | live |
 | --reset-terminal | - | live: the emergency 5-layer recovery |
 | --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup, list-available-cgroups) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
+| --precision | off | live: the interactive viewport renders exact counters - SI byte pairs on the gauges and exact (unrounded) rates on the rates row, pty-proven live by the capture battery |
 | --theme-colors NAME | 8 names, oQs default | parsed + validated |
-| --theme-framework NAME | 4 names, oQs default | parsed + validated |
+| --theme-framework NAME | 5 names, oQs default | parsed + validated |
 
 ## --reset-terminal (the emergency 5-layer recovery)
 
@@ -175,7 +176,9 @@ frames back):
   clean slate, never a diff against the shell prompt that was
   there. the chrome: a header of host gauges (cpu, mem, load,
   runqueue, the page-alloc and block-io rates, the loss line;
-  spaceship wears bar gauges) and a footer (the loss certificate,
+  spaceship wears bar gauges, oQs-2 wears the btop-style gauge
+  stack - per-core pipe gauges in columns, mem/swap bars with
+  the tasks/load/uptime band) and a footer (the loss certificate,
   the schedstats verdict - "schedstats off - WAIT unavailable"
   when the kernel does not offer the events - the theme and the
   keys). a narrow terminal clips the footer by display cells,

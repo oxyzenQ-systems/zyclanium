@@ -143,7 +143,7 @@ The current build has an end-to-end seven-program eBPF tap:
 
 The vision-tree renderer, table view, diff renderer (zero
 I/O on idle frames), the color engine (oklab/rgb256/legacy),
-and all four framework layouts render and are unit-pinned;
+and all five framework layouts render and are unit-pinned;
 `show-process <PID>` and `show-cgroup <ID>` run their focused
 passes (dead targets refuse loudly), `list-available-cgroups`
 lists the host's cgroup v2 tree. the interactive terminal loop
@@ -396,7 +396,7 @@ src/commands     attach/detach/run/status/doctor/sig, the focused
 src/ebpf         the loader: parse the embedded object, load,
                  attach, pin - or sweep and exit on any failure
 src/json         the hand-rolled writer (no serde)
-src/theme        8 palettes, 4 frameworks (the render stack)
+src/theme        8 palettes, 5 frameworks (the render stack)
 ```
 
 The full story: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The

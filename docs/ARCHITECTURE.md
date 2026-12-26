@@ -218,7 +218,7 @@ that is untested and labeled as such.
 ## the theme axes (the renderers and the interactive loop)
 
 --theme-colors is the skin (8 locked palettes, `oQs` / #a855f7
-default). --theme-framework is the bones (4 locked layouts,
+default). --theme-framework is the bones (5 locked layouts,
 `oQs` default). the two axes are independent: any palette
 rides any framework.
 
@@ -252,19 +252,23 @@ the render stack, all in-tree, no crossterm/ratatui:
 - src/tui/chrome/mod.rs - the frame's flesh: the header's metric
   lines (cpu, mem, load, runqueue, the page-alloc and block-io
   rates, the loss line - trailing segments drop on a narrow
-  terminal, nothing overflows), spaceship's bar gauges, the
+  terminal, nothing overflows), spaceship's bar gauges, oQs-2's
+  btop-style gauge stack (per-core pipes, the tasks/load/uptime
+  band), the
   footer (the loss certificate, the schedstats verdict with the
   loud WAIT-unavailable truth, the theme, the keys), and the
   palette ramp registered as styles (mono registers none;
   every framework wears the ramp
   never wears an accent);
 - src/tui/stats.rs - the host sampler: pure parsers over
-  /proc/stat, /proc/meminfo and /proc/loadavg (the CPU gauge is a
+  /proc/stat, /proc/meminfo, /proc/loadavg and /proc/uptime (the
+  CPU gauge is a
   real interval delta, the first sample dashes out) plus the
   kernel.sched_schedstats knob's state (the WAIT verdict's
   source);
-- src/theme/framework.rs - the four frames: oQs (hadal), spaceship
-  (orrery), focus (vellum), and cyberblade (spire); pairwise-distinct
+- src/theme/framework.rs - the five frames: oQs (hadal), spaceship
+  (orrery), focus (vellum), cyberblade (spire), and oQs-2 (tubruk,
+  the btop-style gauge stack over the same hadal tree); pairwise-distinct
   by test, and the CLI refusal names the legal set;
 - src/terminal/ - the TUI's terminal lifecycle, no TUI framework:
   lifecycle.rs enters in a fixed order (the terminal's writer

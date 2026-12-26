@@ -44,45 +44,51 @@
 <!-- Screenshot assets: M0a ships a stdout stream, not a rendered TUI
      (that is M0b) - there is no capture-dependent surface to
      photograph yet, and a fabricated image would violate the
-     honesty law. The text contract below is the real session
-     output, and the pinned test family
-     (scripts/supermassive/test.py) holds it to the shape. -->
+     honesty law. The text below is the real session shape - the
+     pinned test family (scripts/supermassive/test.py) holds the
+     surfaces to it; the numbers are one 8-CPU host's tick. -->
 
-The M0a surface is the raw event stream - one line per process the
-kernel admits, nothing else:
+The M0a surface is the stat table - one tick of the host's truth,
+then the honesty footer, every --realtime seconds:
 
 ```text
 $ sudo zyclanium attach
-tap planted (pins under /sys/fs/bpf/zyclanium/)
+attached: sched+kmem+block tap (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under /sys/fs/bpf/zyclanium (7 programs, 7 links, 6 maps); maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2 MiB of the 64 MiB budget (sized for 8 CPUs)
 
 $ zyclanium
-tgid=1834 pid=1834 cgroup=4521 comm=alacritty
-tgid=1836 pid=1836 cgroup=4521 comm=bash
-tgid=1899 pid=1899 cgroup=4521 comm=tmux
-tgid=2411 pid=2411 cgroup=4521 comm=python
-^C
+PID       CPU%   RUNTIME(ms)  WAIT(ms)  COMM
+1834       12.3           123        45  alacritty
+1899        0.4             4         1  tmux
+runtime: 812 events counted, 0 lost
+wait: 798 events counted, 0 lost
+page: 403 events counted, 0 lost
+block: 12 events counted, 0 lost
+loss: drop=0 evict=0 overflow=0 (evict is a lower bound - an evicted-then-reinserted key looks alive)
+page_alloc: cgroup 4521: 128/s
+block_io: cgroup 4521: r12/s w4/s
 
 $ zyclanium status
-tap: detached
-events observed: 12
-loss certificate: no ringbuf reserve failures
-
-$ zyclanium doctor
-kernel 5.10.134 ................. FAIL (floor is 5.15: the tracepoint needs it)
-BTF ............................ present
-bpffs .......................... not mounted
-capabilities ................... cap_bpf: no, cap_perfmon: no
-verdict: this host cannot run the tap (the evidence names each check)
+tap: attached (pins under /sys/fs/bpf/zyclanium)
+maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2 MiB of the 64 MiB budget (sized for 8 CPUs)
+events: offered=1024 submitted=1024 dropped=0
+runtime: offers=812 overflow=0
+wait: offers=798 overflow=0
+page: offers=403 overflow=0
+block: offers=12 overflow=0
+loss: drop=0 evict=<reader-session> overflow=0 (evict is the running reader's lower-bound count; the tick footer reports it live)
+loss certificate: no drops
 ```
 
 ## Why zyclanium?
 
 Because `ps` walks `/proc` after the fact, and `top` polls a
 snapshot - neither sees what the kernel actually did. zyclanium
-subscribes to the kernel's own process announcements (the
-`sched:sched_process_exec` tracepoint) and streams them as they
-happen, through a pure eBPF datapath with no daemon, no polling,
-and no sampling window to miss events between.
+subscribes to the kernel's own announcements - the exec/fork/exit
+lifecycle tracepoints and the `sched_stat_runtime` /
+`sched_stat_wait` / `mm_page_alloc` / `block_bio_queue` stat
+lanes - and renders them as they happen, through a pure eBPF
+datapath with no daemon, no polling, and no sampling window to
+miss events between.
 
 zyclanium is the successor of
 [lyvoxa](https://github.com/oxyzenQ/lyvoxa) (archived): the same
@@ -93,22 +99,27 @@ Curiosity).
 ### What zyclanium actually does today
 
 M0a is the first working milestone - the eBPF chain proven
-end-to-end with one probe:
+end-to-end with the seven-program tap:
 
 - `sudo zyclanium attach` - load the embedded eBPF object, attach
-  the tracepoint, pin programs, link, and maps under
+  the tracepoints, pin programs, links, and maps under
   /sys/fs/bpf/zyclanium/, chown the pins to the invoking user,
   exit. nothing stays resident.
-- `zyclanium` - open the pinned ring buffer and print raw exec
-  events (`tgid= pid= cgroup= comm=`), one per line, until Ctrl-C.
+- `zyclanium` - the default run: the per-task stat table (PID,
+  CPU%, RUNTIME(ms), WAIT(ms), COMM) every `--realtime` seconds,
+  with the per-cgroup page-allocation and block-I/O rate lines and
+  the honesty footer; `-v` adds the lifecycle stream
+  (exec/fork/exit) after each tick. Needs the tap attached.
+  Ctrl-C stops (exit 130).
 - `sudo zyclanium detach` - unpin everything; the link pins go
   first so an interrupted cleanup leaves a detached probe, never a
   half-attached one.
-- `zyclanium doctor` - kernel version, BTF presence, bpffs mount,
-  capabilities; refuses to guess.
-- `zyclanium status` - attach/pin state, event counter, loss
-  certificate (ringbuf reserve failures), all read from the pinned
-  maps.
+- `zyclanium doctor` - the environment verdicts (kernel floor, BTF,
+  bpffs, privileges) and this binary's build facts; refuses to
+  guess.
+- `zyclanium status` - tap/pin state, the map-sizing report, the
+  event counters (offered/submitted/dropped), the four stat lanes,
+  and the loss certificate, all read from the pinned maps.
 - `zyclanium -V`, `--help`, `sig`, `--print-json` on the one-shot
   commands above.
 - `zyclanium --check-update` - one plain-HTTP exchange with the
@@ -173,7 +184,7 @@ tokio, clap, crossterm, ratatui, ...) is enforced by a gate
 | what it costs | polling, every interval | a tracepoint + a ringbuf (zero while idle) |
 | resident | your terminal, forever | nothing - attach exits, the stream opens when you ask |
 | misses events | between polls | only if the ringbuf overflows - and then the loss certificate says so |
-| scope today | full process table | exec events, one probe, honest refusals for the rest |
+| scope today | full process table | the stat table + the lifecycle stream, seven programs, honest refusals for the rest |
 
 ## Quick Start
 
@@ -278,11 +289,14 @@ reason and exits 1.
 
 ## The Event Line (formats)
 
-The stream line is the M0a contract, one event per line, space
-separated `key=value` pairs:
+The default run's table is the tick contract: one header row, one
+row per tracked task (capped at the top 20), then the honesty
+footer (the four lanes' verdicts plus the loss line) and the two
+per-cgroup rate lines. The `-v` lifecycle stream rides one line
+per event after each tick, column-padded:
 
 ```text
-tgid=1834 pid=1834 cgroup=4521 comm=alacritty
+exec: 1834      1834      4521               alacritty
 ```
 
 The JSON lane (`--print-json`) is hand-rolled (no serde): one
@@ -296,10 +310,10 @@ there.
 
 ## Limitations (honest)
 
-- **the event tap is one probe** - it traces exec, fork and
-  exit; the per-task numbers come from the stat maps. anything
-  beyond that is listed in the claims ledger as pending, never
-  claimed by the binary.
+- **the tap is seven programs on seven tracepoints** - the
+  exec/fork/exit lifecycle ring plus the four stat lanes (runtime,
+  wait, page-alloc, block-io). anything beyond that is listed in
+  the claims ledger as pending, never claimed by the binary.
 - **the kernel floor is 5.15** - `doctor` fails loudly on older
   hosts instead of guessing.
 - **the kernel witness matrix covers three kernels, not every
@@ -354,8 +368,10 @@ The tree is the architecture, and every layer is the boring one:
 
 ```text
 ebpf/            the pure-Rust datapath (aya-ebpf, no_std, dated
-                 nightly, its own Cargo.lock) - one tracepoint
-                 probe, one ringbuf map, one loss-counter array
+                 nightly, its own Cargo.lock) - seven tracepoint
+                 programs (the exec/fork/exit lifecycle ring +
+                 runtime/wait/page-alloc/block-io stat lanes),
+                 the per-CPU stat maps and the loss counters
 build.rs         drives the nested nightly cross-compile hermeti-
                  cally (the parent's rustflags can never leak in)
                  and embeds the validated object into the binary
@@ -545,8 +561,8 @@ bounded by memory, resolution reported by `doctor` and `status` -
 "100 million cores / trillions of events" is the design goal of
 the adaptive engine, not a tested claim; no such machine exists to
 test on, and the claims ledger never pretends otherwise. The
-vision-tree (M0b) grows from this root: one probe, one ringbuf,
-one ledger - then the tree that renders it. Every later milestone
+vision-tree (M0b) grows from this root: the seven-program tap, the
+stat estate, one ledger - then the tree that renders it. Every later milestone
 keeps the two invariants the arc was hatched on: read-only
 forever, and no silent loss - the loss certificate is the dragon's
 own honesty about what it could not hold.

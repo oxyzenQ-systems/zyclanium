@@ -56,8 +56,8 @@ print the same block.
 | --force-color MODE | rgb256, oklab (default), legacy | parsed |
 | --reset-terminal | - | live: the emergency 5-layer recovery |
 | --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup, list-available-cgroups) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
-| --theme-colors NAME | 8 names, spaceship default | parsed + validated |
-| --theme-framework NAME | 5 names, deepsea default | parsed + validated |
+| --theme-colors NAME | 8 names, oQs default | parsed + validated |
+| --theme-framework NAME | 4 names, oQs default | parsed + validated |
 
 ## --reset-terminal (the emergency 5-layer recovery)
 
@@ -185,7 +185,8 @@ frames back):
   the clip (never flattened to one style).
 - keys paint the moment they land (the loop waits for keys
   between ticks, never once per tick): t cycles the palette,
-  arrows scroll and pan, q quits (exit 0).
+  up/down scroll, t cycles theme colors, f cycles framework,
+  h opens the help overlay (c closes it), q quits (exit 0).
 - exit: q, Ctrl-C, SIGTERM, SIGHUP and SIGQUIT all leave through
   the same door - SGR reset, cursor visible, alternate screen
   left, the shell's termios back. The signal exits are 130

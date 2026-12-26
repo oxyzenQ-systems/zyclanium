@@ -255,7 +255,8 @@ the render stack, all in-tree, no crossterm/ratatui:
   terminal, nothing overflows), spaceship's bar gauges, the
   footer (the loss certificate, the schedstats verdict with the
   loud WAIT-unavailable truth, the theme, the keys), and the
-  palette ramp registered as styles (mono registers none; boring
+  palette ramp registered as styles (mono registers none;
+  every framework wears the ramp
   never wears an accent);
 - src/tui/stats.rs - the host sampler: pure parsers over
   /proc/stat, /proc/meminfo and /proc/loadavg (the CPU gauge is a
@@ -264,10 +265,10 @@ the render stack, all in-tree, no crossterm/ratatui:
   source);
 - src/theme/framework.rs - the five frames (deepsea's one-line
   header + rule + footer, spaceship's two header rows with
-  gauges + double rule + footer, sci-fi's full double box - top,
+  orrery's arc gauges + double rule + footer, vellum's masthead pair,
   framed lines, side walls along the body, framed footer, bottom
   wall - degrading below 6 rows or 12 columns, pro's
-  right-aligned title, boring's bare rows) - pairwise-distinct by
+  spire's split body) - pairwise-distinct by
   test, the CLI refusal names all five;
 - src/terminal/ - the TUI's terminal lifecycle, no TUI framework:
   lifecycle.rs enters in a fixed order (the terminal's writer

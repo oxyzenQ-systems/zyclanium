@@ -32,6 +32,19 @@ use self::harness::{
 };
 use self::vt::{find, has, widest_jump};
 
+/// The capture's evidence dump: the raw byte stream lands under
+/// target/captures (a gitignored host artifact - the dirty-state
+/// law keeps it out of the tree; the test names the path). A
+/// capture the suite cannot write is a failed assertion - the
+/// evidence must exist to be evidence.
+fn dump_capture(name: &str, pty: &Pty) {
+    let dir = std::path::Path::new("target/captures");
+    std::fs::create_dir_all(dir).expect("target/captures creates");
+    let path = dir.join(format!("{name}.bytes"));
+    std::fs::write(&path, &pty.raw).expect("the capture writes");
+    println!("capture evidence: {}", path.display());
+}
+
 /// Frame 0 lands on a CLEAN slate over a terminal left dirty by
 /// an earlier app; q restores the shell's screen and termios.
 #[test]
@@ -183,11 +196,29 @@ fn a_resize_clears_and_repaints_whole() {
         pty.screen.text().contains("zyclanium"),
         "the header repaints at 20x5",
     );
+    dump_capture("resize-shrink", &pty);
+
+    // The matrix goes back UP: 20x5 -> 80x24 repaints the whole
+    // frame again, no ghost rows from the small terminal.
+    let before = pty.raw.len();
+    pty.resize(24, 80);
+    let regrew = pty.wait_until(&|p: &Pty| {
+        p.raw.len() > before
+            && has(&p.raw[before..], CLEAR)
+            && widest_jump(&p.raw[before..]).1 <= 80
+    });
+    pty.checked(regrew, "the regrowth cleared and stayed in 80 columns");
+    pty.checked(
+        pty.screen.text().contains("zyclanium"),
+        "the header repaints back at 80x24",
+    );
+    dump_capture("resize-matrix", &pty);
     quit(&mut pty, &mut child);
     pty.checked(
         !pty.screen.out_of_bounds,
         "nothing was painted past the screen",
     );
+    dump_capture("resize-full-session", &pty);
     let _ = std::fs::remove_dir_all(runtime);
 }
 

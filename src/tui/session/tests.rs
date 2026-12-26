@@ -144,19 +144,105 @@ fn a_repeated_tick_is_idle() {
 }
 
 /// The t-key's effect rides the NEXT paint (the palette name
-/// in the header changes).
+/// changes in the footer's theme segment - hadal's strata
+/// carry the metrics, not the palette).
 #[test]
-fn the_palette_cycle_shows_in_the_header() {
-    let mut grid = DiffGrid::new(24, 80);
-    let mut s = state(24);
+fn the_palette_cycle_shows_in_the_footer() {
+    // 120 columns: the theme segment must survive the footer's
+    // honesty clip (at 80 the WAIT verdict wins the room).
+    let mut grid = DiffGrid::new(24, 120);
+    let mut s = TuiState::new(24, 120);
     let tree = TreeNode::leaf(1, "p", 1.0);
     let _ = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
     apply_key(Key::Theme, &mut s, 1);
     let out = render_tick(&mut grid, &frame(&s, &tree, "nightrunner"));
     assert!(
-        grid.painted_row(0).contains("zyclanium - nightrunner"),
-        "the header wears the cycled name: {:?}",
-        grid.painted_row(0)
+        grid.painted_row(23).contains("theme nightrunner"),
+        "the footer wears the cycled name: {:?}",
+        grid.painted_row(23)
     );
     assert!(!out.is_empty());
+}
+
+/// The four frameworks paint pairwise-distinct frames from
+/// the same data, at both the standard and the wide size (the
+/// owner's verification law: 80x24 and 120x40).
+#[test]
+fn the_four_frameworks_paint_pairwise_distinct_frames() {
+    let tree = TreeNode::leaf(1, "p", 1.0);
+    for (rows, cols) in [(24usize, 80usize), (40, 120)] {
+        let mut sigs = Vec::new();
+        for framework in ["oQs", "spaceship", "focus", "cyberblade"] {
+            let mut grid = DiffGrid::new(rows, cols);
+            let s = state(rows);
+            let out = render_tick(
+                &mut grid,
+                &TickRender {
+                    state: &s,
+                    view: View::Tree,
+                    rows: &[],
+                    tree: &tree,
+                    depth: 6,
+                    framework,
+                    palette: "oQs",
+                    color: None,
+                    host: &HOST,
+                    ticks: &TICKS,
+                    interval_secs: 1.0,
+                    precision: false,
+                    help_open: false,
+                    spire: None,
+                },
+            );
+            assert!(!out.is_empty(), "{framework} paints at {rows}x{cols}");
+            let sig: Vec<String> = (0..rows).map(|r| grid.painted_row(r)).collect();
+            sigs.push((framework.to_string(), sig));
+        }
+        for i in 0..sigs.len() {
+            for j in (i + 1)..sigs.len() {
+                assert_ne!(
+                    sigs[i].1, sigs[j].1,
+                    "{} and {} paint the same frame at {rows}x{cols}",
+                    sigs[i].0, sigs[j].0
+                );
+            }
+        }
+    }
+}
+
+/// The resize matrix's unit arm: every extreme size renders
+/// without panic and never past the grid (20x5, 40x10, 80x24,
+/// 120x40, 300x100).
+#[test]
+fn every_extreme_size_renders_inside_its_grid() {
+    let tree = TreeNode::leaf(1, "root", 0.0);
+    for (rows, cols) in [(5usize, 20usize), (10, 40), (24, 80), (40, 120), (100, 300)] {
+        let mut grid = DiffGrid::new(rows, cols);
+        let s = state(rows);
+        let _ = render_tick(
+            &mut grid,
+            &TickRender {
+                state: &s,
+                view: View::Tree,
+                rows: &[],
+                tree: &tree,
+                depth: 6,
+                framework: "oQs",
+                palette: "oQs",
+                color: None,
+                host: &HOST,
+                ticks: &TICKS,
+                interval_secs: 1.0,
+                precision: false,
+                help_open: false,
+                spire: None,
+            },
+        );
+        for r in 0..rows {
+            assert!(
+                grid.painted_row(r).chars().count() <= cols,
+                "{rows}x{cols}: row {r} overflows"
+            );
+        }
+    }
 }

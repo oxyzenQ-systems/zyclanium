@@ -108,9 +108,11 @@ end-to-end with the seven-program tap:
 - `zyclanium` - the default run: the per-task stat table (PID,
   CPU%, RUNTIME(ms), WAIT(ms), COMM) every `--realtime` seconds,
   with the per-cgroup page-allocation and block-I/O rate lines and
-  the honesty footer; `-v` adds the lifecycle stream
-  (exec/fork/exit) after each tick. Needs the tap attached.
-  Ctrl-C stops (exit 130).
+  the honesty footer; on a terminal it is the interactive
+  viewport instead (alternate screen, the tree through the diff
+  renderer, t / arrows / q). `-v` adds the lifecycle stream
+  (exec/fork/exit) after each tick of the piped table. Needs the
+  tap attached. Ctrl-C stops (exit 130).
 - `sudo zyclanium detach` - unpin everything; the link pins go
   first so an interrupted cleanup leaves a detached probe, never a
   half-attached one.
@@ -142,8 +144,14 @@ and the five framework layouts all render and are unit-pinned;
 `show-process <PID>` and `show-cgroup <ID>` run their focused
 passes (dead targets refuse loudly), `list-available-cgroups`
 lists the host's cgroup v2 tree. the interactive terminal loop
-runs on a TTY (raw mode, t / arrows / q, per-tick delta
-painting; a pipe keeps the byte-clean default).
+runs on a TTY: the alternate screen is entered and cleared before
+frame 0, raw mode keeps Ctrl-C and Ctrl-Z working (q quits with
+0; Ctrl-C, SIGTERM, SIGHUP leave with 128 + signal), the shell's
+screen and termios come back on every exit path (a panic or a
+second signal included), a second session on the same terminal is
+refused by pid, a resize repaints whole - all of it proven byte
+for byte by the pty capture battery; a pipe keeps the byte-clean
+default.
 
 ### What makes zyclanium sharp
 
@@ -268,7 +276,7 @@ battery - the strict 2-minute local cap), `test`, `clean`, `fmt`,
 
 ```bash
 sudo zyclanium attach          # plant the tap (pins + link, exits)
-zyclanium                     # the runtime table until Ctrl-C (ZX5)
+zyclanium                     # the viewport on a TTY (q / Ctrl-C), the table on a pipe
 sudo zyclanium detach         # sweep every pin, verify clean
 zyclanium status              # tap state, counter, loss certificate
 zyclanium doctor              # can this host run the tap? evidence-named

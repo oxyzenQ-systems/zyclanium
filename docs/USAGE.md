@@ -155,11 +155,46 @@ and the exit code is the error's own (1 for a refusal such as a
 dead pid or a detached tap, 2 for a usage error, which the
 parser reports as prose before the flag is honored).
 
-## Ctrl-C
+## the interactive viewport (the terminal lifecycle)
 
-the stream exits on Ctrl-C (SIGINT), the universal
-convention. the interactive viewport adds q as the in-app quit;
-Ctrl-C keeps working there.
+on a terminal (stdout is a tty, no --print-json) the default run
+is the interactive viewport: the tree through the diff renderer,
+refreshed every --realtime seconds; a pipe keeps the byte-clean
+table, and that stream exits on Ctrl-C (SIGINT, exit 130), the
+universal convention. The terminal contract, proven byte for
+byte by the pty capture battery (`cargo test --all-features
+--locked --bin zyclanium tui::pty_capture`; the tests re-execute
+the test binary on a pty slave in a new session and read the
+frames back):
+
+- enter: the terminal's writer seat first (one zyclanium session
+  per terminal - a second one is refused by the holder's pid
+  before it touches a byte), then the alternate screen, the cursor
+  hidden, raw mode (echo and line buffering off, ISIG kept), the
+  clear, the signal handlers. frame 0 is a full redraw over that
+  clean slate, never a diff against the shell prompt that was
+  there.
+- keys paint the moment they land (the loop waits for keys
+  between ticks, never once per tick): t cycles the palette,
+  arrows scroll and pan, q quits (exit 0).
+- exit: q, Ctrl-C, SIGTERM, SIGHUP and SIGQUIT all leave through
+  the same door - SGR reset, cursor visible, alternate screen
+  left, the shell's termios back. The signal exits are 130
+  (Ctrl-C), 143 (SIGTERM), 129 (SIGHUP) and 131 (SIGQUIT); a
+  failing tick restores the same way, and a panic restores before
+  its message lands on the shell's screen (exit 101). A second
+  exit signal while the loop sits wedged inside a tick restores
+  and leaves from the signal's own stack.
+- Ctrl-Z hands the terminal back and stops (the shell's screen
+  and termios while stopped); `fg` continues the session, which
+  retakes the terminal and repaints whole. A resize (SIGWINCH)
+  clears and repaints whole.
+- TERM=dumb or an unset TERM gets no alternate-screen bytes
+  (there they would be noise, not a restore); everything else
+  holds.
+
+Only an outside kill can leave a terminal broken (SIGKILL skips
+every handler); `zyclanium --reset-terminal` is the recovery.
 
 ## the package lane (build a release package, end to end)
 

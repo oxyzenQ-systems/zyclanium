@@ -235,7 +235,24 @@ the render stack, all in-tree, no crossterm/ratatui:
 - src/theme/framework.rs - the five frames (deepsea's one-line
   header + rule, spaceship's double rule, sci-fi's double-line
   box, pro's right-aligned clean tables, boring's no chrome) -
-  pairwise-distinct by test, the CLI refusal names all five.
+  pairwise-distinct by test, the CLI refusal names all five;
+- src/terminal/ - the TUI's terminal lifecycle, no TUI framework:
+  lifecycle.rs enters in a fixed order (the terminal's writer
+  seat, the exit signals delayed, alternate screen + cursor
+  hidden, raw mode, the clear before frame 0, the handlers, the
+  panic hook) and leaves the same way on EVERY exit path (q, an
+  error, a drop, SIGINT/SIGTERM/SIGHUP/SIGQUIT with 128 + signal,
+  a panic, a second signal into a wedged tick); owner.rs is the
+  one writer per terminal (an flock by the terminal's device
+  number, a refusal naming the holder's pid); raw.rs keeps the
+  kernel's own termios for the restore (never a library's
+  reshaped copy, which a raw tcsetattr misreads); screen.rs
+  owns the 1049 / cursor / clear / restore bytes through write(2);
+  signal.rs flips atomics only (the handlers install without
+  SA_RESTART, so a signal ends the key wait at once). The pty
+  capture battery (src/tui/pty_capture/) re-executes the test
+  binary on a pty slave in a new session and reads the frames
+  back through a miniature VT.
 
 the focused modes are live (src/commands/focused.rs):
 show-process <PID> builds the subtree from /proc's PPid map,
@@ -246,10 +263,12 @@ cgroup's v2 path, resolved through the listing below - and falls
 back to the page-alloc map's hot rows, labelled as such, on a
 host with no v2 tree (an id live nowhere names the fix). both
 render through the tree renderer, non-interactive. the
-interactive viewport (raw mode + the key reader + paint/flush
-per tick, t cycles the palette session-only, arrows pan/scroll, q
-quits) rides src/tui/session.rs on a terminal; a pipe keeps the
-one-shot render.
+interactive viewport rides src/tui/session.rs on a terminal: the
+first tick runs before the first frame (a full redraw over the
+cleared alternate screen), keys are waited for between ticks (a
+key paints the moment it lands; t cycles the palette, arrows
+pan/scroll, q quits), a resize or a resume clears and repaints
+whole; a pipe keeps the one-shot render.
 
 list-available-cgroups (src/commands/cgroups.rs) reads the cgroup
 v2 tree from the cgroupfs walk: the root is the `cgroup2` mount

@@ -306,46 +306,10 @@ fn render_focused(tree: TreeNode, depth: u8, title: &str) -> Result<i32> {
     Ok(0)
 }
 
-/// The terminal size (rows, cols) from the ioctl, 24x80 when not
-/// a tty (the non-interactive default).
-pub(crate) fn term_size_pub() -> (usize, usize) {
-    term_size()
-}
-
+/// The terminal size (rows, cols): the terminal layer's ioctl,
+/// 24x80 when not a tty (the non-interactive default).
 fn term_size() -> (usize, usize) {
-    // A safe ioctl wrapper: TIOCGWINSZ on stdout.
-    #[repr(C)]
-    struct WinSize {
-        rows: u16,
-        cols: u16,
-        x: u16,
-        y: u16,
-    }
-    unsafe extern "C" {
-        fn ioctl(fd: i32, request: std::os::raw::c_ulong, ...) -> i32;
-    }
-    // SAFETY: TIOCGWINSZ writes into a 8-byte WinSize on fd 1;
-    // the call is read-only for the kernel's side and the struct
-    // is fully initialized by the kernel on success.
-    let mut ws = WinSize {
-        rows: 0,
-        cols: 0,
-        x: 0,
-        y: 0,
-    };
-    // Under miri's isolation the ioctl is refused (0x5413:
-    // unsupported) - the honest 24x80 fallback, same as a pipe.
-    if cfg!(miri) {
-        return (24, 80);
-    }
-    // SAFETY: the pointer names a fully-initialized WinSize the
-    // kernel fills on success; fd 1 is our own stdout.
-    let rc = unsafe { ioctl(1, 0x5413, &mut ws as *mut WinSize) };
-    if rc == 0 && ws.rows > 0 && ws.cols > 0 {
-        (ws.rows as usize, ws.cols as usize)
-    } else {
-        (24, 80)
-    }
+    crate::terminal::size()
 }
 
 #[cfg(test)]

@@ -34,7 +34,7 @@ src/ebpf       the loader (parse, load, attach, pin, sweep)
 src/error      the one error type
 src/info       -V, sig, the version report
 src/json       the hand-rolled writer
-src/terminal   the termios + ANSI lane, the 5-layer rescue
+src/terminal   the TUI terminal lifecycle (alt screen, raw mode, signals, one writer per tty), the 5-layer rescue
 src/theme      8 palettes, 5 frameworks
 src/update     the plain-HTTP --check-update lane
 src/util       the shared small knives
@@ -52,7 +52,7 @@ file at `src/` root.
 
 a source file past 600 lines is a design bug: split the concern,
 do not raise the cap. the honest current shape: the largest file
-(`src/cli/mod.rs`) is 471; the headroom is for growth inside the
+(`src/cli/mod.rs`) is 584; the headroom is for growth inside the
 law, not for sloppiness. a file that cannot be split at 600 is a
 file whose concern was never named.
 

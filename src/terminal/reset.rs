@@ -153,12 +153,19 @@ pub fn reset_terminal_emergency() {
 /// no-alt sequence — the leave byte there is forbidden noise, not
 /// a restore.
 fn restore_sequence_for(term: &str) -> &'static str {
-    let has_alt = !term.eq_ignore_ascii_case("dumb") && !term.is_empty();
-    if has_alt {
+    if has_alt_screen(term) {
         TERMINAL_RESTORE_SEQUENCE
     } else {
         TERMINAL_RESTORE_SEQUENCE_NO_ALT
     }
+}
+
+/// Does TERM report a terminal that has an alternate screen at
+/// all? `dumb` (any case) and an unset/empty TERM do not - the
+/// 1049 bytes are forbidden noise there, never a restore. The
+/// screen lane shares this gate for its own enter and leave.
+pub(crate) fn has_alt_screen(term: &str) -> bool {
+    !term.eq_ignore_ascii_case("dumb") && !term.is_empty()
 }
 
 /// Layer 3: impose the cooked sane flag set on fd 0. The raw mode

@@ -1,94 +1,235 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The M0b interactive session (the event loop): raw mode on,
-//! keys read between ticks, the tree painted through the diff
-//! renderer, the framework's chrome framing it. The key set is the owner's
-//! locked law: t (palette), arrows (scroll/pan), q (quit) -
-//! nothing else. Ctrl-C still works (raw mode keeps ISIG).
+//! The interactive session: the event loop. The terminal
+//! lifecycle belongs to the terminal layer (crate::terminal::
+//! lifecycle enters before the loop and leaves on every exit
+//! path); the loop owns the cadence:
+//!   - the first tick runs BEFORE the first frame: the session
+//!     opens on real data;
+//!   - frame 0 is a FULL emit over the cleared alternate screen
+//!     (never a diff against a shell prompt the grid never saw);
+//!   - keys are waited for with poll(2) between ticks - a key
+//!     paints the moment it lands, and a signal ends the wait at
+//!     once (the handlers are installed without SA_RESTART);
+//!   - SIGWINCH clears and repaints whole; so does a resume from
+//!     Ctrl-Z (the terminal came back through the shell);
+//!   - the exit signals (SIGINT/SIGTERM/SIGHUP/SIGQUIT) leave
+//!     through the same door as q, with 128 + signal;
+//!   - a failing tick is an Err (the session restores on its
+//!     drop), never a process::exit that skips the restore.
 //!
-//! The loop is TTY-ONLY (the default run keeps its pipe-clean
-//! behavior when stdout is not a terminal); the tests pin the
-//! loop's pure parts (the key-to-state transitions, the frame
-//! math) without a terminal.
+//! The key set is the owner's locked law: t (palette), arrows
+//! (scroll/pan), q (quit) - nothing else. Ctrl-C still works (raw
+//! mode keeps ISIG); a tty with ISIG off hands it over as the 0x03
+//! byte, which decodes as quit too.
+
+use std::time::{Duration, Instant};
 
 use super::TuiState;
 use super::render::DiffGrid;
 use super::view_tree::{TreeNode, paint_tree};
 use crate::cli::Cli;
-use crate::terminal::{self, Key};
+use crate::error::Result;
+use crate::terminal::{self, Key, KeyReader, Ready};
 use crate::tui::view_table::{TableRow, paint_table};
 
 /// The view the loop shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum View {
-    /// The tabular default.
+    /// The tabular listing.
     Table,
-    /// The vision tree.
+    /// The vision tree (the default).
     Tree,
 }
 
 /// One key's effect on the state (pure; the loop calls this per
 /// decoded key). Returns true when the loop should QUIT.
-pub fn apply_key(key: Key, state: &mut TuiState, view: &mut View, data_len: usize) -> bool {
+pub fn apply_key(key: Key, state: &mut TuiState, data_len: usize) -> bool {
     match key {
         Key::Quit => return true,
         Key::Theme => {
-            let name = state.cycle_palette();
-            let _ = name; // the palette rides the ramp on the next paint
+            let _ = state.cycle_palette(); // the palette rides the next paint
         }
         Key::Up => state.scroll_up(),
-        Key::Down => state.scroll_down(data_len, state.rows.saturating_sub(2)),
+        Key::Down => state.scroll_down(data_len, body_rows(state.rows)),
         Key::Left => state.pan_left(),
         Key::Right => state.pan_right(),
-        // View switch is NOT in the locked key set; the view rides
-        // --theme-framework's frame and the data's shape. (The
-        // enum exists for the M0c table/tree toggle when the
-        // owner locks its key.)
-        #[allow(unreachable_patterns)]
-        _ => {
-            let _ = view;
-        }
     }
     false
 }
 
-/// The non-blocking key drain: read whatever bytes are ready
-/// (up to a small cap), decode one key from the buffer. None
-/// when nothing is ready or the bytes are not a locked key.
-pub fn poll_key() -> Option<Key> {
-    use std::io::Read;
-    let mut buf = [0u8; 8];
-    // The non-blocking read: stdin's O_NONBLOCK dance is heavy
-    // for a tick loop; instead poll(2) with a ZERO timeout.
-    #[repr(C)]
-    struct PollFd {
-        fd: i32,
-        events: i16,
-        revents: i16,
+/// The body's row budget: the viewport minus the chrome (header +
+/// rule) - the scroll window means "the visible viewport".
+fn body_rows(rows: usize) -> usize {
+    rows.saturating_sub(2)
+}
+
+/// The session's options: the CLI's theme choices and cadence.
+#[derive(Debug, Clone)]
+pub struct TuiOptions {
+    pub depth: u8,
+    pub framework: String,
+    /// The palette the session OPENS on (--theme-colors, honored).
+    pub palette: String,
+    pub tick: Duration,
+}
+
+impl TuiOptions {
+    pub fn from_cli(cli: &Cli) -> Self {
+        Self {
+            depth: cli.depth,
+            framework: cli.theme_framework.clone(),
+            palette: cli.theme_colors.clone(),
+            tick: Duration::from_secs(cli.realtime.max(1)),
+        }
     }
-    unsafe extern "C" {
-        fn poll(fds: *mut PollFd, nfds: u64, timeout: i32) -> i32;
+}
+
+/// One tick's data from the engine (the tick closure's answer).
+pub struct SessionTick {
+    pub rows: Vec<TableRow>,
+    pub tree: TreeNode,
+}
+
+/// How long a lone ESC waits for a sequence tail before it is
+/// taken as the key of its own it is.
+const ESCAPE_WAIT: Duration = Duration::from_millis(30);
+
+/// The interactive run loop. TTY-only (the caller checked). The
+/// terminal is entered here and left on EVERY exit path: the
+/// session's drop restores (errors and panics included); the
+/// answer is the process exit code (0 on q, 128 + signal on the
+/// exit signals).
+pub fn run_interactive(
+    options: &TuiOptions,
+    tick: impl FnMut() -> Result<SessionTick>,
+) -> Result<i32> {
+    let mut session = terminal::lifecycle::Session::enter()?;
+    let outcome = drive(&mut session, options, tick);
+    session.leave();
+    outcome
+}
+
+/// The loop proper (the session already owns the terminal).
+fn drive(
+    session: &mut terminal::lifecycle::Session,
+    options: &TuiOptions,
+    mut tick: impl FnMut() -> Result<SessionTick>,
+) -> Result<i32> {
+    let (rows, cols) = terminal::size();
+    let mut state = TuiState::new(rows, cols);
+    state.palette_index = palette_start(&options.palette);
+    let mut grid = DiffGrid::new(rows, cols);
+    let mut keys = KeyReader::new();
+    let view = View::Tree; // the vision tree is the default view
+    // The first tick before the first frame: real data on frame 0.
+    let mut data = tick()?;
+    let mut next_tick = Instant::now() + options.tick;
+    // Frame 0 is a full emit: the screen was cleared, none of our
+    // cells are on it yet.
+    let mut full = true;
+    let mut dirty = true;
+    loop {
+        // The signals first (a signal may have landed anywhere).
+        let code = terminal::signal::exit_code();
+        if code != 0 {
+            return Ok(code);
+        }
+        let resumed = terminal::signal::take_resumed();
+        if resumed {
+            // Continued without our stop protocol (a `bg`): the
+            // shell may have reset the termios - raw again, clear.
+            session.resume()?;
+        }
+        let stopped = terminal::signal::take_suspend();
+        if stopped {
+            // Ctrl-Z: hand the terminal back, stop, take it again.
+            session.suspend()?;
+        }
+        let (rows_now, cols_now) = terminal::size();
+        let resized =
+            terminal::signal::take_resized() || rows_now != state.rows || cols_now != state.cols;
+        if stopped || resumed || resized {
+            if !resumed {
+                // A resize clears too: the full-redraw slate.
+                session.clear()?;
+            }
+            grid.resize(rows_now, cols_now);
+            state.rows = rows_now;
+            state.cols = cols_now;
+            // The screen is blank again: repaint every cell.
+            full = true;
+        }
+        let data_len = data.rows.len().max(tree_children_count(&data.tree));
+        state.clamp_scroll(data_len, body_rows(state.rows));
+        // The tick when due (fixed cadence).
+        let now = Instant::now();
+        if now >= next_tick {
+            data = tick()?;
+            next_tick = now + options.tick;
+            dirty = true;
+        }
+        if dirty {
+            if full {
+                grid.mark_all_dirty();
+                full = false;
+            }
+            let palette = crate::theme::PALETTES[state.palette_index].name;
+            let frame = TickRender {
+                state: &state,
+                view,
+                rows: &data.rows,
+                tree: &data.tree,
+                depth: options.depth,
+                framework: &options.framework,
+                palette,
+            };
+            let out = render_tick(&mut grid, &frame);
+            if !out.is_empty() {
+                terminal::screen::write_raw(out.as_bytes())?;
+            }
+            dirty = false;
+        }
+        // The key wait: until the next tick, or a key, or a signal.
+        let timeout = next_tick.saturating_duration_since(Instant::now());
+        if let Ready::Key = terminal::wait_keys(timeout) {
+            for key in take_keys(&mut keys)? {
+                if apply_key(key, &mut state, data_len) {
+                    return Ok(0);
+                }
+            }
+            dirty = true;
+        }
     }
-    let mut pfd = PollFd {
-        fd: 0,
-        events: 1, // POLLIN
-        revents: 0,
-    };
-    // SAFETY: pfd is a fully-initialized 8-byte struct; poll
-    // only writes revents. Timeout 0: pure readiness probe.
-    let rc = unsafe { poll(&mut pfd, 1, 0) };
-    if rc <= 0 {
-        return None;
+}
+
+/// The keys of one readiness (bytes in, keys out). A lone ESC -
+/// or a sequence split across reads - waits briefly for its tail.
+fn take_keys(keys: &mut KeyReader) -> Result<Vec<Key>> {
+    let mut all = terminal::read_keys(keys)?;
+    if keys.incomplete()
+        && let Ready::Key = terminal::wait_keys(ESCAPE_WAIT)
+    {
+        all.extend(terminal::read_keys(keys)?);
+    } else if keys.incomplete() {
+        keys.expire_lone_escape();
     }
-    // Read what is there (a key is 1 or 3 bytes; a partial
-    // escape sequence waits for its tail on the NEXT poll - the
-    // honest terminal reality).
-    let n = std::io::stdin().read(&mut buf).ok()?;
-    if n == 0 {
-        return None;
-    }
-    terminal::decode_key(&buf[..n])
+    Ok(all)
+}
+
+/// The palette index the session opens on (--theme-colors).
+fn palette_start(name: &str) -> usize {
+    crate::theme::PALETTES
+        .iter()
+        .position(|p| p.name == name)
+        .unwrap_or(0)
+}
+
+/// The tree's direct-children count (the scroll bound for the
+/// tree view).
+fn tree_children_count(tree: &TreeNode) -> usize {
+    tree.children.len()
 }
 
 /// One tick's render inputs (the packed shape - the law against
@@ -103,11 +244,9 @@ pub struct TickRender<'a> {
     pub palette: &'a str,
 }
 
-/// The loop's one tick render: the frame's chrome + the view's
-/// body, into the grid; returns the flush's bytes for stdout.
-/// Pure (no I/O) - the tests pin the layout math. The body paints
-/// into the grid ROWS BELOW the chrome (the frame returns
-/// body_top; the view's row N lands on grid row body_top + N).
+/// The loop's one frame render: the chrome + the view's body, into
+/// the grid; returns the flush's bytes for stdout. Pure (no I/O) -
+/// the tests pin the layout math.
 pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
     let (body_top, _body_budget) = crate::theme::framework::paint_frame(
         grid,
@@ -131,94 +270,13 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
 /// top-N still means "the visible viewport".
 fn body_view(state: &TuiState, body_top: usize) -> TuiState {
     TuiState {
-        row_base: body_top,
+        row_base: state.row_base + body_top,
         scroll: state.scroll,
         pan: state.pan,
         palette_index: state.palette_index,
         rows: state.rows.saturating_sub(body_top),
         cols: state.cols,
     }
-}
-
-/// The interactive run loop. TTY-only (the caller checked); raw
-/// mode on entry, restored on EVERY exit path (the drop guard).
-pub fn run_interactive(
-    cli: &Cli,
-    mut tick: impl FnMut() -> (Vec<TableRow>, TreeNode),
-) -> crate::error::Result<i32> {
-    terminal::enter_raw_mode()?;
-    // The drop guard: whatever returns after this line restores
-    // the terminal (panic paths included - the guard's Drop).
-    struct Guard;
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            terminal::leave_raw_mode();
-            // The cursor home + the reset (a clean exit paints no
-            // stray escapes into the shell).
-            print!("\x1b[?25h\x1b[0m");
-        }
-    }
-    let _guard = Guard;
-
-    let (rows, cols) = crate::commands::focused::term_size_pub();
-    let mut state = TuiState::new(rows, cols);
-    let mut grid = DiffGrid::new(rows, cols);
-    let view = View::Tree; // the vision tree is the M0b default view
-
-    loop {
-        let (table_rows, tree) = tick();
-        // The key drain: all pending keys, one render per batch.
-        let mut quit = false;
-        let data_len = table_rows.len().max(tree_children_count(&tree));
-        for _ in 0..16 {
-            match poll_key() {
-                Some(key) => {
-                    if apply_key(key, &mut state, &mut { view }, data_len) {
-                        quit = true;
-                        break;
-                    }
-                }
-                None => break,
-            }
-        }
-        if quit {
-            return Ok(0);
-        }
-        // Resize law: re-read the terminal size each tick (the
-        // SIGWINCH handler's cheap stand-in; the resize event is
-        // caught on the next tick - under a second at default).
-        let (r, c) = crate::commands::focused::term_size_pub();
-        if r != rows || c != cols {
-            grid.resize(r, c);
-            state.rows = r;
-            state.cols = c;
-            state.clamp_scroll(data_len, r.saturating_sub(2));
-        }
-        let palette = crate::theme::PALETTES[state.palette_index].name;
-        let t = TickRender {
-            state: &state,
-            view,
-            rows: &table_rows,
-            tree: &tree,
-            depth: cli.depth,
-            framework: &cli.theme_framework,
-            palette,
-        };
-        let out = render_tick(&mut grid, &t);
-        if !out.is_empty() {
-            use std::io::Write;
-            let mut stdout = std::io::stdout();
-            let _ = write!(stdout, "{out}");
-            let _ = stdout.flush();
-        }
-        std::thread::sleep(std::time::Duration::from_secs(cli.realtime.max(1)));
-    }
-}
-
-/// The tree's direct-children count (the scroll bound for the
-/// tree view).
-fn tree_children_count(tree: &TreeNode) -> usize {
-    tree.children.len()
 }
 
 #[cfg(test)]
@@ -229,24 +287,57 @@ mod tests {
         TuiState::new(rows, 80)
     }
 
+    fn frame<'a>(state: &'a TuiState, tree: &'a TreeNode, palette: &'a str) -> TickRender<'a> {
+        TickRender {
+            state,
+            view: View::Tree,
+            rows: &[],
+            tree,
+            depth: 6,
+            framework: "deepsea",
+            palette,
+        }
+    }
+
     /// The key law: q quits; t cycles; arrows move; nothing else.
     #[test]
     fn the_locked_keys_do_exactly_that() {
         let mut s = state(24);
-        let mut v = View::Tree;
-        assert!(apply_key(Key::Quit, &mut s, &mut v, 100), "q quits");
-        assert!(!apply_key(Key::Theme, &mut s, &mut v, 100));
+        assert!(apply_key(Key::Quit, &mut s, 100), "q quits");
+        assert!(!apply_key(Key::Theme, &mut s, 100));
         assert_eq!(s.palette_index, 1, "t cycles the palette");
         let before = s.scroll;
-        apply_key(Key::Down, &mut s, &mut v, 100);
+        apply_key(Key::Down, &mut s, 100);
         assert_eq!(s.scroll, before + 1, "down scrolls");
-        apply_key(Key::Up, &mut s, &mut v, 100);
+        apply_key(Key::Up, &mut s, 100);
         assert_eq!(s.scroll, before, "up scrolls back");
         let pan_before = s.pan;
-        apply_key(Key::Right, &mut s, &mut v, 100);
+        apply_key(Key::Right, &mut s, 100);
         assert_eq!(s.pan, pan_before + 2, "right pans");
-        apply_key(Key::Left, &mut s, &mut v, 100);
+        apply_key(Key::Left, &mut s, 100);
         assert_eq!(s.pan, pan_before, "left pans back");
+    }
+
+    /// The options ride the CLI: depth, framework, palette, and
+    /// the tick in seconds (never below one).
+    #[test]
+    fn the_options_ride_the_cli() {
+        let cli = Cli::parse(["--realtime", "5", "--theme-colors", "caffee"]).unwrap();
+        let options = TuiOptions::from_cli(&cli);
+        assert_eq!(options.depth, cli.depth);
+        assert_eq!(options.framework, "deepsea");
+        assert_eq!(
+            options.palette, "caffee",
+            "--theme-colors is the opening palette"
+        );
+        assert_eq!(options.tick, Duration::from_secs(5));
+        assert_eq!(palette_start("caffee"), 5);
+        assert_eq!(palette_start("mono"), 7);
+        assert_eq!(
+            palette_start("not-a-palette"),
+            0,
+            "unknown: the default seat"
+        );
     }
 
     /// The render: the frame rides the body, the body's rows
@@ -256,16 +347,7 @@ mod tests {
         let mut grid = DiffGrid::new(24, 80);
         let s = state(24);
         let tree = TreeNode::leaf(1, "p", 1.0);
-        let t = TickRender {
-            state: &s,
-            view: View::Tree,
-            rows: &[],
-            tree: &tree,
-            depth: 6,
-            framework: "deepsea",
-            palette: "spaceship",
-        };
-        let out = render_tick(&mut grid, &t);
+        let out = render_tick(&mut grid, &frame(&s, &tree, "spaceship"));
         assert!(!out.is_empty(), "the first frame paints");
         assert!(grid.painted_row(0).contains("zyclanium - spaceship"));
         assert!(
@@ -287,17 +369,8 @@ mod tests {
         let mut grid = DiffGrid::new(24, 80);
         let s = state(24);
         let tree = TreeNode::leaf(1, "p", 1.0);
-        let t = TickRender {
-            state: &s,
-            view: View::Tree,
-            rows: &[],
-            tree: &tree,
-            depth: 6,
-            framework: "deepsea",
-            palette: "spaceship",
-        };
-        let _ = render_tick(&mut grid, &t);
-        let second = render_tick(&mut grid, &t);
+        let _ = render_tick(&mut grid, &frame(&s, &tree, "spaceship"));
+        let second = render_tick(&mut grid, &frame(&s, &tree, "spaceship"));
         assert_eq!(
             second, "",
             "identical data through the same frame: zero emit"
@@ -311,27 +384,9 @@ mod tests {
         let mut grid = DiffGrid::new(24, 80);
         let mut s = state(24);
         let tree = TreeNode::leaf(1, "p", 1.0);
-        let t1 = TickRender {
-            state: &s,
-            view: View::Tree,
-            rows: &[],
-            tree: &tree,
-            depth: 6,
-            framework: "deepsea",
-            palette: "spaceship",
-        };
-        let _ = render_tick(&mut grid, &t1);
-        apply_key(Key::Theme, &mut s, &mut View::Tree, 1);
-        let t2 = TickRender {
-            state: &s,
-            view: View::Tree,
-            rows: &[],
-            tree: &tree,
-            depth: 6,
-            framework: "deepsea",
-            palette: "nightrunner",
-        };
-        let out = render_tick(&mut grid, &t2);
+        let _ = render_tick(&mut grid, &frame(&s, &tree, "spaceship"));
+        apply_key(Key::Theme, &mut s, 1);
+        let out = render_tick(&mut grid, &frame(&s, &tree, "nightrunner"));
         assert!(
             grid.painted_row(0).contains("zyclanium - nightrunner"),
             "the header wears the cycled name: {:?}",

@@ -1,17 +1,18 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The M0b TUI lane: the diff renderer (ZX15), the table and
-//! tree views (ZX16-18), and the focused modes (ZX19). Pure
-//! rendering state machines - every piece is unit-pinned by byte
-//! assertions; nothing touches the real terminal except through
-//! the ZX14 terminal layer.
+//! The interactive TUI lane: the diff renderer, the table and tree
+//! views, the event loop (the session), and the focused modes.
+//! Pure rendering state machines - every piece is unit-pinned by
+//! byte assertions; nothing touches the real terminal except
+//! through the terminal layer (crate::terminal), which owns the
+//! lifecycle: enter, raw mode, the clear before frame 0, and the
+//! restore on every exit path. The pty capture battery proves the
+//! loop and the lifecycle against a real pseudoterminal.
 //!
-//! Scaffold state, honest and named (the terminal layer carries
-//! the same marker): the renderers and TuiState are proven by
-//! their unit tests; the live event loop (raw mode + key reader +
-//! the per-tick paint/flush) is the M0b dispatch wiring. The
-//! allow below names that state.
+//! The allow below names the lane's shape: the renderers and
+//! TuiState publish more than the loop consumes (the focused
+//! modes and the tests read the rest).
 
 #![allow(dead_code)]
 
@@ -19,6 +20,9 @@ pub mod render;
 pub mod session;
 pub mod view_table;
 pub mod view_tree;
+
+#[cfg(test)]
+mod pty_capture;
 
 /// The in-session TUI state the views share: the scroll window,
 /// the pan offset, and the theme cycle position (the `t` key's

@@ -93,11 +93,13 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
     }
     let interactive = std::io::IsTerminal::is_terminal(&std::io::stdout());
     if interactive {
-        return crate::tui::session::run_interactive(cli, || {
-            let tick = aggregator.tick().unwrap_or_else(|e| {
-                eprintln!("zyclanium: the tick failed: {e}");
-                std::process::exit(1);
-            });
+        // The interactive session rides a TUI options pack: the
+        // theme choices, the cadence. The tick closure answers a
+        // Result - a failing tick leaves through the session's own
+        // exit path (the terminal restored), never process::exit.
+        let options = crate::tui::session::TuiOptions::from_cli(cli);
+        return crate::tui::session::run_interactive(&options, || {
+            let tick = aggregator.tick()?;
             let rows: Vec<crate::tui::view_table::TableRow> = tick
                 .rows
                 .iter()
@@ -112,7 +114,7 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
                 })
                 .collect();
             let tree = crate::commands::focused::snapshot_tree_pub(&rows);
-            (rows, tree)
+            Ok(crate::tui::session::SessionTick { rows, tree })
         });
     }
     let interval_ms = realtime * 1000;

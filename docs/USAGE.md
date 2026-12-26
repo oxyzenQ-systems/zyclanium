@@ -25,7 +25,8 @@ one.
 | command | what it does | status |
 |---|---|---|
 | (none) | the stat table (ZX5-ZX9): per-task CPU time AND runqueue wait (PID, CPU%, RUNTIME(ms), WAIT(ms), COMM) plus the per-cgroup page_alloc and block_io (queued r/w bytes) rate lines, refreshed every --realtime seconds; -v adds the lifecycle event stream (exec/fork/exit) after each tick | live |
-| attach | plant the tap (root) | live |
+| attach | plant the tap (root). also ensures kernel.sched_schedstats=1 (the WAIT lane's gate): the report names the action ("schedstats: enabled ... WAIT events ride" / already on / "NOT enabled ... WAIT unavailable" with the fix); the old value is recorded and detach restores it | live |
+| detach | sweep the tap (root); restores kernel.sched_schedstats to the value attach recorded ("schedstats: restored ..." / "nothing to restore") | live |
 | detach | sweep the tap (root) | live |
 | status | pin estate, counters, the complete loss certificate (drop/evict/overflow), the ZX11 map-sizing resolution line | live |
 | ZYCLANIUM_PROC_FLOOR=<cpus> | the ZX11 test seam: override the CPU count the map sizing sees (simulates huge machines; production never sets it) | env |

@@ -4,22 +4,22 @@
 //! The ZX5+ZX6 stat lane: the userspace aggregator over the pinned
 //! `runtime_ns` and `wait_ns` LRU per-CPU hashes. The kernel taps
 //! accumulate per-pid CPU-time and runqueue-wait nanoseconds, one
-//! row per CPU per pid; this module sums the per-CPU rows into one
-//! per-pid total per lane, keeps the previous read to compute
-//! interval deltas, and renders the table the default run prints
-//! (PID, CPU%, RUNTIME(ms), WAIT(ms), COMM). COMM comes from
-//! /proc/<pid>/comm — a read-only lookup, one per distinct pid per
-//! session, cached; a pid that died between the kernel's count and
-//! the render shows its last known name or a dash, never a wrong
-//! name.
+//! row per CPU per pid; this module sums them into one per-pid
+//! total per lane, keeps the previous read for interval deltas,
+//! and renders the table the default run prints (PID, CPU%,
+//! RUNTIME(ms), WAIT(ms), COMM). COMM comes from /proc/<pid>/comm
+//! (read-only, cached per distinct pid; a pid that died between
+//! the count and the render shows its last name or a dash).
 //!
-//! The honesty core: the kernel counts the events it handed each
-//! probe (RUNTIME_OFFERS / WAIT_OFFERS) and the map inserts that
-//! could not land (RUNTIME_OVERFLOW / WAIT_OVERFLOW). A zero offer
-//! count on a busy host is reported as "the kernel is not firing
-//! the tracepoint" (CONFIG_SCHEDSTATS off, or
-//! kernel.sched_schedstats=0 where the static key gates it) — the
-//! footer then says so instead of rendering a silent zero column.
+//! The honesty core: OFFERS (events the kernel handed each probe)
+//! and OVERFLOW (map inserts that could not land). The two lanes
+//! answer to different masters: sched_stat_runtime is emitted
+//! UNCONDITIONALLY (zero offers on a busy host is a real failure,
+//! never a knob), while sched_stat_wait is gated by
+//! CONFIG_SCHEDSTATS plus kernel.sched_schedstats - attach enables
+//! the knob and detach restores it (src/ebpf/schedstats.rs); the
+//! footer names "schedstats off - WAIT unavailable" over a silent
+//! zero column.
 
 use crate::ebpf::page::{aggregate_u64, read_block_map, read_page_map};
 use crate::error::Result;

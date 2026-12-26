@@ -59,6 +59,9 @@ pub(crate) struct Facts {
     /// resolves under the budget (the evidence carries the
     /// resolution line).
     pub sizing_ok: bool,
+    /// kernel.sched_schedstats' state (the WAIT lane's gate - not
+    /// a hard verdict: WAIT degrades honestly when it is off).
+    pub schedstats: crate::tui::stats::Knob,
 }
 
 /// Read the live host facts - the one step that touches the host.
@@ -74,6 +77,7 @@ pub(crate) fn facts() -> Facts {
         sizing_ok: crate::ebpf::sizing::effective_cpus()
             .and_then(crate::ebpf::sizing::resolve)
             .is_ok(),
+        schedstats: crate::tui::stats::read_knob(),
     }
 }
 
@@ -101,6 +105,32 @@ pub(crate) fn report_from(facts: &Facts) -> Report {
         evidence: sizing_evidence,
         pass: facts.sizing_ok,
     });
+    // The WAIT lane's gate: not a hard verdict (the stat table
+    // degrades honestly), but the truth is stated loudly and the
+    // fix is named. sched_stat_runtime is emitted unconditionally;
+    // only sched_stat_wait answers to this knob.
+    let sched_evidence = match facts.schedstats {
+        crate::tui::stats::Knob::On => {
+            "on - the kernel offers the wait events".to_string()
+        }
+        crate::tui::stats::Knob::Off => {
+            "off - WAIT unavailable (sudo zyclanium attach enables it as root, or: sysctl kernel.sched_schedstats=1)".to_string()
+        }
+        crate::tui::stats::Knob::Absent => {
+            "absent (the kernel predates the sysctl) - WAIT unavailable".to_string()
+        }
+    };
+    verdicts.push(Verdict {
+        check: "schedstats (the WAIT lane)",
+        evidence: sched_evidence,
+        pass: true,
+    });
+    if facts.schedstats == crate::tui::stats::Knob::Off {
+        warnings.push(
+            "kernel.sched_schedstats=0 - the WAIT column stays - until the knob is on: sudo zyclanium attach (it enables the knob and records the old value; detach restores it) or sysctl kernel.sched_schedstats=1"
+                .to_string(),
+        );
+    }
     let floor = format!(
         "{}.{}",
         crate::ebpf::KERNEL_FLOOR.0,
@@ -371,6 +401,7 @@ mod tests {
             is_root: false,
             tap: crate::ebpf::PinState::Empty,
             sizing_ok: true,
+            schedstats: crate::tui::stats::Knob::On,
         }
     }
 

@@ -104,7 +104,11 @@ end-to-end with the seven-program tap:
 - `sudo zyclanium attach` - load the embedded eBPF object, attach
   the tracepoints, pin programs, links, and maps under
   /sys/fs/bpf/zyclanium/, chown the pins to the invoking user,
-  exit. nothing stays resident.
+  exit. nothing stays resident. it also ensures
+  kernel.sched_schedstats=1 (the WAIT lane's gate: the report
+  names the action, the old value is recorded, and detach
+  restores it; a failed write says so loudly and attach still
+  succeeds).
 - `zyclanium` - the default run: the per-task stat table (PID,
   CPU%, RUNTIME(ms), WAIT(ms), COMM) every `--realtime` seconds,
   with the per-cgroup page-allocation and block-I/O rate lines and

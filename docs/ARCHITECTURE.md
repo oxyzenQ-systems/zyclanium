@@ -77,12 +77,17 @@ lost-update window; the userspace aggregator (src/ebpf/runtime.rs)
 sums the per-CPU rows and diffs against the previous tick.
 
 the honesty pair rides the loss array: RUNTIME_OFFERS (every event
-the kernel offered — zero on a busy host means the kernel is not
-firing the tracepoint: CONFIG_SCHEDSTATS off, or
-kernel.sched_schedstats=0 where the static key gates it) and
-RUNTIME_OVERFLOW (map inserts that could not land; the rows
-undercount by exactly that count). both surface in `status` (text
-and --print-json) and the table's footer.
+the kernel offered — the tracepoint is emitted UNCONDITIONALLY, so
+zero on a busy host means the kernel is not firing it at all: a
+real failure, not a knob) and RUNTIME_OVERFLOW (map inserts that
+could not land; the rows undercount by exactly that count). both
+surface in `status` (text and --print-json) and the table's footer.
+the WAIT lane answers to kernel.sched_schedstats instead (the
+static key gates sched_stat_wait at runtime; CONFIG_SCHEDSTATS
+compiles it in): attach ensures the knob is 1 as root and records
+the old value, detach restores it, and doctor/status/the footer
+state "schedstats off - WAIT unavailable" loudly when the gate is
+closed (src/ebpf/schedstats.rs).
 
 ## the ZX8 page lane (shipped)
 

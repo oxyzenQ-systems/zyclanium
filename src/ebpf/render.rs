@@ -41,8 +41,11 @@ pub fn render_footer(tick: &Tick) -> String {
     let mut lines: Vec<String> = Vec::with_capacity(2);
     // The runtime lane.
     if tick.runtime_offers == 0 {
+        // The runtime tracepoint is UNGATED (no CONFIG_SCHEDSTATS
+        // knob touches it - the static key gates only the wait
+        // family): zero offers on a busy host name a real failure.
         lines.push(
-            "runtime: the kernel fired no sched_stat_runtime events - CONFIG_SCHEDSTATS or kernel.sched_schedstats may be off"
+            "runtime: the kernel fired no sched_stat_runtime events - the tracepoint is ungated, so this is a real failure, not a knob"
                 .to_string(),
         );
     } else if tick.runtime_overflow > 0 {

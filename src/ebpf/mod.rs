@@ -27,6 +27,11 @@ pub mod render;
 // the surfaces report the refusal, not just the plant).
 #[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 pub mod sizing;
+// The kernel.sched_schedstats knob's write lane (attach ensures,
+// detach restores). No aya use: both lanes compile it, the attach
+// command just refuses in the dormant one before it gets here.
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
+pub mod schedstats;
 
 /// The public pin-state triage (filesystem-only: no aya needed, so
 /// it lives outside the feature gate — doctor/status must work in

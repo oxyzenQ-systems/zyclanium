@@ -303,7 +303,7 @@ pub mod stat_offsets {
     /// FIXED era (v5.15 .. v6.12): `__array(char, comm, 16)`
     /// leads: entry[8] + comm[16]@8 + pid@24 + pad + value@32.
     ///
-    /// DYNAMIC era (v7.4+): `__string(comm, ...)` leads, and a
+    /// DYNAMIC era (v6.16+): `__string(comm, ...)` leads, and a
     /// __string field compiles to a u32 `__data_loc` (offset<<16 |
     /// len) in the STATIC part with the string bytes moved to the
     /// record's END: entry[8] + data_loc@8 + pid@12 + value@16
@@ -445,7 +445,7 @@ mod tests {
         assert_eq!(block_offsets::RWBS, 28);
         assert_eq!(page_offsets::ORDER, 16);
         // The two-era stat-offset contract: fixed era (5.15-6.12,
-        // __array comm) vs dynamic era (7.4+, __string comm); the
+        // __array comm) vs dynamic era (6.16+, __string comm); the
         // u32@8 discriminator separates them (see stat_offsets).
         assert_eq!(stat_offsets::fixed::PID, 24);
         assert_eq!(stat_offsets::fixed::VALUE, 32);

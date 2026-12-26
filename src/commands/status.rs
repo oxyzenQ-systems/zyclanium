@@ -89,6 +89,10 @@ pub fn status(cli: &Cli) -> Result<i32> {
         println!("events: offered={offered} submitted={submitted} dropped={dropped}");
         println!("runtime: offers={rt_offers} overflow={rt_overflow}");
         println!("wait: offers={wait_offers} overflow={wait_overflow}");
+        // The WAIT gate's verdict, loudly (the knob is the only
+        // runtime-tunable of the family: runtime itself is emitted
+        // unconditionally).
+        println!("schedstats: {}", crate::tui::stats::read_knob().verdict());
         println!("page: offers={page_offers} overflow={page_overflow}");
         println!("block: offers={block_offers} overflow={block_overflow}");
         // The complete loss certificate (ZX10): one line, all

@@ -68,7 +68,10 @@ pub fn attach(verbose: bool) -> Result<String> {
     let pin_dir = Path::new(PIN_DIR);
     match super::pin_state() {
         PinState::Complete => {
-            return Ok("already attached (complete pin set present; nothing to do)".to_string());
+            let schedstats = crate::ebpf::schedstats::ensure_enabled();
+            return Ok(format!(
+                "already attached (complete pin set present; nothing to do)\n{schedstats}"
+            ));
         }
         PinState::Partial => {
             if verbose {
@@ -161,8 +164,9 @@ pub fn attach(verbose: bool) -> Result<String> {
     // and the default run never need sudo.
     chown_pins_to_invoking_user(pin_dir);
 
+    let schedstats = crate::ebpf::schedstats::ensure_enabled();
     Ok(format!(
-        "attached: sched+kmem+block tap (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under {PIN_DIR} (7 programs, 7 links, 6 maps); {}",
+        "attached: sched+kmem+block tap (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under {PIN_DIR} (7 programs, 7 links, 6 maps); {}\n{schedstats}",
         sizing.report_line()
     ))
 }
@@ -273,7 +277,8 @@ pub fn detach(verbose: bool) -> Result<String> {
     }
     let pin_dir = Path::new(PIN_DIR);
     if !pin_dir.exists() {
-        return Ok("already detached (no pin directory)".to_string());
+        let schedstats = crate::ebpf::schedstats::restore_previous();
+        return Ok(format!("already detached (no pin directory)\n{schedstats}"));
     }
     // Link first: the ordering contract.
     let link_pin = pin_dir.join(pins::LINK);
@@ -283,7 +288,10 @@ pub fn detach(verbose: bool) -> Result<String> {
         eprintln!("zyclanium: link pin removed first (the detached-tap guarantee)");
     }
     sweep_pins(pin_dir);
-    Ok("detached: every pin swept; the tap is offline".to_string())
+    let schedstats = crate::ebpf::schedstats::restore_previous();
+    Ok(format!(
+        "detached: every pin swept; the tap is offline\n{schedstats}"
+    ))
 }
 
 /// Open the pinned events ring for reading (the default run and

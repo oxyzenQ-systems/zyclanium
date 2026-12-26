@@ -257,6 +257,7 @@ mod tests {
             is_root: false,
             tap: crate::ebpf::PinState::Empty,
             sizing_ok: true,
+            schedstats: crate::tui::stats::Knob::On,
         });
         report.verdicts = vec![crate::commands::doctor::Verdict {
             check: "kernel",

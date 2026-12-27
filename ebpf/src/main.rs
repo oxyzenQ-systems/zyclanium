@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-// zyclanium eBPF tap, the pure-Rust BPF source (night-zyclanium-2,
+// zyclanium eBPF oQs-engine, the pure-Rust BPF source (night-zyclanium-2,
 // the zylaxion/zejtron lineage precedent: there is no C twin, the
 // aya-ebpf program IS the production source).
 //
@@ -26,7 +26,7 @@
 //                                  offers/overflow, wait
 //                                  offers/overflow
 //
-// The tap is PASSIVE by construction: tracepoint observers take
+// The oQs-engine is PASSIVE by construction: tracepoint observers take
 // nothing away from the paths they watch — no ptrace, no /proc
 // polling, no priority games. No write-side helper is ever called.
 //
@@ -39,7 +39,7 @@
 #![no_std]
 #![no_main]
 // The zero-warning law is UNCONDITIONAL — every build of the
-// kernel-side tap fails on the first warning.
+// kernel-side oQs-engine fails on the first warning.
 #![deny(warnings)]
 // Every unsafe block names its own safety argument.
 #![deny(clippy::undocumented_unsafe_blocks)]
@@ -114,7 +114,7 @@ static page_alloc: LruPerCpuHashMap<u64, u64> = LruPerCpuHashMap::pinned(4096, 0
 #[map]
 static block_bytes: LruPerCpuHashMap<u64, u64> = LruPerCpuHashMap::pinned(4096, 0);
 
-/// The ZX9 tap: block:block_bio_queue. The record is
+/// The ZX9 oQs-engine: block:block_bio_queue. The record is
 /// `dev u32@0, sector u64@8, nr_sector u32@16, rwbs[8]@20,
 /// comm[16]@28` — byte-identical across 5.15/6.8/6.12/7.4
 /// (verified against the kernel sources). Only nr_sector@16 and
@@ -164,7 +164,7 @@ pub fn block_bio_queue(ctx: TracePointContext) -> u32 {
     }
 }
 
-/// The ZX8 tap: kmem:mm_page_alloc. The record is `pfn u64@0,
+/// The ZX8 oQs-engine: kmem:mm_page_alloc. The record is `pfn u64@0,
 /// order u32@8` - only `order` is read (stable across 5.15..7.4;
 /// the gfp field that follows widened in 7.4 and is never
 /// touched). The event counts 2^order PAGES per hit, the unit the
@@ -241,7 +241,7 @@ fn current_identity() -> (u64, u32, u32, [u8; 16]) {
     }
 }
 
-/// The M0a tap: sched:sched_process_exec fires in the child, after
+/// The M0a oQs-engine: sched:sched_process_exec fires in the child, after
 /// the point of no return, with comm already the new image's name.
 /// The program reads no tracepoint context fields, so the exec ABI
 /// stays a non-dependency: the attach pair alone is the contract.
@@ -262,7 +262,7 @@ pub fn sched_process_exec(_ctx: TracePointContext) -> u32 {
     0
 }
 
-/// The ZX7 fork tap: sched_process_fork fires in the PARENT'S
+/// The ZX7 fork oQs-engine: sched_process_fork fires in the PARENT'S
 /// context (kernel/fork.c, before wake_up_new_task), with the
 /// record carrying parent_comm[16]@0, parent_pid i32@16,
 /// child_comm[16]@20, child_pid i32@36 — byte-stable across
@@ -300,7 +300,7 @@ pub fn sched_process_fork(ctx: TracePointContext) -> u32 {
     0
 }
 
-/// The ZX7 exit tap: sched_process_exit fires in the exiting
+/// The ZX7 exit oQs-engine: sched_process_exit fires in the exiting
 /// task's own context (do_exit), with the record carrying
 /// comm[16]@0, pid i32@16 (prio@20, never read). The current-task
 /// helpers are exact here; the record's comm is the dying name.
@@ -354,7 +354,7 @@ unsafe fn read_stat_record(ctx: &TracePointContext) -> Option<(u32, u64)> {
     }
 }
 
-/// The ZX5 tap: sched:sched_stat_runtime. The record's two eras
+/// The ZX5 oQs-engine: sched:sched_stat_runtime. The record's two eras
 /// are parsed by read_stat_record (fixed 5.15-6.12, dynamic
 /// 7.4+); the probe reads the RECORD's pid, not the current-task
 /// helper: on SMP the event can fire against a remote task
@@ -391,7 +391,7 @@ pub fn sched_stat_runtime(ctx: TracePointContext) -> u32 {
     }
 }
 
-/// The ZX6 tap: sched:sched_stat_wait — the runqueue wait, the
+/// The ZX6 oQs-engine: sched:sched_stat_wait — the runqueue wait, the
 /// data /proc does not carry. The event fires in the WAKER'S
 /// context: the current-task helpers would name the waker, the
 /// RECORD names the task that actually waited. The family is

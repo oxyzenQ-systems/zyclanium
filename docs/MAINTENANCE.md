@@ -21,7 +21,7 @@ zyclanium builds two ways, and both must stay green:
   (`scripts/dev/install-bpf-linker.sh`).
 - **The dormant lane** (`cargo build --no-default-features`): the
   honest-refusal build for hosts without the eBPF toolchain - no
-  aya, no object, and every surface that needs the tap names its
+  aya, no object, and every surface that needs the oQs-engine names its
   absence (`HALF-LIFE`, `eBPF: NOT SUPPORTED`) instead of
   pretending. CI runs both lanes on every push; a dormant-only
   regression still fails the build.

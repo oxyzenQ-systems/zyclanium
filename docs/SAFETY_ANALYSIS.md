@@ -5,7 +5,7 @@
 
 ## what the kernel program can never do
 
-the eBPF tap (ebpf/src/main.rs) is the entire kernel-side
+the eBPF oQs-engine (ebpf/src/main.rs) is the entire kernel-side
 surface. its full helper inventory:
 
 - bpf_get_current_pid_tgid (read, current task)
@@ -49,8 +49,8 @@ at every load.
 - attach is idempotent: complete pin set = success, partial =
   sweep + replant, failed = sweep everything (the fail protocol)
 - detach is ordered: link pin first, so an interrupted detach
-  leaves a detached tap; a re-run completes the sweep
-- a crashed attach cannot leave a half-attached tap: every
+  leaves a detached oQs-engine; a re-run completes the sweep
+- a crashed attach cannot leave a half-attached oQs-engine: every
   failure path funnels through the fail protocol's sweep
 
 ## what this analysis is not

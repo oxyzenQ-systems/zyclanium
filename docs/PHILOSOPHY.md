@@ -23,7 +23,7 @@ toward control.
 
 /proc is a snapshot that lies under load: a process can exit
 between the readdir and the stat, a comm can change mid-read, a
-cgroup can be reparented between two lookups. the eBPF tap reads
+cgroup can be reparented between two lookups. the eBPF oQs-engine reads
 identity from the kernel at the event's own moment - tgid, pid,
 cgroup id, comm from the task itself - so the monitor reports
 what actually happened, not what a polling race reconstructed.
@@ -34,10 +34,10 @@ silently lies by omission is worse than no monitor.
 ## daemonless by construction
 
 nothing resident. attach pins programs, links, and maps, then
-exits; the pinned bpf_link keeps the tap firing; the pinned maps
+exits; the pinned bpf_link keeps the oQs-engine firing; the pinned maps
 hold the truth; every reader opens the pins it needs and closes
 them. no PID file, no socket, no config watcher, no upgrade
-dance. detach unpins and the tap is gone. the attack surface of a
+dance. detach unpins and the oQs-engine is gone. the attack surface of a
 tool that is not running is zero.
 
 ## the dragon knows its limits

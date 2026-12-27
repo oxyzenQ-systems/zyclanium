@@ -18,7 +18,7 @@ feature request for control-plane capability is closed, not
 roadmapped. read-only is the product. the daemon fence is the
 same family: no daemon, no background service, no systemd unit,
 no config file, no REST API, no network listener - attach plants
-pins and exits; the kernel holds the tap. zero config: CLI flags
+pins and exits; the kernel holds the oQs-engine. zero config: CLI flags
 only.
 
 ## source tree layout

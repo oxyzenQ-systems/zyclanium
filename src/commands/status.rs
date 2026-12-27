@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! status: the tap's own state. Pin estate, event counters, and
+//! status: the oQs-engine's own state. Pin estate, event counters, and
 //! the loss certificate — the honesty surface: when the kernel had
 //! to drop events, status says so with the exact numbers.
 
@@ -20,7 +20,10 @@ pub fn status(cli: &Cli) -> Result<i32> {
             let json = crate::json::status_json_detached();
             println!("{json}");
         } else {
-            println!("tap: detached (no pins under {})", crate::ebpf::PIN_DIR);
+            println!(
+                "oQs-engine: detached (no pins under {})",
+                crate::ebpf::PIN_DIR
+            );
         }
         return Ok(0);
     }
@@ -33,7 +36,7 @@ pub fn status(cli: &Cli) -> Result<i32> {
             println!("{}", crate::json::status_json_detached());
         } else {
             println!(
-                "tap: pins present under {} but this is a dormant build; \
+                "oQs-engine: pins present under {} but this is a dormant build; \
                  counters need the eBPF lane",
                 crate::ebpf::PIN_DIR
             );
@@ -77,7 +80,7 @@ pub fn status(cli: &Cli) -> Result<i32> {
         );
         println!("{json}");
     } else {
-        println!("tap: attached (pins under {})", crate::ebpf::PIN_DIR);
+        println!("oQs-engine: attached (pins under {})", crate::ebpf::PIN_DIR);
         // The ZX11 resolution report: what THIS machine's maps were
         // sized to. Re-resolved live (pure math, no kernel state);
         // a machine whose nproc cannot fit the budget is named

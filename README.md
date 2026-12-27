@@ -50,7 +50,7 @@ every `--realtime` seconds:
 
 ```text
 $ sudo zyclanium attach
-attached: sched+kmem+block tap (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under /sys/fs/bpf/zyclanium (7 programs, 7 links, 6 maps); maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2 MiB of the 64 MiB budget (sized for 8 CPUs)
+attached: sched+kmem+block oQs-engine (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under /sys/fs/bpf/zyclanium (7 programs, 7 links, 6 maps); maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2 MiB of the 64 MiB budget (sized for 8 CPUs)
 
 $ zyclanium | cat
 PID       CPU%   RUNTIME(ms)  WAIT(ms)  COMM
@@ -65,7 +65,7 @@ page_alloc: cgroup 4521: 128/s
 block_io: cgroup 4521: r12/s w4/s
 
 $ zyclanium status
-tap: attached (pins under /sys/fs/bpf/zyclanium)
+oQs-engine: attached (pins under /sys/fs/bpf/zyclanium)
 maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2 MiB of the 64 MiB budget (sized for 8 CPUs)
 events: offered=1024 submitted=1024 dropped=0
 runtime: offers=812 overflow=0
@@ -95,7 +95,7 @@ Curiosity).
 
 ### What zyclanium actually does today
 
-The current build has an end-to-end seven-program eBPF tap:
+The current build has an end-to-end seven-program eBPF oQs-engine:
 
 - `sudo zyclanium attach` - load the embedded eBPF object, attach
   the tracepoints, pin programs, links, and maps under
@@ -115,14 +115,14 @@ The current build has an end-to-end seven-program eBPF tap:
   loss certificate, the schedstats verdict, the theme and the
   keys; t / arrows / q). `-v` adds the lifecycle stream
   (exec/fork/exit) after each tick of the piped table. Needs the
-  tap attached. Ctrl-C stops (exit 130).
+  oQs-engine attached. Ctrl-C stops (exit 130).
 - `sudo zyclanium detach` - unpin everything; the link pins go
   first so an interrupted cleanup leaves a detached probe, never a
   half-attached one.
 - `zyclanium doctor` - the environment verdicts (kernel floor, BTF,
   bpffs, privileges) and this binary's build facts; refuses to
   guess.
-- `zyclanium status` - tap/pin state, the map-sizing report, the
+- `zyclanium status` - oQs-engine/pin state, the map-sizing report, the
   event counters (offered/submitted/dropped), the four stat lanes,
   and the loss certificate, all read from the pinned maps.
 - `zyclanium -V`, `--help`, `sig`, `--print-json` on the one-shot
@@ -161,7 +161,7 @@ default.
 
 ### What makes zyclanium sharp
 
-- **pure eBPF, no daemon** - the tap is a kernel tracepoint; the
+- **pure eBPF, no daemon** - the oQs-engine is a kernel tracepoint; the
   binary itself exits after attach. nothing polls, nothing sleeps,
   nothing leaks into your process table.
 - **read-only by law** - zyclanium observes. it never enforces, never
@@ -281,11 +281,11 @@ battery - the strict 2-minute local cap), `test`, `clean`, `fmt`,
 ### Usage
 
 ```bash
-sudo zyclanium attach          # plant the tap (pins + link, exits)
+sudo zyclanium attach          # plant the oQs-engine (pins + link, exits)
 zyclanium                     # the viewport on a TTY (q / Ctrl-C), the table on a pipe
 sudo zyclanium detach         # sweep every pin, verify clean
-zyclanium status              # tap state, counter, loss certificate
-zyclanium doctor              # can this host run the tap? evidence-named
+zyclanium status              # oQs-engine state, counter, loss certificate
+zyclanium doctor              # can this host run the oQs-engine? evidence-named
 zyclanium sig                 # the depth-matrix self-check (six depths)
 zyclanium sig --expect-b3 <hash>  # against the release's published hash
 zyclanium --print-json status # the one-shot commands speak JSON
@@ -298,7 +298,7 @@ zyclanium list-available-cgroups   # the live cgroup ids and paths
 every command of the grammar answers with real work. the refusals
 that remain are conditions, not placeholders: a dead pid, a cgroup
 id that is live nowhere, a host with no cgroup v2 hierarchy, a
-detached tap, or a missing kernel capability - each names its
+detached oQs-engine, or a missing kernel capability - each names its
 reason and exits 1.
 
 ## The Event Line (formats)
@@ -324,7 +324,7 @@ there.
 
 ## Limitations (honest)
 
-- **the tap is seven programs on seven tracepoints** - the
+- **the oQs-engine is seven programs on seven tracepoints** - the
   exec/fork/exit lifecycle ring plus the four stat lanes (runtime,
   wait, page-alloc, block-io). anything beyond that is listed in
   the claims ledger as pending, never claimed by the binary.
@@ -369,7 +369,7 @@ are held in sync by a gate, not by memory.
   in the kernel map and reported by `status`: the monitor never
   undercounts silently.
 - **pins chowned to the invoking user** - after attach, the maps
-  are readable without root by the user who planted the tap, and
+  are readable without root by the user who planted the oQs-engine, and
   nobody else.
 - **doctor refuses to guess** - every capability/kernel/BTF
   verdict names its evidence; an incapable host is told it is
@@ -573,7 +573,7 @@ bounded by memory, resolution reported by `doctor` and `status` -
 "100 million cores / trillions of events" is the design goal of
 the adaptive engine, not a tested claim; no such machine exists to
 test on, and the claims ledger never pretends otherwise. The
-The vision-tree renderer grows from this root: the seven-program tap,
+The vision-tree renderer grows from this root: the seven-program oQs-engine,
 the stat estate, and one ledger. Every later milestone
 keeps the two invariants the arc was hatched on: read-only
 forever, and no silent loss - the loss certificate is the dragon's

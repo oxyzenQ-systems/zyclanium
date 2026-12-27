@@ -31,7 +31,7 @@
 //! - **D4 object integrity** - BLAKE3 over the embedded eBPF probe
 //!   object, the one artifact that executes at ring 0, compared
 //!   against the digest the build stamped over the same bytes as it
-//!   staged them (build.rs): a binary whose tap was patched after the
+//!   staged them (build.rs): a binary whose oQs-engine was patched after the
 //!   build refuses by name, from the binary alone - the D3 self-hash
 //!   needs a published hash to compare against, D4 needs nothing but
 //!   itself.
@@ -395,7 +395,7 @@ pub(crate) fn object_row(stamped: Option<&str>, embedded: &[u8]) -> (DepthStatus
             DepthStatus::Refused,
             format!(
                 "the embedded probe object hashes to b3:{recomputed}, the build stamped \
-                 b3:{stamped} - the tap was patched after the build"
+                 b3:{stamped} - the oQs-engine was patched after the build"
             ),
         )
     }

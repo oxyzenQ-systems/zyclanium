@@ -18,7 +18,7 @@ both.
                       |
    attach tracepoint sched:sched_process_exec
                       |
-   pin: tap_link (FIRST), tap, exec_events, loss_stats
+   pin: oqs_engine_link (FIRST), oQs-engine, exec_events, loss_stats
                       |
    chown pins to $SUDO_USER -> exit (nothing resident)
                       |
@@ -131,7 +131,7 @@ carry the honesty pair and the per-cgroup rows.
 
 ## the complete loss certificate (ZX10, shipped)
 
-the certificate counts every way the tap can go blind, and every
+the certificate counts every way the oQs-engine can go blind, and every
 number is reported:
 
   drop     the ring's failed reservations (DROPPED): kernel-side,
@@ -159,7 +159,7 @@ asserts the line renders and that a drop>0 burst is REPORTED (the
 point is the honesty, not the drop: drop=0 under the burst is
 also a pass - the certificate is exact either way).
 
-## the ZX11 sizing law (shipped): the tap knows its limits
+## the ZX11 sizing law (shipped): the oQs-engine knows its limits
 
 "naga tahu batasnya" - the maps are sized from the machine, under
 a budget, and the resolution is reported on every surface. the
@@ -184,7 +184,7 @@ law lives in src/ebpf/sizing.rs:
 attach resolves BEFORE the load (aya's map_max_entries replaces
 the maps' compile-time capacities before the kernel allocates
 them - the footprint is the resolved one); status prints the
-resolution line (or the refusal) whenever the tap is attached;
+resolution line (or the refusal) whenever the oQs-engine is attached;
 doctor carries the sizing verdict with the same evidence; the
 attach banner carries the line too.
 
@@ -207,7 +207,7 @@ events, 18 forks/18 exits reconstructed, non-zero runtime and
 wait under load (the wait totals physically exact on 5.15/6.8),
 page-alloc offers moving, the loss certificate rendering with
 its invariant holding - and the ZX12 scale stress: 10,000 live
-processes held concurrently against the tap, the certificate
+processes held concurrently against the oQs-engine, the certificate
 rendered, a reader tick inside the 5s budget, RSS under 512 MiB,
 all 10k fork+execs offered. what is ALSO proven honestly: a
 100k-CPU machine (simulated through the ZYCLANIUM_PROC_FLOOR
@@ -295,7 +295,7 @@ the render stack, all in-tree, no crossterm/ratatui:
 the focused modes are live (src/commands/focused.rs):
 show-process <PID> builds the subtree from /proc's PPid map,
 annotated by the runtime map (a dead pid is a LOUD refusal
-before the tap is touched); show-cgroup <ID> lists the cgroup's
+before the oQs-engine is touched); show-cgroup <ID> lists the cgroup's
 live tasks - every task whose /proc/<pid>/cgroup names the
 cgroup's v2 path, resolved through the listing below - and falls
 back to the page-alloc map's hot rows, labelled as such, on a
@@ -320,7 +320,7 @@ cgroup with its kernfs node id, which on a 64-bit-inode host is
 the inode - so the listing needs no BPF call and no privilege),
 and its process count is the lines of `cgroup.procs`. the witness
 battery proves the id law live on every matrix kernel: every id
-the attached tap reports must be a row of the listing. a host
+the attached oQs-engine reports must be a row of the listing. a host
 with no `cgroup2` mount is refused by name.
 
 ## the build pipeline

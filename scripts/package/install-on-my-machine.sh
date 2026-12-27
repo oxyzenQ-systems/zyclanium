@@ -210,7 +210,7 @@ cat <<EOF
 >> Done. zyclanium is installed at /usr/bin/${PROJECT_NAME}.
 
 Next steps (read-only monitor; attach needs root):
-  sudo zyclanium attach        # pin the tap (doctor first is honest)
+  sudo zyclanium attach        # pin the oQs-engine (doctor first is honest)
   zyclanium doctor             # kernel floor, BTF, bpffs, lockdown - evidence-named
   zyclanium status             # pin state, event counter, loss certificate
   sudo ./scripts/package/uninstall.sh   # leave cleanly (pins swept first)

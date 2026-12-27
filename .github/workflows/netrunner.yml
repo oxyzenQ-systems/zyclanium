@@ -6,7 +6,7 @@
 #   root leg   - the live eBPF attach: a canary process is created,
 #                its exec events must appear in the stream, detach
 #                must sweep the pins (the only place CI proves the
-#                tap actually taps)
+#                oQs-engine actually taps)
 #   non-root   - attach must refuse with the reason named; the
 #                detached evidence must still answer
 #

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
 //! The shared event record — the layout contract between the kernel
-//! tap (ebpf/src/main.rs) and every userspace consumer.
+//! oQs-engine (ebpf/src/main.rs) and every userspace consumer.
 //!
 //! Single-sourced the lineage way: THIS file is the one definition;
 //! the ebpf crate compiles the same bytes via
@@ -19,7 +19,7 @@
 //! (trailing padding to 40 is implicit; both sides derive from the
 //! same type so the ABI can never disagree.)
 
-/// The ringbuf record the kernel tap publishes for every process
+/// The ringbuf record the kernel oQs-engine publishes for every process
 /// exec. `comm` arrives NUL-padded and may contain non-UTF-8 bytes;
 /// rendering goes through `util`'s sanitizer, never raw `from_utf8`.
 /// (The dormant lane never constructs one; the allow keeps the
@@ -43,7 +43,7 @@ pub struct ExecEvent {
 }
 
 /// The loss-counter array slots (the index contract with the kernel
-/// tap; keep both sides in lockstep). The allow covers the two
+/// oQs-engine; keep both sides in lockstep). The allow covers the two
 /// compile lanes that never read some slots (the kernel crate
 /// compiles this file without reading the userspace-only names;
 /// the dormant lane reads none of them).
@@ -76,7 +76,7 @@ pub mod loss_slots {
     /// Events successfully submitted to the ringbuf.
     pub const SUBMITTED: u32 = 2;
     /// The runtime probe's offers: every sched_stat_runtime event
-    /// the kernel handed the tap, before any map decision. The
+    /// the kernel handed the oQs-engine, before any map decision. The
     /// denominator of the runtime lane's honesty: a zero here with
     /// a busy host means the kernel does not fire the tracepoint
     /// (CONFIG_SCHEDSTATS off, or kernel.sched_schedstats=0 on
@@ -88,7 +88,7 @@ pub mod loss_slots {
     /// status, never hidden.
     pub const RUNTIME_OVERFLOW: u32 = 4;
     /// The wait probe's offers (ZX6): every sched_stat_wait event
-    /// the kernel handed the tap. The sched_stat family is the
+    /// the kernel handed the oQs-engine. The sched_stat family is the
     /// differentiator (runqueue wait is data /proc does not carry);
     /// the same silent-zero law as RUNTIME_OFFERS applies, with a
     /// second gate: this family compiles to a NOP when the kernel
@@ -99,18 +99,18 @@ pub mod loss_slots {
     /// RUNTIME_OVERFLOW.
     pub const WAIT_OVERFLOW: u32 = 6;
     /// The page-alloc probe's offers (ZX8): mm_page_alloc events
-    /// the kernel handed the tap. Fires in the allocating task's
+    /// the kernel handed the oQs-engine. Fires in the allocating task's
     /// own context, so the cgroup attribution is exact.
     pub const PAGE_OFFERS: u32 = 7;
     /// The page-alloc map's failed inserts (ZX8).
     pub const PAGE_OVERFLOW: u32 = 8;
     /// The block probe's offers (ZX9): block_bio_queue events the
-    /// kernel handed the tap. Fires in the submitting task's own
+    /// kernel handed the oQs-engine. Fires in the submitting task's own
     /// context, so the cgroup attribution is exact.
     pub const BLOCK_OFFERS: u32 = 9;
     /// The block map's failed inserts (ZX9).
     pub const BLOCK_OVERFLOW: u32 = 10;
-    /// The array's total length (kernel-lane constant: the tap's
+    /// The array's total length (kernel-lane constant: the oQs-engine's
     /// Array::with_max_entries reads it; userspace tests assert it).
     #[allow(dead_code)]
     pub const SLOTS: u32 = 11;
@@ -136,7 +136,7 @@ pub mod loss_slots {
 ///   offset 24  tgid       u32
 ///   offset 28  pid        u32
 ///   offset 32  comm       [u8; 16]
-/// The ring record the kernel tap publishes for every lifecycle
+/// The ring record the kernel oQs-engine publishes for every lifecycle
 /// event (exec/fork/exit, discriminated by `kind`). `comm` arrives
 /// NUL-padded and may contain non-UTF-8 bytes; rendering goes
 /// through `util`'s sanitizer, never raw `from_utf8`. (The allow
@@ -257,7 +257,7 @@ pub mod block_offsets {
 }
 
 /// The map names — the pin-name contract with the loader. The
-/// statics in the kernel tap and the `take_map` calls in the
+/// statics in the kernel oQs-engine and the `take_map` calls in the
 /// userspace loader both spell exactly these strings. The kernel
 /// crate compiles this file too (the #[path] single-source) but
 /// does not read these constants — its #[map] statics ARE the

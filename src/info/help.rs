@@ -19,9 +19,16 @@
 //! The per-command doors ride the same data: `help status` and
 //! `status -h` print the status block exactly as the reference
 //! carries it, so a door can never drift from the reference.
+//!
+//! The data blocks live in blocks.rs (the size-cap law's split:
+//! a pure move, the pinned strings unchanged).
 
 use crate::cli::{THEME_COLORS, THEME_FRAMEWORKS};
 use crate::output::{brand_bold_out, grey_out, ok_out};
+
+mod blocks;
+
+use blocks::{Block, MONITOR_BLOCKS, OQS_ENGINE_BLOCKS, SYSTEM_BLOCKS};
 
 /// The ink of one rendered segment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,176 +105,12 @@ fn example(indent: &str, note: &str, cmd: &str) -> Vec<Line> {
     ]
 }
 
-/// One command block of the reference: the synopsis, its description
-/// lines, and its examples. `topic` is the door word (`help <topic>`);
-/// the default run has none.
-struct Block {
-    topic: Option<&'static str>,
-    synopsis: &'static str,
-    lines: &'static [&'static str],
-    examples: &'static [(&'static str, &'static str)],
-}
-
-const DEFAULT_RUN: Block = Block {
-    topic: None,
-    synopsis: "zyclanium",
-    lines: &[
-        "The default run: the stat table (ZX5-ZX9) - per-task CPU",
-        "time and runqueue wait (the data /proc does not carry) plus",
-        "the per-cgroup page-allocation and queued block-I/O rates,",
-        "from sched_stat_runtime + sched_stat_wait + mm_page_alloc +",
-        "block_bio_queue every --realtime seconds: PID, CPU%,",
-        "RUNTIME(ms), WAIT(ms), COMM, the page_alloc and block_io",
-        "lines, and the honesty footer. -v adds the lifecycle stream",
-        "(exec/fork/exit) after each tick. Needs the tap attached.",
-        "Ctrl-C stops (exit 130).",
-    ],
-    examples: &[
-        ("the stat table + cgroup rates, 1s ticks", "zyclanium"),
-        ("5s ticks with the exec stream", "zyclanium -v --realtime 5"),
-    ],
-};
-
-const TAP_BLOCKS: &[Block] = &[
-    Block {
-        topic: Some("attach"),
-        synopsis: "zyclanium attach",
-        lines: &[
-            "Plant the eBPF tap once, as root. The pins land under",
-            "/sys/fs/bpf/zyclanium, owned by the sudo user - every later",
-            "read runs unprivileged. Idempotent: a second attach reports",
-            "already-attached; a crashed partial pin set is swept and replanted.",
-        ],
-        examples: &[("plant the tap (once per boot)", "sudo zyclanium attach")],
-    },
-    Block {
-        topic: Some("detach"),
-        synopsis: "zyclanium detach",
-        lines: &[
-            "Sweep the tap: every pin under /sys/fs/bpf/zyclanium is",
-            "unpinned, the link first - an interrupted detach leaves a",
-            "detached tap, never a half-attached one.",
-        ],
-        examples: &[("leave cleanly", "sudo zyclanium detach")],
-    },
-    DEFAULT_RUN,
-];
-
-const MONITOR_BLOCKS: &[Block] = &[
-    Block {
-        topic: Some("status"),
-        synopsis: "zyclanium status",
-        lines: &[
-            "Pin state, the event counter, and the loss certificate - the",
-            "count of events the ring buffer dropped, never hidden.",
-        ],
-        examples: &[
-            ("pin state, counters, loss certificate", "zyclanium status"),
-            ("the same, for scripts", "zyclanium status --print-json"),
-        ],
-    },
-    Block {
-        topic: Some("show-process"),
-        synopsis: "zyclanium show-process <pid>",
-        lines: &[
-            "The process tree under one pid, from /proc's parent map,",
-            "each task annotated with the CPU time the runtime map",
-            "holds for it. Needs the tap attached. A pid that is not",
-            "live is refused by name (exit 1), never a silent no-op.",
-        ],
-        examples: &[
-            (
-                "the subtree under pid 1, depth 3",
-                "zyclanium show-process 1 --depth 3",
-            ),
-            (
-                "the same tree as one JSON object",
-                "zyclanium show-process 1 --print-json",
-            ),
-        ],
-    },
-    Block {
-        topic: Some("show-cgroup"),
-        synopsis: "zyclanium show-cgroup <cgroup_id>",
-        lines: &[
-            "The tasks of one cgroup, each annotated with the CPU time",
-            "the runtime map holds for it. The id is the kernel's own",
-            "cgroup id; list-available-cgroups names the live ones.",
-            "An id that is live nowhere is refused by name (exit 1).",
-        ],
-        examples: &[
-            ("the tasks of one cgroup", "zyclanium show-cgroup 4521"),
-            (
-                "the same rows as one JSON object",
-                "zyclanium show-cgroup 4521 --print-json",
-            ),
-        ],
-    },
-    Block {
-        topic: Some("list-available-cgroups"),
-        synopsis: "zyclanium list-available-cgroups",
-        lines: &[
-            "The cgroup v2 tree of this host, read from the cgroupfs",
-            "walk: the id show-cgroup takes, the process count, and",
-            "the path. No root and no tap needed; works in a dormant",
-            "build. A host with no cgroup v2 hierarchy is refused by",
-            "name (exit 1). --verbose adds a trace on stderr only.",
-        ],
-        examples: &[
-            (
-                "the live cgroup ids and paths",
-                "zyclanium list-available-cgroups",
-            ),
-            (
-                "the same tree as one JSON object",
-                "zyclanium list-available-cgroups --print-json",
-            ),
-        ],
-    },
-];
-
-const SYSTEM_BLOCKS: &[Block] = &[
-    Block {
-        topic: Some("doctor"),
-        synopsis: "zyclanium doctor",
-        lines: &[
-            "The environment verdicts (kernel floor, BTF, BPF fs, root) and this binary's build facts - the BUILD block (version, commit, variant, rustc, profile) follows.",
-        ],
-        examples: &[],
-    },
-    Block {
-        topic: Some("sig"),
-        synopsis: "zyclanium sig",
-        lines: &[
-            "Render the six-depth provenance signature (runtime-identity, embedded-marker, anchor-integrity, binary-self-hash, object-integrity, commit-signature) - exits 1 on any failed depth.",
-            "--expect-b3 <64-hex> names the published release hash: the binary-self-hash row then compares the running image against it (a mismatch is TAMPERED, exit 1); without it the row only reports the fingerprint.",
-        ],
-        examples: &[],
-    },
-    Block {
-        topic: None,
-        synopsis: "zyclanium help [topic]",
-        lines: &[
-            "The reference again, or one command's block - 'help status' prints exactly what 'zyclanium status -h' prints. Bare, the whole reference.",
-        ],
-        examples: &[],
-    },
-    Block {
-        topic: Some("--check-update"),
-        synopsis: "zyclanium --check-update",
-        lines: &[
-            "One plain-HTTP exchange with the release host; says in words",
-            "whether a newer release exists. Refuses as root (retry without",
-            "sudo), and exits 1 when it cannot read the version - the",
-            "release host requires TLS, which this build does not carry.",
-        ],
-        examples: &[],
-    },
-];
-
 const GROUPS: &[(&str, &[Block])] = &[
-    ("tap — plant and sweep the kernel tap", TAP_BLOCKS),
-    ("monitor — what the tap sees", MONITOR_BLOCKS),
+    (
+        "oQs-engine — plant and sweep the kernel engine",
+        OQS_ENGINE_BLOCKS,
+    ),
+    ("monitor — what the oQs-engine sees", MONITOR_BLOCKS),
     ("system — support", SYSTEM_BLOCKS),
 ];
 

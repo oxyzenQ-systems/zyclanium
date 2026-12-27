@@ -4,22 +4,22 @@
 //! `list-available-cgroups`: the cgroup v2 tree this host runs,
 //! read from the cgroupfs walk (id, path, process count) - the
 //! listing `show-cgroup <ID>` ids come from. Filesystem reads only:
-//! no root, no tap, works in a dormant build.
+//! no root, no oQs-engine, works in a dormant build.
 //!
-//! THE ID. The tap attributes by `bpf_get_current_cgroup_id()`.
+//! THE ID. The oQs-engine attributes by `bpf_get_current_cgroup_id()`.
 //! The kernel numbers a cgroup with its kernfs node id, and on a
 //! 64-bit-inode architecture (x86_64, this crate's only target)
 //! that id IS the cgroup directory's inode number. So the listing
 //! reads the id as `stat(<cgroup dir>).ino` - no BPF call, no
 //! privilege. The witness battery proves it live on every matrix
-//! kernel: every cgroup id the attached tap's page-alloc map holds
+//! kernel: every cgroup id the attached oQs-engine's page-alloc map holds
 //! must appear in this listing's ids.
 //!
 //! THE TREE. The v2 hierarchy's root is the `cgroup2` mount of
 //! /proc/self/mountinfo. A host with no v2 mount (cgroup v1, or a
 //! hybrid layout where /sys/fs/cgroup is a v1 controller tree) is
 //! refused by name: there is no v2 tree to list, and a v1
-//! controller's inode is NOT the id the tap reports.
+//! controller's inode is NOT the id the oQs-engine reports.
 
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -125,7 +125,7 @@ pub(crate) fn tree() -> Result<(PathBuf, Vec<Cgroup>)> {
         Error::runtime(
             "list-available-cgroups refused: no cgroup v2 hierarchy is mounted on this host \
              (the mount table carries no cgroup2 mount; a cgroup v1 controller tree is a \
-             different layout and its inodes are not the ids the tap reports)",
+             different layout and its inodes are not the ids the oQs-engine reports)",
         )
     })?;
     let rows = walk(&root).map_err(|e| {

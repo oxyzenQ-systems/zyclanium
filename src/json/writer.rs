@@ -206,8 +206,8 @@ mod tests {
             "[1,null]"
         );
         assert_eq!(
-            envelope("status", jobj! { "tap" => "detached" }).render(),
-            r#"{"status":{"tap":"detached"}}"#
+            envelope("status", jobj! { "oqs_engine" => "detached" }).render(),
+            r#"{"status":{"oqs_engine":"detached"}}"#
         );
     }
 

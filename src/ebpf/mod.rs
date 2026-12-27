@@ -88,25 +88,25 @@ mod prebuilt;
 
 pub mod pins {
     /// The eBPF program pins (one per attached program; the exec
-    /// tap keeps its M0a name).
-    pub const PROGRAM: &str = "tap";
-    /// The bpf_link pins (what keeps each tap firing after attach
+    /// oQs-engine keeps its M0a name).
+    pub const PROGRAM: &str = "oqs_engine";
+    /// The bpf_link pins (what keeps each oQs-engine firing after attach
     /// exits — the daemonless contract).
-    pub const LINK: &str = "tap_link";
+    pub const LINK: &str = "oqs_engine_link";
     /// The runtime probe's program pin (ZX5). The loader is the
     /// one reader; the dormant lane compiles this module without
     /// it, so the allow keeps that lane's dead-code lint quiet.
     #[allow(dead_code)]
-    pub const RUNTIME_PROGRAM: &str = "runtime_tap";
+    pub const RUNTIME_PROGRAM: &str = "runtime_oqs_engine";
     /// The runtime probe's link pin (ZX5); same dormant-lane note.
     #[allow(dead_code)]
-    pub const RUNTIME_LINK: &str = "runtime_tap_link";
+    pub const RUNTIME_LINK: &str = "runtime_oqs_engine_link";
     /// The wait probe's program pin (ZX6); same dormant-lane note.
     #[allow(dead_code)]
-    pub const WAIT_PROGRAM: &str = "wait_tap";
+    pub const WAIT_PROGRAM: &str = "wait_oqs_engine";
     /// The wait probe's link pin (ZX6); same dormant-lane note.
     #[allow(dead_code)]
-    pub const WAIT_LINK: &str = "wait_tap_link";
+    pub const WAIT_LINK: &str = "wait_oqs_engine_link";
     /// The events ringbuf pin.
     pub const EVENTS: &str = "exec_events";
     /// The loss-certificate array pin.
@@ -119,31 +119,31 @@ pub mod pins {
     pub const WAIT: &str = "wait_ns";
     /// The fork probe's program pin (ZX7); same dormant-lane note.
     #[allow(dead_code)]
-    pub const FORK_PROGRAM: &str = "fork_tap";
+    pub const FORK_PROGRAM: &str = "fork_oqs_engine";
     /// The fork probe's link pin (ZX7); same dormant-lane note.
     #[allow(dead_code)]
-    pub const FORK_LINK: &str = "fork_tap_link";
+    pub const FORK_LINK: &str = "fork_oqs_engine_link";
     /// The exit probe's program pin (ZX7); same dormant-lane note.
     #[allow(dead_code)]
-    pub const EXIT_PROGRAM: &str = "exit_tap";
+    pub const EXIT_PROGRAM: &str = "exit_oqs_engine";
     /// The exit probe's link pin (ZX7); same dormant-lane note.
     #[allow(dead_code)]
-    pub const EXIT_LINK: &str = "exit_tap_link";
+    pub const EXIT_LINK: &str = "exit_oqs_engine_link";
     /// The page-alloc probe's program pin (ZX8); same note.
     #[allow(dead_code)]
-    pub const PAGE_PROGRAM: &str = "page_tap";
+    pub const PAGE_PROGRAM: &str = "page_oqs_engine";
     /// The page-alloc probe's link pin (ZX8); same note.
     #[allow(dead_code)]
-    pub const PAGE_LINK: &str = "page_tap_link";
+    pub const PAGE_LINK: &str = "page_oqs_engine_link";
     /// The page-alloc per-cgroup hash pin (ZX8); same note.
     #[allow(dead_code)]
     pub const PAGE: &str = "page_alloc";
     /// The block probe's program pin (ZX9); same note.
     #[allow(dead_code)]
-    pub const BLOCK_PROGRAM: &str = "block_tap";
+    pub const BLOCK_PROGRAM: &str = "block_oqs_engine";
     /// The block probe's link pin (ZX9); same note.
     #[allow(dead_code)]
-    pub const BLOCK_LINK: &str = "block_tap_link";
+    pub const BLOCK_LINK: &str = "block_oqs_engine_link";
     /// The block-I/O per-cgroup hash pin (ZX9); same note.
     #[allow(dead_code)]
     pub const BLOCK: &str = "block_bytes";
@@ -299,25 +299,25 @@ mod tests {
     fn pin_names_are_stable() {
         // The pin contract: these names are the detach sweep's and
         // status's world. Changing one is a protocol break.
-        assert_eq!(pins::PROGRAM, "tap");
-        assert_eq!(pins::LINK, "tap_link");
+        assert_eq!(pins::PROGRAM, "oqs_engine");
+        assert_eq!(pins::LINK, "oqs_engine_link");
         assert_eq!(pins::EVENTS, "exec_events");
         assert_eq!(pins::LOSS, "loss_stats");
-        assert_eq!(pins::RUNTIME_PROGRAM, "runtime_tap");
-        assert_eq!(pins::RUNTIME_LINK, "runtime_tap_link");
+        assert_eq!(pins::RUNTIME_PROGRAM, "runtime_oqs_engine");
+        assert_eq!(pins::RUNTIME_LINK, "runtime_oqs_engine_link");
         assert_eq!(pins::RUNTIME, "runtime_ns");
-        assert_eq!(pins::WAIT_PROGRAM, "wait_tap");
-        assert_eq!(pins::WAIT_LINK, "wait_tap_link");
+        assert_eq!(pins::WAIT_PROGRAM, "wait_oqs_engine");
+        assert_eq!(pins::WAIT_LINK, "wait_oqs_engine_link");
         assert_eq!(pins::WAIT, "wait_ns");
-        assert_eq!(pins::FORK_PROGRAM, "fork_tap");
-        assert_eq!(pins::FORK_LINK, "fork_tap_link");
-        assert_eq!(pins::EXIT_PROGRAM, "exit_tap");
-        assert_eq!(pins::EXIT_LINK, "exit_tap_link");
-        assert_eq!(pins::PAGE_PROGRAM, "page_tap");
-        assert_eq!(pins::PAGE_LINK, "page_tap_link");
+        assert_eq!(pins::FORK_PROGRAM, "fork_oqs_engine");
+        assert_eq!(pins::FORK_LINK, "fork_oqs_engine_link");
+        assert_eq!(pins::EXIT_PROGRAM, "exit_oqs_engine");
+        assert_eq!(pins::EXIT_LINK, "exit_oqs_engine_link");
+        assert_eq!(pins::PAGE_PROGRAM, "page_oqs_engine");
+        assert_eq!(pins::PAGE_LINK, "page_oqs_engine_link");
         assert_eq!(pins::PAGE, "page_alloc");
-        assert_eq!(pins::BLOCK_PROGRAM, "block_tap");
-        assert_eq!(pins::BLOCK_LINK, "block_tap_link");
+        assert_eq!(pins::BLOCK_PROGRAM, "block_oqs_engine");
+        assert_eq!(pins::BLOCK_LINK, "block_oqs_engine_link");
         assert_eq!(pins::BLOCK, "block_bytes");
     }
 }

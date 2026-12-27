@@ -147,7 +147,7 @@ fn color_of(cli: &Cli) -> Option<ColorMode> {
 pub struct SessionTick {
     pub rows: Vec<TableRow>,
     pub tree: TreeNode,
-    /// The tap's counters for this tick (the header's rates and
+    /// The oQs-engine's counters for this tick (the header's rates and
     /// the footer's loss certificate).
     pub stats: TickStats,
 }
@@ -243,7 +243,7 @@ fn drive(
         if now >= next_tick {
             data = tick()?;
             // The host gauges ride the tick (the CPU delta is the
-            // tick's interval - the same window the tap's rates use).
+            // tick's interval - the same window the oQs-engine's rates use).
             host = sampler.sample();
             spire_history.push(super::spire::Entry::from_tick(
                 &host,
@@ -349,7 +349,7 @@ pub struct TickRender<'a> {
     pub color: Option<ColorMode>,
     /// The host's gauges (the header's metrics).
     pub host: &'a HostStats,
-    /// The tap's counters (the footer's certificate, the rates).
+    /// The oQs-engine's counters (the footer's certificate, the rates).
     pub ticks: &'a TickStats,
     /// The tick's length in seconds (the rates' denominator).
     pub interval_secs: f64,

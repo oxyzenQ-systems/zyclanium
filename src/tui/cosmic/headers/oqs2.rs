@@ -6,7 +6,7 @@
 //! the top in columns (filled pipes in the core's own heat, empty
 //! cells as dim dots), the mem/swap bars and the three-line info
 //! band (tasks, load average, uptime) ride under the grid, the
-//! tap's rates close the band. The body below stays the oQs
+//! oQs-engine's rates close the band. The body below stays the oQs
 //! hadal tree - only the head differs (the session paints both).
 //!
 //! The ladder (every step honest, nothing overlapped):
@@ -290,7 +290,7 @@ fn plain_line(info: &str, st: &Styles, cols: usize) -> Line {
     line.truncate_cells(cols)
 }
 
-/// The rates row: the tap's counters (page, block-io, the loss
+/// The rates row: the oQs-engine's counters (page, block-io, the loss
 /// certificate, the schedstats verdict when the knob is off),
 /// the uptime anchored right when the shape is the beside one.
 #[allow(clippy::too_many_arguments)]

@@ -160,6 +160,23 @@ fn orrery_collapses_past_sixty_four_cores() {
     assert!(orbits.contains("cores hot 80/80"), "{orbits:?}");
 }
 
+/// The orrery labels carry the precision lane (night-caffeine-1):
+/// one-decimal shares under the arcs, the byte pairs on the
+/// satellites - the lane every builder speaks.
+#[test]
+fn orrery_precision_wears_the_one_decimal_labels() {
+    let mut h = host();
+    h.per_core = vec![70.0, 20.0];
+    let lines = orrery(&h, &ticks(), 1.0, 120, &st(), true);
+    let labels = lines[1].text();
+    assert!(labels.contains("cpu 23.0%"), "{labels:?}");
+    assert!(labels.contains("mem 41.0%"), "{labels:?}");
+    let satellites = lines[2].text();
+    assert!(satellites.contains("mem 2.3GB/4.0GB"), "{satellites:?}");
+    assert!(satellites.contains("swap 500.0MB/4.0GB"), "{satellites:?}");
+    assert!(satellites.contains("pg 3 pages/s"), "{satellites:?}");
+}
+
 /// The vellum masthead right-aligns the loads; the hairline
 /// gauges wear the heavy-over-light hairlines, no blocks.
 #[test]
@@ -183,6 +200,45 @@ fn vellum_wears_the_masthead_and_hairlines() {
     assert!(gauges.contains(" 12%"), "{gauges:?}");
 }
 
+/// The vellum precision lane (night-caffeine-1): the hairline
+/// gauges wear the one-decimal share and, on the byte gauges, the
+/// SI byte pairs - the same exact counters every framework carries
+/// (focus used to ignore --precision whole: a silent no-op).
+#[test]
+fn vellum_precision_wears_the_exact_gauges() {
+    let lines = vellum("zyclanium", &host(), &ticks(), 1.0, 100, &st(), true);
+    assert_eq!(lines.len(), 2, "the vellum pair keeps its shape");
+    let gauges = lines[1].text();
+    assert!(
+        gauges.contains('\u{2501}'),
+        "the heavy fill rides: {gauges:?}"
+    );
+    assert!(
+        gauges.contains(" 23.0%"),
+        "the one-decimal share: {gauges:?}"
+    );
+    assert!(
+        gauges.contains(" 2.3GB/4.0GB"),
+        "the mem byte pair: {gauges:?}"
+    );
+    assert!(
+        gauges.contains(" 500.0MB/4.0GB"),
+        "the swap byte pair: {gauges:?}"
+    );
+    assert!(!gauges.contains(" 23%"), "no integer share under precision");
+
+    // No swap read: the gauge is skipped whole (no fabricated 0B/0B).
+    let mut h = host();
+    h.swap_pct = None;
+    h.swap_bytes = Some((0, 0));
+    let lines = vellum("zyclanium", &h, &ticks(), 1.0, 100, &st(), true);
+    assert!(
+        !lines[1].text().contains("swap"),
+        "a host without swap shows no swap gauge: {:?}",
+        lines[1].text()
+    );
+}
+
 /// The spire header is one line over the split body.
 #[test]
 fn spire_wears_one_line() {
@@ -194,24 +250,27 @@ fn spire_wears_one_line() {
 }
 
 /// A narrow terminal drops the tail segments whole, never
-/// overlapping; every builder obeys its width.
+/// overlapping; every builder obeys its width on both lanes (the
+/// precision lane's wider byte pairs and named windows included).
 #[test]
 fn every_builder_respects_the_width() {
-    for cols in [20usize, 40, 80, 120, 300] {
-        let frames: Vec<Vec<Line>> = vec![
-            hadal("zyclanium", &host(), &ticks(), 1.0, cols, &st(), false),
-            orrery(&host(), &ticks(), 1.0, cols, &st(), false),
-            vellum("zyclanium", &host(), &ticks(), 1.0, cols, &st(), false),
-            spire("zyclanium", &host(), &ticks(), 1.0, cols, &st(), false),
-            tubruk(&host(), &ticks(), 1.0, cols, &st(), false),
-        ];
-        for lines in &frames {
-            for line in lines {
-                assert!(
-                    line.width() <= cols,
-                    "a header line overflows {cols}: {:?}",
-                    line.text()
-                );
+    for precision in [false, true] {
+        for cols in [20usize, 40, 80, 120, 300] {
+            let frames: Vec<Vec<Line>> = vec![
+                hadal("zyclanium", &host(), &ticks(), 1.0, cols, &st(), precision),
+                orrery(&host(), &ticks(), 1.0, cols, &st(), precision),
+                vellum("zyclanium", &host(), &ticks(), 1.0, cols, &st(), precision),
+                spire("zyclanium", &host(), &ticks(), 1.0, cols, &st(), precision),
+                tubruk(&host(), &ticks(), 1.0, cols, &st(), precision),
+            ];
+            for lines in &frames {
+                for line in lines {
+                    assert!(
+                        line.width() <= cols,
+                        "a header line overflows {cols} (precision {precision}): {:?}",
+                        line.text()
+                    );
+                }
             }
         }
     }
@@ -267,6 +326,40 @@ fn tubruk_precision_carries_the_exact_counters() {
     let rates = lines[4].text();
     assert!(rates.contains("pg 3 pages/s"), "{rates:?}");
     assert!(rates.contains("io 3400000B/s"), "{rates:?}");
+}
+
+/// A host with no swap dashes the swap bar under --precision too
+/// (the sampler answers swap_pct None, swap_bytes (0, 0) there):
+/// never a fabricated 0B/0B - the same dash the plain lane and
+/// hadal wear.
+#[test]
+fn tubruk_precision_dashes_a_host_without_swap() {
+    let mut h = host();
+    h.per_core = vec![50.0, 0.0];
+    h.swap_pct = None;
+    h.swap_bytes = Some((0, 0));
+    let lines = tubruk(&h, &ticks(), 1.0, 160, &st(), true);
+    let swp = lines[3].text();
+    assert!(swp.contains("] -"), "the honest dash: {swp:?}");
+    assert!(!swp.contains("0B"), "no fabricated 0B/0B: {swp:?}");
+}
+
+/// A gauge whose byte read never answered wears the one-decimal
+/// share under --precision (never a fabricated 0B/0B pair); a zero
+/// total is no read either - the same share, never 0B/0B.
+#[test]
+fn gauge_text_falls_back_to_the_share_without_a_byte_read() {
+    assert_eq!(gauge_text(41.0, None, true), "41.0%");
+    assert_eq!(gauge_text(41.0, None, false), "41%");
+    assert_eq!(
+        gauge_text(41.0, Some((2_300_000_000, 4_000_000_000)), true),
+        "2.3GB/4.0GB"
+    );
+    assert_eq!(
+        gauge_text(41.0, Some((2_300_000_000, 4_000_000_000)), false),
+        "41%"
+    );
+    assert_eq!(gauge_text(7.0, Some((0, 0)), true), "7.0%");
 }
 
 /// The first sample (no interval yet) dashes the grid; the bars

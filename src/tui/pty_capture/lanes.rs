@@ -10,14 +10,23 @@ use std::time::{Duration, Instant};
 
 use super::harness::{Pty, opened, quit, the_first_frame};
 
-/// True once the MEM gauge's own line wears an SI byte pair
-/// (used/total). The check is line-bound on purpose: the whole
-/// screen's text also carries "2097152B/s" on the rates row, which
-/// satisfied the older whole-screen check with no mem pair on the
-/// gauge at all (a false positive, night-caffeine-1).
+/// True once a mem gauge's own line wears an SI byte pair
+/// (used/total), whatever the head's spelling (MEM, mem, Mem[). The
+/// check is line-bound on purpose: the whole screen's text also
+/// carries the rates row, whose "3.4MB/s" (the raw "2097152B/s"
+/// under --precision) satisfied the older whole-screen check with
+/// no mem pair on the gauge at all (a false positive,
+/// night-caffeine-1). The pair is the first slash token behind the
+/// label, both halves byte units - "MB/s" is a rate, never a pair.
 fn mem_pair_line(text: &str) -> bool {
     text.lines().any(|line| {
-        line.contains("MEM ") && ["GB/", "MB/", "KB/"].iter().any(|unit| line.contains(unit))
+        ["MEM ", "mem ", "Mem["].iter().any(|label| {
+            line.split_once(label).is_some_and(|(_, tail)| {
+                tail.split_whitespace()
+                    .find_map(|token| token.split_once('/'))
+                    .is_some_and(|(used, total)| used.ends_with('B') && total.ends_with('B'))
+            })
+        })
     })
 }
 
@@ -105,6 +114,58 @@ fn the_precision_lane_names_a_slow_cadences_window_live() {
     pty.checked(
         !pty.screen.text().contains("pages/s"),
         "no per-second unit over a three-second total",
+    );
+    quit(&mut pty, &mut child);
+    let _ = std::fs::remove_dir_all(runtime);
+}
+
+/// True once the screen rows wear one framework's own head shape
+/// (the precision tour's landing check: every head's first rows
+/// are its own).
+fn head_landed(framework: &str, lines: &[&str]) -> bool {
+    let row = |i: usize| lines.get(i).copied().unwrap_or("");
+    match framework {
+        "oQs" => row(0).starts_with("zyclanium - oQs") && row(1).starts_with("pg "),
+        "spaceship" => row(4).starts_with('\u{2550}'),
+        "focus" => row(0).starts_with("zyclanium - oQs") && row(1).starts_with("cpu "),
+        "cyberblade" => row(0).contains("cpu ") && row(1).contains("PIDONE-ROOT"),
+        _ => lines.iter().any(|line| line.starts_with("Mem[")),
+    }
+}
+
+/// The precision lane reaches every framework, live on the pty
+/// (night-caffeine-1): f walks the five heads under --precision and
+/// each one wears the SI byte pair from the REAL /proc/meminfo on
+/// its own mem gauge (focus used to ignore the flag whole - a silent
+/// no-op; the lane is every head's now).
+#[test]
+fn the_precision_lane_rides_every_framework_live() {
+    if cfg!(miri) {
+        return;
+    }
+    let (mut pty, runtime) = opened("precision-tour");
+    let mut child = pty.spawn("tui_precision", &runtime);
+    the_first_frame(&mut pty);
+    for framework in ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"] {
+        let landed = pty.wait_until(&|p: &Pty| {
+            let text = p.screen.text();
+            let lines: Vec<&str> = text.lines().collect();
+            head_landed(framework, &lines)
+        });
+        pty.checked(
+            landed,
+            &format!("{framework}'s head lands under --precision"),
+        );
+        let paired = pty.wait_until(&|p: &Pty| mem_pair_line(&p.screen.text()));
+        pty.checked(
+            paired,
+            &format!("{framework} wears the real /proc SI byte pair"),
+        );
+        pty.send(b"f");
+    }
+    pty.checked(
+        !pty.screen.out_of_bounds,
+        "nothing was painted past the screen",
     );
     quit(&mut pty, &mut child);
     let _ = std::fs::remove_dir_all(runtime);

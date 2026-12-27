@@ -55,8 +55,9 @@ pub struct Cli {
     /// --precision: the interactive viewport renders the exact
     /// tick counts (the rates row names its window: pages/s at the
     /// 1 s cadence, pages/Ns at --realtime N) and the one-decimal
-    /// gauges (SI byte pairs) instead of the rounded defaults. No
-    /// effect outside the realtime lane.
+    /// gauges (SI byte pairs) instead of the rounded defaults - every
+    /// framework's head, one language. No effect outside the
+    /// realtime lane.
     pub precision: bool,
     /// --theme-colors (default oQs).
     pub theme_colors: String,

@@ -26,11 +26,12 @@
 //!     truncated to squeeze beside another.
 
 use super::Styles;
-use super::parts::{Piece, heat_style, micro_bar, push_metric_line, push_piece, rate_pieces};
+use super::parts::{
+    Piece, gauge_text, heat_style, micro_bar, push_metric_line, push_piece, rate_pieces,
+};
 use crate::theme::colors::{HEAT_HOT_CPU, HEAT_HOT_MEM, heat};
 use crate::tui::line::{Line, text_width};
 use crate::tui::stats::{HostStats, TickStats};
-use crate::util::fmt_si_bytes;
 
 /// The core gauge's width: six pipes.
 const CORE_GAUGE: usize = 6;
@@ -238,14 +239,13 @@ fn bar_line(
     lines.push(line);
 }
 
-/// The value a bar carries: the SI byte pair under --precision,
-/// the percent otherwise, the honest dash without a read.
+/// The value a bar carries: the shared gauge text (the integer
+/// percent; under --precision the SI byte pair, or the one-decimal
+/// share without a byte read), the honest dash without a read - a
+/// host with no swap shows no fabricated 0B/0B, whatever the lane.
 fn gauge_value(pct: Option<f64>, bytes: Option<(u64, u64)>, precision: bool) -> String {
-    if precision && let Some((used, total)) = bytes {
-        return format!("{}/{}", fmt_si_bytes(used), fmt_si_bytes(total));
-    }
     match pct {
-        Some(p) => format!("{p:.0}%"),
+        Some(p) => gauge_text(p, bytes, precision),
         None => "-".to_string(),
     }
 }

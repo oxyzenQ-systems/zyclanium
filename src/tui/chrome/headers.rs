@@ -33,6 +33,13 @@
 //! the terminal's width is dropped whole, never overlapped. The
 //! heat law rides the values: hot wears the accent, cool wears
 //! the dim step, warm stays plain.
+//!
+//! --precision is every builder's lane, in one language
+//! (night-caffeine-1): the gauges speak `gauge_text` (the integer
+//! percent by default; the one-decimal share and the SI byte pair
+//! on the byte gauges under precision), the rates name their tick
+//! window (parts::rate_pieces). A head that ignored the flag would
+//! be a silent no-op - the honesty law forbids it.
 
 use super::super::line::{Line, text_width};
 use super::super::stats::{HostStats, TickStats};
@@ -43,7 +50,10 @@ mod oqs2;
 mod parts;
 
 use oqs2::tubruk;
-use parts::{Piece, core_ribbon, heat_style, micro_bar, push_metric_line, push_piece, rate_pieces};
+use parts::{
+    Piece, core_ribbon, gauge_text, heat_style, micro_bar, push_metric_line, push_piece,
+    rate_pieces,
+};
 
 /// The metrics one header names (the dispatch per framework).
 #[allow(clippy::too_many_arguments)]
@@ -90,15 +100,12 @@ fn hadal(
         };
         let _ = push_piece(&mut first, &sep, cols);
     }
+    // The gauges' values speak the shared precision language
+    // (gauge_text): the integer percent, or under --precision the
+    // one-decimal share and the SI byte pair on the byte gauges.
     let cpu_val = host
         .cpu_pct
-        .map(|p| {
-            if precision {
-                format!(" {p:.1}%")
-            } else {
-                format!(" {p:.0}%")
-            }
-        })
+        .map(|p| format!(" {}", gauge_text(p, None, precision)))
         .unwrap_or_else(|| " -".to_string());
     {
         let label = Piece {
@@ -117,18 +124,7 @@ fn hadal(
     }
     let mem_val = host
         .mem_pct
-        .map(|p| {
-            if precision {
-                let (used, total) = host.mem_bytes.unwrap_or((0, 0));
-                format!(
-                    " {}/{}",
-                    crate::util::fmt_si_bytes(used),
-                    crate::util::fmt_si_bytes(total)
-                )
-            } else {
-                format!(" {p:.0}%")
-            }
-        })
+        .map(|p| format!(" {}", gauge_text(p, host.mem_bytes, precision)))
         .unwrap_or_else(|| " -".to_string());
     {
         let sep = Piece {
@@ -152,18 +148,7 @@ fn hadal(
     }
     let swap_val = host
         .swap_pct
-        .map(|p| {
-            if precision {
-                let (used, total) = host.swap_bytes.unwrap_or((0, 0));
-                format!(
-                    "{}/{}",
-                    crate::util::fmt_si_bytes(used),
-                    crate::util::fmt_si_bytes(total)
-                )
-            } else {
-                format!("{p:.0}%")
-            }
-        })
+        .map(|p| gauge_text(p, host.swap_bytes, precision))
         .unwrap_or_else(|| "-".to_string());
     {
         let sep = Piece {
@@ -284,10 +269,11 @@ fn orrery(
         arcs.push(' ', 0);
     }
     arc_gauge(&mut arcs, host.mem_pct.unwrap_or(0.0), st);
-    // Row 2: the labels under the arcs.
+    // Row 2: the labels under the arcs (the one-decimal shares
+    // under --precision - the lane every builder speaks).
     let mut labels = Line::new();
     let cpu = match host.cpu_pct {
-        Some(p) => format!("cpu {p:.0}%"),
+        Some(p) => format!("cpu {}", gauge_text(p, None, precision)),
         None => "cpu -".to_string(),
     };
     labels.push_str(
@@ -298,7 +284,7 @@ fn orrery(
         labels.push(' ', 0);
     }
     let mem = match host.mem_pct {
-        Some(p) => format!("mem {p:.0}%"),
+        Some(p) => format!("mem {}", gauge_text(p, None, precision)),
         None => "mem -".to_string(),
     };
     labels.push_str(
@@ -357,8 +343,8 @@ fn orrery(
 fn vellum(
     title: &str,
     host: &HostStats,
-    ticks: &TickStats,
-    interval_secs: f64,
+    _ticks: &TickStats,
+    _interval_secs: f64,
     cols: usize,
     st: &Styles,
     precision: bool,
@@ -380,36 +366,40 @@ fn vellum(
         }
     }
     // The hairline gauges: an 8-cell heavy-hairline fill over the
-    // light baseline. No block bars (the vellum charter).
+    // light baseline. No block bars (the vellum charter). The value
+    // under --precision: the one-decimal share, and on the byte
+    // gauges the SI byte pair (the same exact counters every other
+    // framework's precision lane carries).
     let mut gauges = Line::new();
-    let hair = |label: &str, pct: Option<f64>, hot: f64, gauges: &mut Line| {
-        let label_piece = Piece {
-            text: format!("{label} "),
-            style: st.dim,
-        };
-        let _ = push_piece(gauges, &label_piece, cols);
-        if let Some(p) = pct {
-            let filled = (p / 100.0 * 8.0).round().clamp(0.0, 8.0) as usize;
-            for _ in 0..filled {
-                gauges.push('\u{2501}', st.accent);
-            }
-            for _ in 0..8 - filled {
-                gauges.push('\u{2500}', st.dim);
-            }
-            let value = Piece {
-                text: format!(" {p:.0}%"),
-                style: heat_style(heat(p, hot), st),
-            };
-            let _ = push_piece(gauges, &value, cols);
-        } else {
-            let value = Piece {
-                text: " -".to_string(),
+    let hair =
+        |label: &str, pct: Option<f64>, bytes: Option<(u64, u64)>, hot: f64, gauges: &mut Line| {
+            let label_piece = Piece {
+                text: format!("{label} "),
                 style: st.dim,
             };
-            let _ = push_piece(gauges, &value, cols);
-        }
-    };
-    hair("cpu", host.cpu_pct, HEAT_HOT_CPU, &mut gauges);
+            let _ = push_piece(gauges, &label_piece, cols);
+            if let Some(p) = pct {
+                let filled = (p / 100.0 * 8.0).round().clamp(0.0, 8.0) as usize;
+                for _ in 0..filled {
+                    gauges.push('\u{2501}', st.accent);
+                }
+                for _ in 0..8 - filled {
+                    gauges.push('\u{2500}', st.dim);
+                }
+                let value = Piece {
+                    text: format!(" {}", gauge_text(p, bytes, precision)),
+                    style: heat_style(heat(p, hot), st),
+                };
+                let _ = push_piece(gauges, &value, cols);
+            } else {
+                let value = Piece {
+                    text: " -".to_string(),
+                    style: st.dim,
+                };
+                let _ = push_piece(gauges, &value, cols);
+            }
+        };
+    hair("cpu", host.cpu_pct, None, HEAT_HOT_CPU, &mut gauges);
     {
         let sep = Piece {
             text: " · ".to_string(),
@@ -417,16 +407,27 @@ fn vellum(
         };
         let _ = push_piece(&mut gauges, &sep, cols);
     }
-    hair("mem", host.mem_pct, HEAT_HOT_MEM, &mut gauges);
+    hair(
+        "mem",
+        host.mem_pct,
+        host.mem_bytes,
+        HEAT_HOT_MEM,
+        &mut gauges,
+    );
     if host.swap_pct.is_some() {
         let sep = Piece {
             text: " · ".to_string(),
             style: st.dim,
         };
         let _ = push_piece(&mut gauges, &sep, cols);
-        hair("swap", host.swap_pct, HEAT_HOT_MEM, &mut gauges);
+        hair(
+            "swap",
+            host.swap_pct,
+            host.swap_bytes,
+            HEAT_HOT_MEM,
+            &mut gauges,
+        );
     }
-    let _ = (ticks, interval_secs, precision); // the uniform builder shape
     vec![masthead.truncate_cells(cols), gauges.truncate_cells(cols)]
 }
 

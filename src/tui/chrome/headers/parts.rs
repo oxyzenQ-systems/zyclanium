@@ -85,6 +85,27 @@ pub(super) fn core_ribbon(line: &mut Line, host: &HostStats, st: &Styles) {
     let _ = push_piece(line, &piece, usize::MAX);
 }
 
+/// A gauge's value text, the one precision language every builder
+/// speaks: the integer percent by default; under --precision the
+/// one-decimal share - or, on a byte gauge (mem, swap) whose byte
+/// read answered with a real total, the SI byte pair used/total (a
+/// zero total is no read - the sampler's law: a host without swap
+/// never wears a fabricated 0B/0B).
+pub(super) fn gauge_text(pct: f64, bytes: Option<(u64, u64)>, precision: bool) -> String {
+    if precision && let Some((used, total)) = bytes.filter(|(_, total)| *total > 0) {
+        return format!(
+            "{}/{}",
+            crate::util::fmt_si_bytes(used),
+            crate::util::fmt_si_bytes(total)
+        );
+    }
+    if precision {
+        format!("{pct:.1}%")
+    } else {
+        format!("{pct:.0}%")
+    }
+}
+
 /// The rates line's pieces: the page count rate, the block byte
 /// rate (SI), the loss certificate. The default lane divides by the
 /// tick's length (a true per-second rate); the precision lane
@@ -160,43 +181,15 @@ pub(super) fn push_metric_line(
     precision: bool,
 ) {
     let cpu = match host.cpu_pct {
-        Some(p) => {
-            if precision {
-                format!("cpu {p:.1}%")
-            } else {
-                format!("cpu {p:.0}%")
-            }
-        }
+        Some(p) => format!("cpu {}", gauge_text(p, None, precision)),
         None => "cpu -".to_string(),
     };
     let mem = match host.mem_pct {
-        Some(p) => {
-            if precision {
-                let (used, total) = host.mem_bytes.unwrap_or((0, 0));
-                format!(
-                    "mem {}/{}",
-                    crate::util::fmt_si_bytes(used),
-                    crate::util::fmt_si_bytes(total)
-                )
-            } else {
-                format!("mem {p:.0}%")
-            }
-        }
+        Some(p) => format!("mem {}", gauge_text(p, host.mem_bytes, precision)),
         None => "mem -".to_string(),
     };
     let swap = match host.swap_pct {
-        Some(p) => {
-            if precision {
-                let (used, total) = host.swap_bytes.unwrap_or((0, 0));
-                format!(
-                    "swap {}/{}",
-                    crate::util::fmt_si_bytes(used),
-                    crate::util::fmt_si_bytes(total)
-                )
-            } else {
-                format!("swap {p:.0}%")
-            }
-        }
+        Some(p) => format!("swap {}", gauge_text(p, host.swap_bytes, precision)),
         None => "swap -".to_string(),
     };
     let mut pieces = vec![

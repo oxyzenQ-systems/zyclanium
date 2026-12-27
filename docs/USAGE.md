@@ -55,7 +55,7 @@ print the same block.
 | --force-color MODE | rgb256, oklab (default), legacy | live |
 | --reset-terminal | - | live: the emergency 5-layer recovery |
 | --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup, list-available-cgroups) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
-| --precision | off | live: the interactive viewport renders the tick's exact counts on the rates row - the unit names its window: pages/s at the 1 s cadence, pages/Ns at --realtime N (a three-second total is never labelled per-second) - and the one-decimal gauges (SI byte pairs on the mem/swap gauges, one-decimal CPU); pty-proven live by the capture battery at both cadences |
+| --precision | off | live: the interactive viewport renders the tick's exact counts on the rates row - the unit names its window: pages/s at the 1 s cadence, pages/Ns at --realtime N (a three-second total is never labelled per-second) - and the one-decimal gauges (SI byte pairs on the mem/swap gauges, one-decimal CPU), in every framework's head: oQs's bar strata, spaceship's labels, focus's hairline gauges, cyberblade's compact line, oQs-2's bars; a host with no swap dashes the swap gauge, never a 0B/0B; pty-proven live by the capture battery at both cadences and across the five heads |
 | --theme-colors NAME | 8 names, oQs default | parsed + validated |
 | --theme-framework NAME | 5 names, oQs default | parsed + validated |
 

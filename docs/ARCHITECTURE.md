@@ -263,7 +263,9 @@ the render stack, all in-tree, no crossterm/ratatui:
 - src/tui/stats.rs - the host sampler: pure parsers over
   /proc/stat, /proc/meminfo, /proc/loadavg and /proc/uptime (the
   CPU gauge is a
-  real interval delta, the first sample dashes out) plus the
+  real interval delta - the first sample dashes the cpu gauges
+  out while its mem/swap, load, runqueue and uptime reads are
+  real, and ride the session's frame 0) plus the
   kernel.sched_schedstats knob's state (the WAIT verdict's
   source);
 - src/theme/framework.rs - the five frames: oQs (hadal), spaceship
@@ -299,7 +301,11 @@ host with no v2 tree (an id live nowhere names the fix). both
 render through the tree renderer, non-interactive. the
 interactive viewport rides src/tui/session.rs on a terminal: the
 first tick runs before the first frame (a full redraw over the
-cleared alternate screen), keys are waited for between ticks (a
+cleared alternate screen) and the host sampler's first read rides
+with it - the no-interval gauges (the mem/swap byte pairs, load,
+runqueue, uptime) are real on frame 0, only the delta gauges (cpu,
+the per-core ribbon) dash until the first tick - keys are waited
+for between ticks (a
 key paints the moment it lands; t cycles the palette, arrows
 pan/scroll, q quits), a resize or a resume clears and repaints
 whole; a pipe keeps the one-shot render.

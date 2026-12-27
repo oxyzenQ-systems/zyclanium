@@ -174,7 +174,10 @@ frames back):
   hidden, raw mode (echo and line buffering off, ISIG kept), the
   clear, the signal handlers. frame 0 is a full redraw over that
   clean slate, never a diff against the shell prompt that was
-  there. the chrome: a header of host gauges (cpu, mem, load,
+  there, and the host sampler's first read precedes it: the
+  no-interval gauges (mem/swap, load, runqueue, uptime) are real
+  on frame 0, only the delta gauges (cpu, the cores) dash until
+  the first tick. the chrome: a header of host gauges (cpu, mem, load,
   runqueue, the page-alloc and block-io rates, the loss line;
   spaceship wears bar gauges, oQs-2 wears the btop-style gauge
   stack - per-core pipe gauges in columns, mem/swap bars with

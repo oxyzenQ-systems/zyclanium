@@ -148,7 +148,10 @@ and all five framework layouts render and are unit-pinned;
 passes (dead targets refuse loudly), `list-available-cgroups`
 lists the host's cgroup v2 tree. the interactive terminal loop
 runs on a TTY: the alternate screen is entered and cleared before
-frame 0, raw mode keeps Ctrl-C and Ctrl-Z working (q quits with
+frame 0, the first tick and the host sampler's first read precede
+it (the gauges are real on the first frame - only the cpu deltas
+dash until the first tick), raw mode keeps Ctrl-C and Ctrl-Z
+working (q quits with
 0; Ctrl-C, SIGTERM, SIGHUP leave with 128 + signal), the shell's
 screen and termios come back on every exit path (a panic or a
 second signal included), a second session on the same terminal is

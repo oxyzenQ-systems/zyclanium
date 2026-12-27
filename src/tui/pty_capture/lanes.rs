@@ -6,16 +6,29 @@
 //! assertion changed): the --precision lane and the fifth
 //! framework, each the real session loop proven on a pty.
 
+use std::time::{Duration, Instant};
+
 use super::harness::{Pty, opened, quit, the_first_frame};
+
+/// True once the MEM gauge's own line wears an SI byte pair
+/// (used/total). The check is line-bound on purpose: the whole
+/// screen's text also carries "2097152B/s" on the rates row, which
+/// satisfied the older whole-screen check with no mem pair on the
+/// gauge at all (a false positive, night-caffeine-1).
+fn mem_pair_line(text: &str) -> bool {
+    text.lines().any(|line| {
+        line.contains("MEM ") && ["GB/", "MB/", "KB/"].iter().any(|unit| line.contains(unit))
+    })
+}
 
 /// The precision lane, live on the pty (night-kafe-1): --precision
 /// rides the real loop, and the header answers with the exact
 /// counters - the estate's pinned rates byte-exact ("pg 7 pages/s",
 /// "io 2097152B/s", never a rounded per-second rate), the mem gauge
 /// with the SI byte pair from the REAL /proc/meminfo (the sampler's
-/// first read; no delta needed for bytes, so this lands within the
-/// first tick). This is the proof the exact-counter header is a
-/// rendered truth, not a help-page promise.
+/// first read rides frame 0; no delta is needed for bytes). This is
+/// the proof the exact-counter header is a rendered truth, not a
+/// help-page promise.
 #[test]
 fn the_precision_lane_paints_exact_counters_live() {
     if cfg!(miri) {
@@ -32,8 +45,7 @@ fn the_precision_lane_paints_exact_counters_live() {
         exact,
         "the exact rates ride the header (never a rounded rate)",
     );
-    let mem_pair = pty
-        .wait_until(&|p: &Pty| p.screen.text().contains("MEM ") && p.screen.text().contains("B/"));
+    let mem_pair = pty.wait_until(&|p: &Pty| mem_pair_line(&p.screen.text()));
     pty.checked(
         mem_pair,
         "the mem gauge wears the real /proc SI byte pair (used/total)",
@@ -43,6 +55,32 @@ fn the_precision_lane_paints_exact_counters_live() {
         !pty.screen.out_of_bounds,
         "nothing was painted past the screen",
     );
+    let _ = std::fs::remove_dir_all(runtime);
+}
+
+/// Frame 0 opens on the host's REAL no-interval gauges
+/// (night-caffeine-1): the sampler's first read precedes the first
+/// frame, so the mem SI pair is on screen at the first frame, not a
+/// tick later. The three-second cadence makes the law sharp: the
+/// pair lands within a second, two full seconds before the first
+/// tick could paint it (the old loop sampled at the first tick, so
+/// a --realtime N session opened with N seconds of dashes).
+#[test]
+fn the_first_frame_opens_on_the_hosts_real_gauges() {
+    if cfg!(miri) {
+        return;
+    }
+    let (mut pty, runtime) = opened("frame0-host");
+    let mut child = pty.spawn("tui_precision_slow", &runtime);
+    let start = Instant::now();
+    the_first_frame(&mut pty);
+    let paired = pty.wait_until(&|p: &Pty| mem_pair_line(&p.screen.text()));
+    pty.checked(paired, "the mem gauge wears the real /proc SI byte pair");
+    pty.checked(
+        start.elapsed() < Duration::from_secs(1),
+        "the pair rides frame 0, never the first tick",
+    );
+    quit(&mut pty, &mut child);
     let _ = std::fs::remove_dir_all(runtime);
 }
 

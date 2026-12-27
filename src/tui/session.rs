@@ -5,8 +5,10 @@
 //! lifecycle belongs to the terminal layer (crate::terminal::
 //! lifecycle enters before the loop and leaves on every exit
 //! path); the loop owns the cadence:
-//!   - the first tick runs BEFORE the first frame: the session
-//!     opens on real data;
+//!   - the first tick and the host sampler's first read run
+//!     BEFORE the first frame: the session opens on real data
+//!     (the no-interval gauges ride frame 0; only the deltas -
+//!     cpu, the cores - dash until the first tick);
 //!   - frame 0 is a FULL emit over the cleared alternate screen
 //!     (never a diff against a shell prompt the grid never saw);
 //!   - keys are waited for with poll(2) between ticks - a key
@@ -185,11 +187,13 @@ fn drive(
     let mut grid = DiffGrid::new(rows, cols);
     let mut keys = KeyReader::new();
     // The host sampler (the header's gauges): the CPU gauge needs
-    // the previous sample, so it lives with the loop; the first
-    // rendered frame samples (its CPU gauge answers the honest
-    // dash - no interval yet).
+    // the previous sample, so it lives with the loop. The first
+    // read rides frame 0 (night-caffeine-1): the no-interval
+    // gauges - the byte pairs, load, runqueue, uptime - are real
+    // from the first frame; only the deltas (CPU, the cores) dash
+    // until the first tick's interval.
     let mut sampler = Sampler::new();
-    let mut host = HostStats::default();
+    let mut host = sampler.sample();
     // The spire's telemetry ring (cyberblade's right panel): an
     // in-memory push per tick, dead with the session (the
     // no-history law: nothing touches the disk).

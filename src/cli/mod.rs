@@ -53,8 +53,10 @@ pub struct Cli {
     /// row compares the running image against (lowercase hex).
     pub expect_b3: Option<String>,
     /// --precision: the interactive viewport renders the exact
-    /// counters (SI bytes, exact rates) instead of the default
-    /// percentages. No effect outside the realtime lane.
+    /// tick counts (the rates row names its window: pages/s at the
+    /// 1 s cadence, pages/Ns at --realtime N) and the one-decimal
+    /// gauges (SI byte pairs) instead of the rounded defaults. No
+    /// effect outside the realtime lane.
     pub precision: bool,
     /// --theme-colors (default oQs).
     pub theme_colors: String,

@@ -46,6 +46,32 @@ fn the_precision_lane_paints_exact_counters_live() {
     let _ = std::fs::remove_dir_all(runtime);
 }
 
+/// The precision lane at a longer cadence, live on the pty
+/// (night-caffeine-1): the same real loop with a three-second tick
+/// (--realtime 3's seat) prints the tick's exact count and NAMES
+/// its window - "pg 7 pages/3s", "io 2097152B/3s" - never a
+/// per-second unit over a three-second total.
+#[test]
+fn the_precision_lane_names_a_slow_cadences_window_live() {
+    if cfg!(miri) {
+        return;
+    }
+    let (mut pty, runtime) = opened("precision-slow");
+    let mut child = pty.spawn("tui_precision_slow", &runtime);
+    the_first_frame(&mut pty);
+    let named = pty.wait_until(&|p: &Pty| {
+        let text = p.screen.text();
+        text.contains("pg 7 pages/3s") && text.contains("io 2097152B/3s")
+    });
+    pty.checked(named, "the three-second tick names its window");
+    pty.checked(
+        !pty.screen.text().contains("pages/s"),
+        "no per-second unit over a three-second total",
+    );
+    quit(&mut pty, &mut child);
+    let _ = std::fs::remove_dir_all(runtime);
+}
+
 /// The fifth framework (tubruk, night-kafe-1), live on the pty: f
 /// cycled four times wears oQs-2 - the btop-style head (the
 /// per-core pipe gauges, the mem/swap bars, the tasks/load/uptime

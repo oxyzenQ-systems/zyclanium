@@ -402,19 +402,36 @@ pub(super) fn synthetic() -> SessionTick {
 /// number n. The exit is always process::exit - the libtest
 /// summary never lands on the captured terminal.
 pub(super) fn probe_run(mut tick: impl FnMut(u64) -> SessionTick, refusal_code: i32) -> ! {
-    run_probe(false, &mut tick, refusal_code)
+    run_probe(false, Duration::from_secs(1), &mut tick, refusal_code)
 }
 
 /// The precision twin: the same real loop with --precision on
 /// (the exact-counter header - the battery's precision lane; the
 /// host gauges still come from the real /proc sampler).
 pub(super) fn probe_run_precise(mut tick: impl FnMut(u64) -> SessionTick, refusal_code: i32) -> ! {
-    run_probe(true, &mut tick, refusal_code)
+    run_probe(true, Duration::from_secs(1), &mut tick, refusal_code)
 }
 
-/// The body both probe runners share: mount, run the real loop,
-/// leave through process::exit with the session's code.
-fn run_probe(precision: bool, tick: &mut dyn FnMut(u64) -> SessionTick, refusal_code: i32) -> ! {
+/// The precision lane at a longer cadence (--realtime N, N > 1):
+/// the same real loop, its tick `cadence` long - the rates row must
+/// name that window, never a per-second unit over an N-second total.
+pub(super) fn probe_run_precise_at(
+    cadence: Duration,
+    mut tick: impl FnMut(u64) -> SessionTick,
+    refusal_code: i32,
+) -> ! {
+    run_probe(true, cadence, &mut tick, refusal_code)
+}
+
+/// The body every probe runner shares: mount, run the real loop at
+/// the given cadence, leave through process::exit with the
+/// session's code.
+fn run_probe(
+    precision: bool,
+    cadence: Duration,
+    tick: &mut dyn FnMut(u64) -> SessionTick,
+    refusal_code: i32,
+) -> ! {
     mount_stdout();
     let options = TuiOptions {
         depth: 6,
@@ -422,7 +439,7 @@ fn run_probe(precision: bool, tick: &mut dyn FnMut(u64) -> SessionTick, refusal_
         framework: "oQs".to_string(),
         palette: "oQs".to_string(),
         color: None, // mono: the byte assertions stay deterministic
-        tick: Duration::from_secs(1),
+        tick: cadence,
     };
     let mut number = 0;
     let code = match crate::tui::session::run_interactive(&options, || {

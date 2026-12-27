@@ -320,8 +320,8 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
     ),
     (
         "--precision",
-        "The interactive viewport renders exact counters: SI bytes",
-        Some("and exact rates instead of the default percentages"),
+        "The live viewport renders exact tick counts (the rates",
+        Some("name their window) and one-decimal gauges: SI byte pairs"),
     ),
     (
         "--theme-colors NAME",

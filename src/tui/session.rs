@@ -97,8 +97,9 @@ pub struct TuiOptions {
     /// The color pipeline the ladder chose (None = mono: NO_COLOR,
     /// --no-color, or a dumb pipe - the ramp registers nothing).
     pub color: Option<ColorMode>,
-    /// --precision: the exact-counter header (SI bytes, exact
-    /// rates) instead of the default percentages.
+    /// --precision: the exact-counter header (SI byte pairs; the
+    /// tick's exact rates, their window named) instead of the
+    /// default percentages.
     pub precision: bool,
     pub tick: Duration,
 }

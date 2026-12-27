@@ -86,10 +86,15 @@ pub(super) fn core_ribbon(line: &mut Line, host: &HostStats, st: &Styles) {
 }
 
 /// The rates line's pieces: the page count rate, the block byte
-/// rate (SI), the loss certificate.
+/// rate (SI), the loss certificate. The default lane divides by the
+/// tick's length (a true per-second rate); the precision lane
+/// prints the tick's exact count, and an exact count names its
+/// window - "pages/s" at the one-second cadence, "pages/3s" at a
+/// three-second one (a three-second total is not a per-second
+/// rate, and the unit must not claim it).
 pub(super) fn rate_pieces(ticks: &TickStats, interval_secs: f64, precision: bool) -> Vec<Piece> {
     let page = if interval_secs > 0.0 && precision {
-        format!("pg {} pages/s", ticks.page_pages)
+        format!("pg {} pages/{}", ticks.page_pages, window(interval_secs))
     } else if interval_secs > 0.0 {
         format!(
             "pg {}/s",
@@ -99,7 +104,7 @@ pub(super) fn rate_pieces(ticks: &TickStats, interval_secs: f64, precision: bool
         "pg 0/s".to_string()
     };
     let io = if interval_secs > 0.0 && precision {
-        format!("io {}B/s", ticks.block_bytes)
+        format!("io {}B/{}", ticks.block_bytes, window(interval_secs))
     } else if interval_secs > 0.0 {
         format!(
             "io {}/s",
@@ -128,6 +133,18 @@ pub(super) fn rate_pieces(ticks: &TickStats, interval_secs: f64, precision: bool
             },
         },
     ]
+}
+
+/// The window an exact count covers: the per-second shape ("s")
+/// at the one-second cadence, else the tick's own seconds ("3s").
+fn window(interval_secs: f64) -> String {
+    if interval_secs == 1.0 {
+        "s".to_string()
+    } else if interval_secs.fract() == 0.0 {
+        format!("{interval_secs:.0}s")
+    } else {
+        format!("{interval_secs:.1}s")
+    }
 }
 
 /// The generic metric run (cpu, mem, swap, load, rq, pg, io,

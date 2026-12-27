@@ -91,6 +91,29 @@ fn hadal_precision_carries_the_exact_counters() {
     assert!(two.contains("io 3400000B/s"), "{two:?}");
 }
 
+/// A longer cadence names its window: a three-second tick prints
+/// its exact count as "pages/3s" (a three-second total is not a
+/// per-second rate), while the default lane keeps the true
+/// per-second division. Both heads carry the law (hadal, tubruk).
+#[test]
+fn precision_rates_name_the_tick_window() {
+    let lines = hadal("zyclanium", &host(), &ticks(), 3.0, 160, &st(), true);
+    let two = lines[1].text();
+    assert!(two.contains("pg 3 pages/3s"), "{two:?}");
+    assert!(two.contains("io 3400000B/3s"), "{two:?}");
+    let plain = hadal("zyclanium", &host(), &ticks(), 3.0, 160, &st(), false);
+    let two = plain[1].text();
+    assert!(two.contains("pg 1/s"), "the default lane divides: {two:?}");
+    assert!(two.contains("io 1.1MB/s"), "{two:?}");
+
+    let mut h = host();
+    h.per_core = vec![50.0, 0.0];
+    let lines = tubruk(&h, &ticks(), 3.0, 160, &st(), true);
+    let rates = lines[4].text();
+    assert!(rates.contains("pg 3 pages/3s"), "{rates:?}");
+    assert!(rates.contains("io 3400000B/3s"), "{rates:?}");
+}
+
 /// The orrery wears four rows: the arcs, the labels, the
 /// satellites, the orbit dots. The arcs fill from the left.
 #[test]

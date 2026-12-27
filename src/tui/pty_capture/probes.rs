@@ -17,7 +17,8 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::harness::{
-    CEILING, JOB_PID, PROBE, SHELL, mount_stdout, probe_is, probe_run, probe_run_precise, synthetic,
+    CEILING, JOB_PID, PROBE, SHELL, mount_stdout, probe_is, probe_run, probe_run_precise,
+    probe_run_precise_at, synthetic,
 };
 use crate::terminal::lifecycle::Session;
 use crate::tui::session::SessionTick;
@@ -98,19 +99,29 @@ fn probe_tui() {
 #[test]
 fn probe_tui_precision() {
     if probe_is("tui_precision") {
-        probe_run_precise(
-            |_| {
-                let mut tick = synthetic();
-                tick.stats = TickStats {
-                    page_pages: 7,
-                    block_bytes: 2 * 1024 * 1024,
-                    ..TickStats::default()
-                };
-                tick
-            },
-            1,
-        );
+        probe_run_precise(|_| pinned_rates(), 1);
     }
+}
+
+/// The precision session at a three-second cadence (--realtime 3):
+/// the same pinned counters over a longer tick - the header must
+/// name the window ("pages/3s"), never a per-second unit.
+#[test]
+fn probe_tui_precision_slow() {
+    if probe_is("tui_precision_slow") {
+        probe_run_precise_at(Duration::from_secs(3), |_| pinned_rates(), 1);
+    }
+}
+
+/// The synthetic estate with the precision lane's pinned counters.
+fn pinned_rates() -> SessionTick {
+    let mut tick = synthetic();
+    tick.stats = TickStats {
+        page_pages: 7,
+        block_bytes: 2 * 1024 * 1024,
+        ..TickStats::default()
+    };
+    tick
 }
 
 /// Tick 2 never answers (30s): the loop sits wedged inside it.

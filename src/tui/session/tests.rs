@@ -59,25 +59,25 @@ fn frame<'a>(state: &'a TuiState, tree: &'a TreeNode, palette: &'a str) -> TickR
 #[test]
 fn the_locked_keys_do_exactly_that() {
     let mut s = state(24);
-    assert!(apply_key(Key::Quit, &mut s, 100), "q quits");
-    assert!(!apply_key(Key::Theme, &mut s, 100));
+    assert!(apply_key(Key::Quit, &mut s, 100, 22), "q quits");
+    assert!(!apply_key(Key::Theme, &mut s, 100, 22));
     assert_eq!(s.palette_index, 1, "t cycles the palette");
-    assert!(!apply_key(Key::Framework, &mut s, 100));
+    assert!(!apply_key(Key::Framework, &mut s, 100, 22));
     assert_eq!(s.framework(), "spaceship", "f cycles the framework");
     let before = s.scroll;
-    apply_key(Key::Down, &mut s, 100);
+    apply_key(Key::Down, &mut s, 100, 22);
     assert_eq!(s.scroll, before + 1, "down scrolls");
-    apply_key(Key::Up, &mut s, 100);
+    apply_key(Key::Up, &mut s, 100, 22);
     assert_eq!(s.scroll, before, "up scrolls back");
-    assert!(!apply_key(Key::Help, &mut s, 100));
+    assert!(!apply_key(Key::Help, &mut s, 100, 22));
     assert!(s.help_open, "h opens the help");
-    assert!(!apply_key(Key::Help, &mut s, 100));
+    assert!(!apply_key(Key::Help, &mut s, 100, 22));
     assert!(!s.help_open, "h again closes it");
-    apply_key(Key::Help, &mut s, 100);
-    assert!(!apply_key(Key::CloseHelp, &mut s, 100));
+    apply_key(Key::Help, &mut s, 100, 22);
+    assert!(!apply_key(Key::CloseHelp, &mut s, 100, 22));
     assert!(!s.help_open, "c closes the open help");
     // c on a closed help is ignored (no toggle, no state).
-    assert!(!apply_key(Key::CloseHelp, &mut s, 100));
+    assert!(!apply_key(Key::CloseHelp, &mut s, 100, 22));
     assert!(!s.help_open, "c on a closed help stays closed");
 }
 
@@ -110,7 +110,7 @@ fn the_frame_and_body_compose() {
     let mut grid = DiffGrid::new(24, 80);
     let s = state(24);
     let tree = TreeNode::leaf(1, "p", 1.0);
-    let out = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
+    let (out, _) = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
     assert!(!out.is_empty(), "the first frame paints");
     assert!(
         grid.painted_row(0).contains("CPU "),
@@ -129,6 +129,51 @@ fn the_frame_and_body_compose() {
     );
 }
 
+/// The scroll window is the body's real viewport (night-cosmic-engine):
+/// the loop clamps with the data-row budget the render measured - the
+/// cosmic's real height, the view's own header line included - and the
+/// tree's data length counts the root's own row, so Down to the bottom
+/// lands on the tree's LAST row (proc150). The guessed rows-minus-two
+/// viewport and the children-only data length left the tail two rows
+/// short: proc149/proc150 were unreachable on oQs at 80x24.
+#[test]
+fn the_scroll_window_rides_the_real_body_budget() {
+    let mut root = TreeNode::leaf(1, "PIDONE-ROOT", 0.0);
+    for i in 1..=150u32 {
+        root.children
+            .push(TreeNode::leaf(i, &format!("proc{i}"), 1.0));
+    }
+    let s = state(24); // 80 cols; oQs is the opening framework
+    let mut grid = DiffGrid::new(24, 80);
+    let (_, budget) = render_tick(&mut grid, &frame(&s, &root, "oQs"));
+    let total = tree_row_total(&root, 6);
+    assert_eq!(total, 151, "the root's own row rides the data length");
+    let mut s2 = state(24);
+    for _ in 0..200 {
+        apply_key(Key::Down, &mut s2, total, budget);
+    }
+    assert_eq!(
+        s2.scroll,
+        total - budget,
+        "the window floors at the data's tail"
+    );
+    // A fresh grid paints whole (the diff on the first grid would
+    // emit only the changed cells): the tree's tail row must be ON
+    // the screen.
+    let mut grid2 = DiffGrid::new(24, 80);
+    let _ = render_tick(&mut grid2, &frame(&s2, &root, "oQs"));
+    assert!(
+        grid2.painted_row(22).contains("proc150"),
+        "the tree's last row is reachable: {:?}",
+        grid2.painted_row(22)
+    );
+    assert!(
+        grid2.painted_row(3).contains("proc131"),
+        "the window shows the tail's own head: {:?}",
+        grid2.painted_row(3)
+    );
+}
+
 /// The idle law through the full loop render: the same tick
 /// twice emits nothing the second time.
 #[test]
@@ -137,7 +182,7 @@ fn a_repeated_tick_is_idle() {
     let s = state(24);
     let tree = TreeNode::leaf(1, "p", 1.0);
     let _ = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
-    let second = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
+    let (second, _) = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
     assert_eq!(
         second, "",
         "identical data through the same frame: zero emit"
@@ -155,8 +200,8 @@ fn the_palette_cycle_shows_in_the_footer() {
     let mut s = TuiState::new(24, 120);
     let tree = TreeNode::leaf(1, "p", 1.0);
     let _ = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
-    apply_key(Key::Theme, &mut s, 1);
-    let out = render_tick(&mut grid, &frame(&s, &tree, "nightrunner"));
+    apply_key(Key::Theme, &mut s, 1, 22);
+    let (out, _) = render_tick(&mut grid, &frame(&s, &tree, "nightrunner"));
     assert!(
         grid.painted_row(23).contains("theme nightrunner"),
         "the footer wears the cycled name: {:?}",
@@ -176,7 +221,7 @@ fn the_five_frameworks_paint_pairwise_distinct_frames() {
         for framework in ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"] {
             let mut grid = DiffGrid::new(rows, cols);
             let s = state(rows);
-            let out = render_tick(
+            let (out, _) = render_tick(
                 &mut grid,
                 &TickRender {
                     state: &s,

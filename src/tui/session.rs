@@ -33,7 +33,7 @@ use std::time::{Duration, Instant};
 use super::TuiState;
 use super::render::DiffGrid;
 use super::stats::{HostStats, Sampler, TickStats};
-use super::view_tree::{TreeCol, TreeNode, paint_tree};
+use super::view_tree::{TreeCol, TreeNode, paint_tree, tree_row_total};
 use crate::cli::{Cli, ColorMode};
 use crate::error::Result;
 use crate::terminal::{self, Key, KeyReader, Ready};
@@ -59,8 +59,11 @@ pub enum View {
 }
 
 /// One key's effect on the state (pure; the loop calls this per
-/// decoded key). Returns true when the loop should QUIT.
-pub fn apply_key(key: Key, state: &mut TuiState, data_len: usize) -> bool {
+/// decoded key). `data_len` is the current view's data length (the
+/// table's row count, or the tree's visible row total), and
+/// `viewport_rows` the body's data-row budget the last render
+/// measured. Returns true when the loop should QUIT.
+pub fn apply_key(key: Key, state: &mut TuiState, data_len: usize, viewport_rows: usize) -> bool {
     match key {
         Key::Quit => return true,
         Key::Theme => {
@@ -70,7 +73,7 @@ pub fn apply_key(key: Key, state: &mut TuiState, data_len: usize) -> bool {
             let _ = state.cycle_framework(); // the framework rides the next paint
         }
         Key::Up => state.scroll_up(),
-        Key::Down => state.scroll_down(data_len, body_rows(state.rows)),
+        Key::Down => state.scroll_down(data_len, viewport_rows),
         Key::Help => {
             // h toggles: the same key opens and closes the overlay.
             state.help_open = !state.help_open;
@@ -83,8 +86,10 @@ pub fn apply_key(key: Key, state: &mut TuiState, data_len: usize) -> bool {
     false
 }
 
-/// The body's row budget: the viewport minus the cosmic (header +
-/// rule) - the scroll window means "the visible viewport".
+/// The body's row budget BEFORE the first render measures it (the
+/// viewport minus the cosmic's header and rule): the scroll window
+/// means "the visible viewport". The render's measured budget
+/// replaces this fallback after every frame.
 fn body_rows(rows: usize) -> usize {
     rows.saturating_sub(2)
 }
@@ -205,6 +210,9 @@ fn drive(
     // cells are on it yet.
     let mut full = true;
     let mut dirty = true;
+    // The body's data-row budget, measured by every render (the
+    // cosmic's real height): the scroll window's viewport.
+    let mut body_budget = body_rows(state.rows);
     loop {
         // The signals first (a signal may have landed anywhere).
         let code = terminal::signal::exit_code();
@@ -236,8 +244,17 @@ fn drive(
             // The screen is blank again: repaint every cell.
             full = true;
         }
-        let data_len = data.rows.len().max(tree_children_count(&data.tree));
-        state.clamp_scroll(data_len, body_rows(state.rows));
+        // The scroll bound is the CURRENT view's data length: the
+        // table's row count, or the tree's visible row total (the
+        // root's own row included - a data length one short made the
+        // tail rows unreachable). The clamp itself rides the render's
+        // measured budget below (night-cosmic-engine).
+        let framework_now = state.framework();
+        let data_len = if framework_now == "spaceship" {
+            data.rows.len()
+        } else {
+            tree_row_total(&data.tree, options.depth)
+        };
         // The tick when due (fixed cadence).
         let now = Instant::now();
         if now >= next_tick {
@@ -288,17 +305,21 @@ fn drive(
                     None
                 },
             };
-            let out = render_tick(&mut grid, &frame);
+            let (out, budget) = render_tick(&mut grid, &frame);
             if !out.is_empty() {
                 terminal::screen::write_raw(out.as_bytes())?;
             }
+            body_budget = budget;
+            // The window floors at the data's tail: the rows the
+            // cosmic's real height leaves room for stay reachable.
+            state.clamp_scroll(data_len, body_budget);
             dirty = false;
         }
         // The key wait: until the next tick, or a key, or a signal.
         let timeout = next_tick.saturating_duration_since(Instant::now());
         if let Ready::Key = terminal::wait_keys(timeout) {
             for key in take_keys(&mut keys)? {
-                if apply_key(key, &mut state, data_len) {
+                if apply_key(key, &mut state, data_len, body_budget) {
                     return Ok(0);
                 }
             }
@@ -329,12 +350,6 @@ fn palette_start(name: &str) -> usize {
         .unwrap_or(0)
 }
 
-/// The tree's direct-children count (the scroll bound for the
-/// tree view).
-fn tree_children_count(tree: &TreeNode) -> usize {
-    tree.children.len()
-}
-
 /// One tick's render inputs (the packed shape - the law against
 /// eight-argument functions).
 pub struct TickRender<'a> {
@@ -363,9 +378,11 @@ pub struct TickRender<'a> {
 }
 
 /// The loop's one frame render: the cosmic + the view's body, into
-/// the grid; returns the flush's bytes for stdout. Pure (no I/O) -
-/// the tests pin the layout math.
-pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
+/// the grid; returns the flush's bytes for stdout AND the body's
+/// data-row budget (the view's own header line included) - the
+/// scroll viewport the loop clamps with, the views' single source.
+/// Pure (no I/O) - the tests pin the layout math.
+pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> (String, usize) {
     // The frame painter's law: the back buffer starts blank, so
     // every cell this frame does not paint is a space - a shrunk
     // row, a shorter table or a dropped column erases its own
@@ -386,13 +403,24 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
         t.precision,
     );
     let footer = crate::tui::cosmic::footer_line(t.palette, t.host, t.ticks, t.state.cols, &styles);
-    let (body_top, _body_budget) =
+    let (body_top, _paint_budget) =
         crate::theme::framework::paint_frame(grid, t.framework, &header, Some(&footer), &styles);
     let margins =
         crate::theme::framework::body_margins(t.framework, grid.row_count(), grid.col_count());
+    let body_state = body_view(t.state, body_top, margins);
+    // The body's data-row budget: what the VIEW will paint - the
+    // tree fills the body minus the frame's reserved footer row;
+    // the table also spends its own header line. The same numbers
+    // the views subtract, so the state's scroll window and the
+    // painted window agree and the tail rows stay reachable
+    // (night-cosmic-engine).
+    let body_budget = match t.view {
+        View::Table => body_state.rows.saturating_sub(2),
+        View::Tree => body_state.rows.saturating_sub(1),
+    };
     match t.view {
         View::Table => {
-            paint_table(grid, &body_view(t.state, body_top, margins), t.rows);
+            paint_table(grid, &body_state, t.rows);
         }
         View::Tree => {
             // The hadal dressing: the oQs tree wears the depth
@@ -417,7 +445,7 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
             };
             paint_tree(
                 grid,
-                &body_view(t.state, body_top, margins),
+                &body_state,
                 t.tree,
                 t.depth,
                 TREE_COLS,
@@ -442,7 +470,7 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
     if t.help_open {
         super::overlay::paint(grid, grid.row_count(), grid.col_count(), &styles);
     }
-    grid.flush()
+    (grid.flush(), body_budget)
 }
 
 /// The state the body paints with: the cosmic's height rides

@@ -185,6 +185,13 @@ fn metrics_width(cols: &[TreeCol]) -> usize {
     cols.iter().map(|c| c.width() + 1).sum::<usize>() - 1
 }
 
+/// The tree's visible row total (the root's own row plus every
+/// visible descendant at this depth): the tree view's data length,
+/// the scroll bound's other half (a root-only tree is one row).
+pub fn tree_row_total(root: &TreeNode, depth: u8) -> usize {
+    root.visible_rows(depth)
+}
+
 /// Paint the tree view: each visible node on its own row, the
 /// depth encoded by the connector prefix (`└─`, `├─`, `│`), the
 /// depth limit from the argument (the CLI's --depth flag,

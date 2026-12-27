@@ -187,11 +187,13 @@ pub fn header_line(cols: &[Column], total: usize) -> Line {
 
 /// Paint the table view into the grid: the column header on the
 /// body's first row, the data window (top-N by the viewport
-/// height, scrolled by TuiState.scroll) below it. The caller
-/// flushes.
+/// height, scrolled by TuiState.scroll) below it. The budget is
+/// the body minus the table's OWN header line and the frame's
+/// reserved footer row - the last data row never lands on the
+/// footer (night-cosmic-engine). The caller flushes.
 pub fn paint_table(grid: &mut DiffGrid, state: &TuiState, rows: &[TableRow]) {
     let cols = columns_for(state.cols);
-    let data_budget = state.rows.saturating_sub(1);
+    let data_budget = state.rows.saturating_sub(2);
     let max_start = rows.len().saturating_sub(data_budget);
     let start = state.scroll.min(max_start);
     let end = (start + data_budget).min(rows.len());
@@ -236,27 +238,33 @@ mod tests {
         }
     }
 
-    /// Top-N follows the terminal height: 80x24 shows 23 data
-    /// rows, 300x100 shows 99, 1x1 shows none (header only).
+    /// Top-N follows the terminal height minus the table's own
+    /// reservations (its header line, the frame's footer row):
+    /// 80x24 shows 22 data rows, 300x100 shows 98, 1x1 shows none
+    /// (header only).
     #[test]
     fn top_n_is_the_viewport_height() {
         let rows: Vec<TableRow> = (0..500).map(|i| row(i, 1.0)).collect();
         let mut grid = DiffGrid::new(24, 80);
         paint_table(&mut grid, &TuiState::new(24, 80), &rows);
         let _ = grid.flush();
-        // 23 data rows painted: grid rows 1..=23 carry pids 0..=22.
+        // 22 data rows painted: grid rows 1..=22 carry pids 0..=21.
         assert!(grid.painted_row(1).contains("0"), "pid 0 on data row 1");
         assert!(
-            grid.painted_row(23).contains("22"),
-            "pid 22 on the last data row"
+            grid.painted_row(22).contains("21"),
+            "pid 21 on the last data row"
+        );
+        assert!(
+            !grid.painted_row(23).contains("22"),
+            "no data row rides past the reserved footer row"
         );
 
         let mut grid = DiffGrid::new(100, 300);
         paint_table(&mut grid, &TuiState::new(100, 300), &rows);
         let _ = grid.flush();
         assert!(
-            grid.painted_row(99).contains("98"),
-            "300x100 shows 99 data rows"
+            grid.painted_row(98).contains("97"),
+            "300x100 shows 98 data rows"
         );
     }
 
@@ -279,12 +287,12 @@ mod tests {
     fn scroll_window_shows_the_tail() {
         let rows: Vec<TableRow> = (0..100).map(|i| row(i, 1.0)).collect();
         let mut state = TuiState::new(24, 80);
-        state.scroll = 90; // clamps to 77 (100 rows - 23 budget)
+        state.scroll = 90; // clamps to 78 (100 rows - 22 budget)
         let mut grid = DiffGrid::new(24, 80);
         paint_table(&mut grid, &state, &rows);
         let _ = grid.flush();
         assert!(
-            grid.painted_row(23).contains("99"),
+            grid.painted_row(22).contains("99"),
             "the last data row shows pid 99"
         );
     }

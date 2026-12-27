@@ -237,7 +237,10 @@ the render stack, all in-tree, no crossterm/ratatui:
   stale half-glyph cannot ghost (unit + pty-pinned);
 - src/tui/view_table.rs - the tabular view (PID, CGROUP, CPU%,
   RUNTIME(ms), WAIT(ms), RSS, STATE, COMM by tier; top-N = the
-  viewport's height, the scroll window, the memory rungs; the
+  viewport's height minus its own header line and the frame's
+  reserved footer row (the last data row never lands on the
+  footer), the scroll window rides the render's measured budget, the
+  memory rungs; the
   unknowns render as `-`, never a fabricated 0);
 - src/tui/view_tree.rs - the vision tree as a tree-table (box
   connectors, the depth limit 1..=6, sideways pan, the metric
@@ -309,7 +312,11 @@ runqueue, uptime) are real on frame 0, only the delta gauges (cpu,
 the per-core ribbon) dash until the first tick - keys are waited
 for between ticks (a
 key paints the moment it lands; t cycles the palette, arrows
-pan/scroll, q quits), a resize or a resume clears and repaints
+pan/scroll - the window floors at the data's tail: the tree's
+data length counts the root's own row and the viewport is the
+budget the render measured, so the last row is always reachable
+(the guessed rows-minus-two viewport left proc149/proc150
+unreachable), q quits), a resize or a resume clears and repaints
 whole; a pipe keeps the one-shot render.
 
 list-available-cgroups (src/commands/cgroups.rs) reads the cgroup

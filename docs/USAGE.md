@@ -194,7 +194,9 @@ frames back):
   the clip (never flattened to one style).
 - keys paint the moment they land (the loop waits for keys
   between ticks, never once per tick): t cycles the palette,
-  up/down scroll, t cycles theme colors, f cycles framework,
+  up/down scroll (the window floors at the data's tail - the
+  last row is always reachable), t cycles theme colors, f cycles
+  framework,
   h opens the help overlay (c closes it), q quits (exit 0).
 - exit: q, Ctrl-C, SIGTERM, SIGHUP and SIGQUIT all leave through
   the same door - SGR reset, cursor visible, alternate screen

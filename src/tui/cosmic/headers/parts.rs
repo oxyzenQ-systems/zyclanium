@@ -8,7 +8,7 @@
 //! through the caller's styles; nothing dispatches.
 
 use crate::theme::colors::{HEAT_HOT_CPU, HEAT_HOT_MEM, Heat, heat};
-use crate::tui::chrome::Styles;
+use crate::tui::cosmic::Styles;
 use crate::tui::line::{Line, text_width};
 use crate::tui::stats::{HostStats, TickStats};
 

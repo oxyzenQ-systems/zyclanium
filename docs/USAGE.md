@@ -177,7 +177,7 @@ frames back):
   there, and the host sampler's first read precedes it: the
   no-interval gauges (mem/swap, load, runqueue, uptime) are real
   on frame 0, only the delta gauges (cpu, the cores) dash until
-  the first tick. the chrome: a header of host gauges (cpu, mem, load,
+  the first tick. the cosmic: a header of host gauges (cpu, mem, load,
   runqueue, the page-alloc and block-io rates, the loss line;
   spaceship wears bar gauges, oQs-2 wears the htop-style gauge
   stack - per-core pipe gauges in columns, mem/swap bars with

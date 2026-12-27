@@ -18,7 +18,7 @@
 
 use std::collections::VecDeque;
 
-use crate::tui::chrome::Styles;
+use crate::tui::cosmic::Styles;
 use crate::tui::line::Line;
 use crate::tui::render::DiffGrid;
 use crate::tui::stats::{HostStats, TickStats};

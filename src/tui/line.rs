@@ -195,7 +195,7 @@ impl Line {
     /// string round-trip of `fit` flattens them to one style). A
     /// wide glyph that would straddle the edge is dropped whole
     /// (never split); the row then ends one cell short. No `>`
-    /// marker: this clip is the chrome's own law - the narrow
+    /// marker: this clip is the cosmic's own law - the narrow
     /// footer keeps the verdicts, a marker would eat one.
     pub fn truncate_cells(&self, width: usize) -> Line {
         let mut out = Line::new();

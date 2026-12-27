@@ -249,7 +249,7 @@ the render stack, all in-tree, no crossterm/ratatui:
   the hue anchored), the rgb256 cube, the legacy 8; the
   capability ladder picks the rung (NO_COLOR/--no-color plain;
   --force-color wins over NO_COLOR);
-- src/tui/chrome/mod.rs - the frame's flesh: the header's metric
+- src/tui/cosmic/mod.rs - the frame's flesh: the header's metric
   lines (cpu, mem, load, runqueue, the page-alloc and block-io
   rates, the loss line - every segment lands whole behind its
   separator or not at all: a label, its gauge and its value

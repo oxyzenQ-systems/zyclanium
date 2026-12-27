@@ -129,7 +129,7 @@ joined with night-kafe-1):
 
 | # | Framework | Layout metaphor |
 |---|---|---|
-| 1 | `oQs` (default) | hadal: zero chrome, hairline strata, depth-of-field tree dimming (OKLab lightness by depth), micro-block bars, accent only at focal points |
+| 1 | `oQs` (default) | hadal: zero decoration, hairline strata, depth-of-field tree dimming (OKLab lightness by depth), micro-block bars, accent only at focal points |
 | 2 | `spaceship` | orrery: radial arc gauges for CPU/MEM, satellites for load/runqueue/page/block/loss, per-core orbit segments, table below |
 | 3 | `focus` | vellum: editorial ledger, double-rule masthead, hairline gauges over baselines, right-aligned numbers, no block bars |
 | 4 | `cyberblade` | spire: twin-spire split, the tree left (~62%), a vertical telemetry spire right; collapses below 100 columns |

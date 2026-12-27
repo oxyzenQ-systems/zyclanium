@@ -20,7 +20,7 @@ use super::render::DiffGrid;
 use super::stats::{HostStats, TickStats};
 use crate::cli::ColorMode;
 
-/// The style indexes chrome registers (0 stays the grid's plain).
+/// The style indexes cosmic registers (0 stays the grid's plain).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Styles {
     /// The palette ramp's full anchor (the title, the hot values).

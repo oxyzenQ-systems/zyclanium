@@ -5,7 +5,7 @@
 //! (the bones) - WHAT goes where. Four locked layouts, each
 //! painting the SAME data through a different frame:
 //!
-//!   oQs (default)     - the hadal design: zero chrome, one-line
+//!   oQs (default)     - the hadal design: zero decoration, one-line
 //!                       header, a horizontal hairline stratum
 //!                       under the header and above the footer;
 //!   spaceship         - the orrery design: a two-row dashboard
@@ -17,9 +17,9 @@
 //!                       header line (the split body itself paints
 //!                       through the spire panel).
 //!
-//! The frame paints the STRUCTURE (the rules, the chrome rows'
-//! placement, the footer's reservation); the chrome
-//! (src/tui/chrome/mod.rs) builds the header's content lines and the
+//! The frame paints the STRUCTURE (the rules, the cosmic rows'
+//! placement, the footer's reservation); the cosmic
+//! (src/tui/cosmic/mod.rs) builds the header's content lines and the
 //! footer's line. The palette (the skin) is orthogonal - any
 //! palette rides any framework.
 
@@ -29,7 +29,7 @@ use crate::tui::render::DiffGrid;
 /// The layout a framework resolves to (the paint parameters).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
-    /// How many header rows the framework carries (chrome paints
+    /// How many header rows the framework carries (cosmic paints
     /// the content; 0 = no header).
     pub header_rows: usize,
     /// A rule line between header and body (None: none).
@@ -101,7 +101,7 @@ pub fn body_margins(framework: &str, _rows: usize, cols: usize) -> (usize, usize
     }
 }
 
-/// Paint a frame's chrome around the body's row budget: the
+/// Paint a frame's cosmic around the body's row budget: the
 /// header rows' content lines, the rule (in the ramp's mid step),
 /// the footer. Returns the body's first grid row and the body's
 /// row budget (the footer's row already excluded).
@@ -110,7 +110,7 @@ pub fn paint_frame(
     framework: &str,
     header: &[Line],
     footer: Option<&Line>,
-    styles: &crate::tui::chrome::Styles,
+    styles: &crate::tui::cosmic::Styles,
 ) -> (usize, usize) {
     let frame = match frame_for(framework) {
         Some(f) => f,
@@ -177,8 +177,8 @@ mod tests {
             .collect()
     }
 
-    fn mono() -> crate::tui::chrome::Styles {
-        crate::tui::chrome::Styles::mono()
+    fn mono() -> crate::tui::cosmic::Styles {
+        crate::tui::cosmic::Styles::mono()
     }
 
     /// All five frameworks resolve; the retired names and unknown
@@ -196,11 +196,11 @@ mod tests {
         assert!(frame_for("oqs").is_none(), "the brand mark keeps its Q");
     }
 
-    /// Each framework paints a DISTINCT chrome on the same grid:
+    /// Each framework paints a DISTINCT cosmic on the same grid:
     /// no two frameworks' first rows are identical.
     #[test]
-    fn every_framework_paints_distinct_chrome() {
-        use crate::tui::chrome;
+    fn every_framework_paints_distinct_cosmic() {
+        use crate::tui::cosmic;
         use crate::tui::stats;
         let host = stats::HostStats {
             cpu_pct: Some(23.0),
@@ -221,8 +221,8 @@ mod tests {
         for name in ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"] {
             let mut grid = DiffGrid::new(24, 80);
             let header =
-                chrome::header_lines(name, "zyclanium", &host, &ticks, 1.0, 80, &mono(), false);
-            let footer = chrome::footer_line("oQs", &host, &ticks, 80, &mono());
+                cosmic::header_lines(name, "zyclanium", &host, &ticks, 1.0, 80, &mono(), false);
+            let footer = cosmic::footer_line("oQs", &host, &ticks, 80, &mono());
             let (top, _budget) = paint_frame(&mut grid, name, &header, Some(&footer), &mono());
             let _ = grid.flush();
             let sig: Vec<String> = (0..3).map(|r| grid.painted_row(r)).collect();
@@ -234,7 +234,7 @@ mod tests {
                 let (n2, t2, s2) = &firsts[j];
                 assert!(
                     s1 != s2 || t1 != t2,
-                    "{n1} and {n2} paint the same chrome - the frameworks must differ"
+                    "{n1} and {n2} paint the same cosmic - the frameworks must differ"
                 );
             }
         }
@@ -333,7 +333,7 @@ mod tests {
     }
 
     /// A tiny terminal (no room for a body plus a footer): the
-    /// footer yields, the body keeps everything below the chrome.
+    /// footer yields, the body keeps everything below the cosmic.
     #[test]
     fn a_tiny_terminal_drops_the_footer() {
         let mut grid = DiffGrid::new(3, 80);

@@ -16,7 +16,7 @@
 
 #![allow(dead_code)]
 
-pub mod chrome;
+pub mod cosmic;
 pub mod line;
 pub mod overlay;
 pub mod render;
@@ -34,7 +34,7 @@ mod pty_capture;
 /// memory - session-only by the owner's law, never persisted).
 pub struct TuiState {
     /// The grid row the body's row 0 paints on (the frame's
-    /// chrome height; 0 when bare).
+    /// cosmic height; 0 when bare).
     pub row_base: usize,
     /// The grid column the body's cell 0 paints on (the spire's
     /// split takes the edge cells; 0 on the open frames).

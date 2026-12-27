@@ -83,7 +83,7 @@ pub fn apply_key(key: Key, state: &mut TuiState, data_len: usize) -> bool {
     false
 }
 
-/// The body's row budget: the viewport minus the chrome (header +
+/// The body's row budget: the viewport minus the cosmic (header +
 /// rule) - the scroll window means "the visible viewport".
 fn body_rows(rows: usize) -> usize {
     rows.saturating_sub(2)
@@ -362,7 +362,7 @@ pub struct TickRender<'a> {
     pub spire: Option<&'a super::spire::SpireHistory>,
 }
 
-/// The loop's one frame render: the chrome + the view's body, into
+/// The loop's one frame render: the cosmic + the view's body, into
 /// the grid; returns the flush's bytes for stdout. Pure (no I/O) -
 /// the tests pin the layout math.
 pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
@@ -373,9 +373,9 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
     // cells, so the cost rides the actual delta).
     grid.clear_all();
     // The ramp rides the grid as styles: mono registers nothing.
-    let styles = crate::tui::chrome::apply(grid, t.palette, t.color);
+    let styles = crate::tui::cosmic::apply(grid, t.palette, t.color);
     let title = format!("zyclanium - {}", t.palette);
-    let header = crate::tui::chrome::header_lines(
+    let header = crate::tui::cosmic::header_lines(
         t.framework,
         &title,
         t.host,
@@ -385,7 +385,7 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
         &styles,
         t.precision,
     );
-    let footer = crate::tui::chrome::footer_line(t.palette, t.host, t.ticks, t.state.cols, &styles);
+    let footer = crate::tui::cosmic::footer_line(t.palette, t.host, t.ticks, t.state.cols, &styles);
     let (body_top, _body_budget) =
         crate::theme::framework::paint_frame(grid, t.framework, &header, Some(&footer), &styles);
     let margins =
@@ -445,10 +445,10 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> String {
     grid.flush()
 }
 
-/// The state the body paints with: the chrome's height rides
+/// The state the body paints with: the cosmic's height rides
 /// row_base (the views paint their row N on grid row
 /// row_base + N), the box walls ride col_base (sci-fi), and the
-/// row/column budgets shrink by the chrome so top-N still means
+/// row/column budgets shrink by the cosmic so top-N still means
 /// "the visible viewport".
 fn body_view(state: &TuiState, body_top: usize, margins: (usize, usize)) -> TuiState {
     TuiState {

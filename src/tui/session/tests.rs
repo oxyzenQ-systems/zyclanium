@@ -104,7 +104,7 @@ fn the_options_ride_the_cli() {
 }
 
 /// The render: the frame rides the body, the body's rows
-/// shrink by the chrome's height.
+/// shrink by the cosmic's height.
 #[test]
 fn the_frame_and_body_compose() {
     let mut grid = DiffGrid::new(24, 80);
@@ -124,7 +124,7 @@ fn the_frame_and_body_compose() {
     );
     assert!(
         grid.painted_row(3).contains("1 p"),
-        "the body under the chrome: {:?}",
+        "the body under the cosmic: {:?}",
         grid.painted_row(3)
     );
 }

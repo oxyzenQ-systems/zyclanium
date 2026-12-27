@@ -85,7 +85,7 @@ pub struct Framework {
 pub const FRAMEWORKS: [Framework; 5] = [
     Framework {
         name: "oQs",
-        layout: "hadal: zero chrome, hairline strata, depth-of-field tree dimming (OKLab lightness by depth), micro-block bars, accent only at focal points (the default)",
+        layout: "hadal: zero decoration, hairline strata, depth-of-field tree dimming (OKLab lightness by depth), micro-block bars, accent only at focal points (the default)",
     },
     Framework {
         name: "spaceship",

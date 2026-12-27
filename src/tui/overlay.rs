@@ -13,7 +13,7 @@
 
 use super::line::{Line, text_width};
 use super::render::DiffGrid;
-use crate::tui::chrome::Styles;
+use crate::tui::cosmic::Styles;
 
 /// The overlay's content rows: (keys column, description). The
 /// MVP key law's own reference.

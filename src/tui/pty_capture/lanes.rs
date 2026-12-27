@@ -172,7 +172,7 @@ fn the_precision_lane_rides_every_framework_live() {
 }
 
 /// The fifth framework (tubruk, night-kafe-1), live on the pty: f
-/// cycled four times wears oQs-2 - the btop-style head (the
+/// cycled four times wears oQs-2 - the htop-style head (the
 /// per-core pipe gauges, the mem/swap bars, the tasks/load/uptime
 /// band) over the SAME hadal tree (only the head differs, the
 /// owner's law). The core gauges need the sampler's interval, so

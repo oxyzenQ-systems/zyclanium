@@ -227,16 +227,16 @@ fn vellum_precision_wears_the_exact_gauges() {
     );
     assert!(!gauges.contains(" 23%"), "no integer share under precision");
 
-    // No swap read: the gauge is skipped whole (no fabricated 0B/0B).
+    // No swap read: the gauge answers with the dash - the same
+    // language every head speaks (never silence, never a
+    // fabricated 0B/0B).
     let mut h = host();
     h.swap_pct = None;
     h.swap_bytes = Some((0, 0));
     let lines = vellum("zyclanium", &h, &ticks(), 1.0, 100, &st(), true);
-    assert!(
-        !lines[1].text().contains("swap"),
-        "a host without swap shows no swap gauge: {:?}",
-        lines[1].text()
-    );
+    let gauges = lines[1].text();
+    assert!(gauges.contains("swap -"), "the honest dash: {gauges:?}");
+    assert!(!gauges.contains("0B"), "no fabricated 0B/0B: {gauges:?}");
 }
 
 /// The spire header is one line over the split body.
@@ -276,8 +276,83 @@ fn every_builder_respects_the_width() {
     }
 }
 
-/// oQs-2 (tubruk): the btop-style gauge stack - the per-core
-/// pipe gauges in columns (column-major, btop's shape), the
+/// The segment law, line by line (night-caffeine-1): no builder
+/// ever lands a separator without the value behind it - a line
+/// never ends on a separator, and a label never rides without its
+/// number (the orphan " · load " and the trailing middot a narrow
+/// terminal used to print). Every width from the title's own room
+/// to the wide terminal, both lanes, all five heads.
+#[test]
+fn no_builder_ever_orphans_a_separator() {
+    const LABELS: [&str; 9] = [
+        "CPU ", "MEM ", "cpu ", "mem ", "swap ", "load ", "rq ", "pg ", "io ",
+    ];
+    fn whole(text: &str) {
+        let trimmed = text.trim_end();
+        assert!(
+            !trimmed.ends_with('\u{b7}') && !trimmed.ends_with('|'),
+            "a trailing separator: {text:?}"
+        );
+        for label in LABELS {
+            for (at, _) in text.match_indices(label) {
+                let tail = &text[at + label.len()..];
+                let end = tail
+                    .find(" \u{b7} ")
+                    .or(tail.find(" | "))
+                    .unwrap_or(tail.len());
+                assert!(
+                    !tail[..end].trim().is_empty(),
+                    "{label:?} rides without a value: {text:?}"
+                );
+            }
+        }
+    }
+    let mut h = host();
+    h.per_core = vec![50.0, 10.0, 75.0];
+    for precision in [false, true] {
+        for cols in (10..=170).step_by(3) {
+            let frames: Vec<Vec<Line>> = vec![
+                hadal("zyclanium", &h, &ticks(), 1.0, cols, &st(), precision),
+                orrery(&h, &ticks(), 1.0, cols, &st(), precision),
+                vellum("zyclanium", &h, &ticks(), 1.0, cols, &st(), precision),
+                spire("zyclanium", &h, &ticks(), 1.0, cols, &st(), precision),
+                tubruk(&h, &ticks(), 1.0, cols, &st(), precision),
+            ];
+            for lines in &frames {
+                for line in lines {
+                    whole(&line.text());
+                }
+            }
+        }
+    }
+}
+
+/// The cyberblade title keeps its separator: the metrics never
+/// glue onto the name (the "oQscpu" collision of the one-line
+/// head), and the hadal ribbon lands behind its own middot instead
+/// of gluing onto the loss certificate.
+#[test]
+fn the_spire_title_and_the_ribbon_keep_their_separators() {
+    let mut h = host();
+    h.per_core = vec![50.0, 10.0, 75.0];
+    let spire_line = spire("zyclanium - oQs", &h, &ticks(), 1.0, 160, &st(), false);
+    assert!(
+        spire_line[0].text().contains("zyclanium - oQs | cpu 23%"),
+        "{:?}",
+        spire_line[0].text()
+    );
+    let lines = hadal("zyclanium", &h, &ticks(), 1.0, 160, &st(), false);
+    assert!(
+        lines[1]
+            .text()
+            .contains(" \u{b7} cores \u{2586}\u{2581}\u{2588}"),
+        "the ribbon behind its separator: {:?}",
+        lines[1].text()
+    );
+}
+
+/// oQs-2 (tubruk): the htop-style gauge stack - the per-core
+/// pipe gauges in columns (column-major, htop's shape), the
 /// mem/swap bars with the tasks/load/uptime band beside, the
 /// rates row with the uptime right-anchored.
 #[test]
@@ -285,7 +360,7 @@ fn tubruk_wears_the_gauge_stack() {
     let mut h = host();
     h.per_core = vec![50.0, 0.0, 25.0, 75.0, 100.0, 12.5];
     let lines = tubruk(&h, &ticks(), 1.0, 120, &st(), false);
-    // Six cores, two columns of three (btop's column-of-four law).
+    // Six cores, two columns of three (htop's column-of-four law).
     assert_eq!(lines.len(), 6, "3 core rows + the 3-row band");
     let zero = lines[0].text();
     assert!(zero.contains("  0[|||···]    50%"), "{zero:?}");
@@ -342,6 +417,27 @@ fn tubruk_precision_dashes_a_host_without_swap() {
     let swp = lines[3].text();
     assert!(swp.contains("] -"), "the honest dash: {swp:?}");
     assert!(!swp.contains("0B"), "no fabricated 0B/0B: {swp:?}");
+}
+
+/// The hadal stratum and the vellum hairline wear the same dash on a
+/// host with no swap, on both lanes: the gauge still rides, the
+/// segment names itself and answers with the dash - never silence
+/// (a head that dropped the gauge would hide the read).
+#[test]
+fn hadal_and_vellum_dash_the_swap_on_a_host_without_swap() {
+    let mut h = host();
+    h.swap_pct = None;
+    h.swap_bytes = Some((0, 0));
+    for precision in [false, true] {
+        let hadal_lines = hadal("zyclanium", &h, &ticks(), 1.0, 120, &st(), precision);
+        let one = hadal_lines[0].text();
+        assert!(one.contains(" · swap -"), "hadal: {one:?}");
+        assert!(!one.contains("0B"), "no fabricated 0B/0B: {one:?}");
+        let vellum_lines = vellum("zyclanium", &h, &ticks(), 1.0, 120, &st(), precision);
+        let gauges = vellum_lines[1].text();
+        assert!(gauges.contains("swap -"), "vellum: {gauges:?}");
+        assert!(!gauges.contains("0B"), "no fabricated 0B/0B: {gauges:?}");
+    }
 }
 
 /// A gauge whose byte read never answered wears the one-decimal
@@ -416,10 +512,10 @@ fn tubruk_degrades_and_stacks_by_width() {
     assert!(stacked[7].text().contains("Uptime: 2 days, 07:36:34"));
 }
 
-/// The uptime clock: btop's shape over a day, the plain clock
+/// The uptime clock: whole days and the clock over a day, the plain clock
 /// under it, the singular day.
 #[test]
-fn tubruks_uptime_clock_writes_btops_shape() {
+fn tubruks_uptime_clock_writes_the_days_and_clock_shape() {
     let mut h = host();
     h.uptime_secs = Some(86_401);
     let lines = tubruk(&h, &ticks(), 1.0, 120, &st(), false);

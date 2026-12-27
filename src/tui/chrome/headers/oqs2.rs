@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
 //! The oQs-2 header (the tubruk gauge stack, night-kafe-1): the
-//! owner's btop-style dashboard head. Per-core pipe gauges pack
+//! owner's htop-style dashboard head. Per-core pipe gauges pack
 //! the top in columns (filled pipes in the core's own heat, empty
 //! cells as dim dots), the mem/swap bars and the three-line info
 //! band (tasks, load average, uptime) ride under the grid, the
@@ -15,20 +15,18 @@
 //!   - an empty per-core sample (the first frames: no interval
 //!     yet) renders the honest `cores -` dash, never a fabricated
 //!     zero grid;
-//!   - the grid packs up to four cores per column (btop's column
+//!   - the grid packs up to four cores per column (htop's column
 //!     law), the column count capped by the terminal's width;
 //!     past eight core rows it collapses to the count + hottest +
 //!     the average micro-bar (the 32-core law the hadal ribbon
 //!     carries - a grid that eats the screen is noise, not data);
 //!   - the info band rides beside the bars while the width
-//!     carries both (right-anchored, btop's shape); under that
+//!     carries both (right-anchored, htop's shape); under that
 //!     the band stacks under the bars whole - a value is never
 //!     truncated to squeeze beside another.
 
 use super::Styles;
-use super::parts::{
-    Piece, gauge_text, heat_style, micro_bar, push_metric_line, push_piece, rate_pieces,
-};
+use super::parts::{Pen, gauge_text, heat_style, micro_bar, push_metric_line, rate_pieces};
 use crate::theme::colors::{HEAT_HOT_CPU, HEAT_HOT_MEM, heat};
 use crate::tui::line::{Line, text_width};
 use crate::tui::stats::{HostStats, TickStats};
@@ -59,7 +57,19 @@ pub(super) fn tubruk(
         // The resize law: the stack's shapes cannot fit a narrow
         // window - the shared compact metric line answers.
         let mut line = Line::new();
-        push_metric_line(&mut line, host, ticks, interval_secs, cols, st, precision);
+        push_metric_line(
+            &mut line,
+            host,
+            ticks,
+            interval_secs,
+            &Pen {
+                budget: cols,
+                sep: " | ",
+                sep_style: st.dim,
+                precision,
+            },
+            st,
+        );
         return vec![line];
     }
     let mut lines = core_grid(host, cols, st, precision);
@@ -67,7 +77,7 @@ pub(super) fn tubruk(
     lines
 }
 
-/// The per-core gauge grid (column-major, btop's shape: core i at
+/// The per-core gauge grid (column-major, htop's shape: core i at
 /// column i / rows, row i % rows).
 fn core_grid(host: &HostStats, cols: usize, st: &Styles, precision: bool) -> Vec<Line> {
     let cores = &host.per_core;
@@ -184,7 +194,7 @@ fn band(
     };
     // Row 1: the mem bar, the tasks line beside it; row 2: the
     // swap bar, the load line beside it; row 3: the rates with
-    // the uptime anchored right (btop's band shape).
+    // the uptime anchored right (htop's band shape).
     bar_line(host.mem_pct, "Mem", gauge, &mem_val, st, lines);
     if side_by_side {
         beside(lines, &tasks, cols, st);
@@ -296,46 +306,25 @@ fn rates_line(
 ) {
     let mut line = Line::new();
     // The uptime keeps its whole width at the right edge; the
-    // rates drop whole pieces that do not fit the rest.
-    let budget = cols.saturating_sub(text_width(uptime)).saturating_sub(2);
-    for (i, piece) in rate_pieces(ticks, interval_secs, precision)
-        .into_iter()
-        .enumerate()
+    // rates drop whole pieces that do not fit the rest. The
+    // verdict rides the same law: its separator lands only when
+    // the verdict behind it fits too (an orphan middot is noise,
+    // not data).
+    let pen = Pen {
+        budget: cols.saturating_sub(text_width(uptime)).saturating_sub(2),
+        sep: " · ",
+        sep_style: st.dim,
+        precision,
+    };
+    let mut pieces = rate_pieces(ticks, interval_secs, precision);
+    if ticks.drop + ticks.evict + ticks.overflow > 0
+        && let Some(loss) = pieces.last_mut()
     {
-        if i > 0 {
-            let sep = Piece {
-                text: " · ".to_string(),
-                style: st.dim,
-            };
-            let _ = push_piece(&mut line, &sep, budget);
-        }
-        let styled = Piece {
-            style: if piece.text.starts_with("loss")
-                && ticks.drop + ticks.evict + ticks.overflow > 0
-            {
-                st.accent
-            } else {
-                piece.style
-            },
-            ..piece
-        };
-        let _ = push_piece(&mut line, &styled, budget);
+        loss.style = st.accent;
     }
+    pen.push_pieces(&mut line, pieces);
     if host.knob != crate::tui::stats::Knob::On {
-        let sep = Piece {
-            text: " · ".to_string(),
-            style: st.dim,
-        };
-        let verdict = Piece {
-            text: host.knob.verdict().to_string(),
-            style: st.accent,
-        };
-        // The separator rides only when the verdict behind it
-        // fits too: an orphan middot is noise, not data.
-        if line.width() + text_width(&sep.text) + text_width(&verdict.text) <= budget {
-            let _ = push_piece(&mut line, &sep, budget);
-            let _ = push_piece(&mut line, &verdict, budget);
-        }
+        pen.push(&mut line, &[(host.knob.verdict(), st.accent)]);
     }
     if !uptime.is_empty() {
         // The anchor on the same row (the beside shape's law): the
@@ -346,8 +335,9 @@ fn rates_line(
     lines.push(line.truncate_cells(cols));
 }
 
-/// The uptime as btop writes it: "2 days, 07:36:34"; under a day
-/// the clock alone ("07:36:34").
+/// The uptime clock (the reference header's shape): whole days
+/// and the clock over a day ("2 days, 07:36:34"), the clock
+/// alone under a day ("07:36:34").
 fn fmt_uptime(secs: u64) -> String {
     let days = secs / 86_400;
     let rem = secs % 86_400;

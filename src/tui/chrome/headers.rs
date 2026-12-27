@@ -24,15 +24,19 @@
 //!   cyberblade (spire) - one line: the title, then the metrics
 //!                     (the split body paints through the spire
 //!                     panel);
-//!   oQs-2 (tubruk)  - the btop-style gauge stack (oqs2.rs): the
+//!   oQs-2 (tubruk)  - the htop-style gauge stack (oqs2.rs): the
 //!                     per-core pipe gauges in columns, the
 //!                     mem/swap bars with the tasks/load/uptime
 //!                     band, the rates row.
 //!
-//! Every builder owns its own budget: a segment that does not fit
-//! the terminal's width is dropped whole, never overlapped. The
-//! heat law rides the values: hot wears the accent, cool wears
-//! the dim step, warm stays plain.
+//! Every builder owns its own budget and writes through the one
+//! segment law (parts::Pen): a label, its gauge and its value
+//! land together behind their separator, or not at all - a
+//! segment that does not fit the terminal's width is dropped
+//! whole, never overlapped, and no separator ever lands without
+//! its value (night-caffeine-1). The heat law rides the values:
+//! hot wears the accent, cool wears the dim step, warm stays
+//! plain.
 //!
 //! --precision is every builder's lane, in one language
 //! (night-caffeine-1): the gauges speak `gauge_text` (the integer
@@ -51,7 +55,7 @@ mod parts;
 
 use oqs2::tubruk;
 use parts::{
-    Piece, core_ribbon, gauge_text, heat_style, micro_bar, push_metric_line, push_piece,
+    Pen, Piece, bar_runs, core_ribbon, gauge_text, heat_style, micro_bar_runs, push_metric_line,
     rate_pieces,
 };
 
@@ -78,6 +82,71 @@ pub fn header_lines(
 
 // ── oQs (hadal): the two strata ─────────────────────────────────
 
+/// The middot pen: hadal's and vellum's segments join behind it.
+fn dot_pen(cols: usize, st: &Styles, precision: bool) -> Pen<'static> {
+    Pen {
+        budget: cols,
+        sep: " · ",
+        sep_style: st.dim,
+        precision,
+    }
+}
+
+/// The pipe pen: the generic metric run's segments join behind
+/// it (the fallback shapes, the spire, the orrery's satellites).
+fn pipe_pen(budget: usize, st: &Styles, precision: bool) -> Pen<'static> {
+    Pen {
+        budget,
+        sep: " | ",
+        sep_style: st.dim,
+        precision,
+    }
+}
+
+/// A hot loss certificate wears the accent (the honesty line's
+/// own law, on the rates pieces).
+fn stain_loss(pieces: &mut [Piece], ticks: &TickStats, st: &Styles) {
+    if ticks.drop + ticks.evict + ticks.overflow > 0
+        && let Some(loss) = pieces.last_mut()
+    {
+        loss.style = st.accent;
+    }
+}
+
+/// One micro-block gauge (CPU, MEM) as a segment: the dim label,
+/// the 8-cell bar, the share in its heat - or the honest dash
+/// glued to the label when the read never answered. Lands whole
+/// behind the pen's separator or not at all.
+fn micro_gauge(
+    line: &mut Line,
+    pen: &Pen,
+    label: &str,
+    pct: Option<f64>,
+    bytes: Option<(u64, u64)>,
+    hot: f64,
+    st: &Styles,
+) {
+    match pct {
+        Some(p) => {
+            let (fill, rest) = micro_bar_runs(p);
+            let value = format!(" {}", gauge_text(p, bytes, pen.precision));
+            pen.push(
+                line,
+                &[
+                    (label, st.dim),
+                    (fill, st.accent),
+                    (rest, st.dim),
+                    (value.as_str(), heat_style(heat(p, hot), st)),
+                ],
+            );
+        }
+        None => {
+            let dash = format!("{label}-");
+            pen.push(line, &[(dash.as_str(), st.dim)]);
+        }
+    }
+}
+
 fn hadal(
     title: &str,
     host: &HostStats,
@@ -87,145 +156,65 @@ fn hadal(
     st: &Styles,
     precision: bool,
 ) -> Vec<Line> {
+    let pen = dot_pen(cols, st, precision);
     // Stratum 1: the name, then CPU and MEM micro-bars, swap,
-    // load, runqueue. The name rides the head so the screen
-    // always names itself (the identity contract), clipped first
-    // when narrow.
+    // load, runqueue - every segment whole behind its middot (a
+    // label never rides without its value). The name rides the
+    // head so the screen always names itself (the identity
+    // contract).
     let mut first = Line::new();
     first.push_str(title, st.dim);
-    {
-        let sep = Piece {
-            text: " · ".to_string(),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut first, &sep, cols);
-    }
-    // The gauges' values speak the shared precision language
-    // (gauge_text): the integer percent, or under --precision the
-    // one-decimal share and the SI byte pair on the byte gauges.
-    let cpu_val = host
-        .cpu_pct
-        .map(|p| format!(" {}", gauge_text(p, None, precision)))
-        .unwrap_or_else(|| " -".to_string());
-    {
-        let label = Piece {
-            text: "CPU ".to_string(),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut first, &label, cols);
-        if host.cpu_pct.is_some() {
-            micro_bar(&mut first, host.cpu_pct.unwrap_or(0.0), st);
-        }
-        let value = Piece {
-            text: cpu_val,
-            style: heat_style(heat(host.cpu_pct.unwrap_or(0.0), HEAT_HOT_CPU), st),
-        };
-        let _ = push_piece(&mut first, &value, cols);
-    }
-    let mem_val = host
-        .mem_pct
-        .map(|p| format!(" {}", gauge_text(p, host.mem_bytes, precision)))
-        .unwrap_or_else(|| " -".to_string());
-    {
-        let sep = Piece {
-            text: " · ".to_string(),
-            style: st.dim,
-        };
-        let label = Piece {
-            text: "MEM ".to_string(),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut first, &sep, cols);
-        let _ = push_piece(&mut first, &label, cols);
-        if host.mem_pct.is_some() {
-            micro_bar(&mut first, host.mem_pct.unwrap_or(0.0), st);
-        }
-        let value = Piece {
-            text: mem_val,
-            style: heat_style(heat(host.mem_pct.unwrap_or(0.0), HEAT_HOT_MEM), st),
-        };
-        let _ = push_piece(&mut first, &value, cols);
-    }
-    let swap_val = host
-        .swap_pct
-        .map(|p| gauge_text(p, host.swap_bytes, precision))
-        .unwrap_or_else(|| "-".to_string());
-    {
-        let sep = Piece {
-            text: " · swap ".to_string(),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut first, &sep, cols);
-        let value = Piece {
-            text: swap_val,
-            style: heat_style(heat(host.swap_pct.unwrap_or(0.0), HEAT_HOT_MEM), st),
-        };
-        let _ = push_piece(&mut first, &value, cols);
-    }
+    micro_gauge(
+        &mut first,
+        &pen,
+        "CPU ",
+        host.cpu_pct,
+        None,
+        HEAT_HOT_CPU,
+        st,
+    );
+    micro_gauge(
+        &mut first,
+        &pen,
+        "MEM ",
+        host.mem_pct,
+        host.mem_bytes,
+        HEAT_HOT_MEM,
+        st,
+    );
+    // The swap gauge: the share (or the byte pair under
+    // --precision), the honest dash glued to the label on a host
+    // with no swap - the read never answered, the segment still
+    // names the gauge.
+    let swap = match host.swap_pct {
+        Some(p) => (
+            gauge_text(p, host.swap_bytes, precision),
+            heat_style(heat(p, HEAT_HOT_MEM), st),
+        ),
+        None => ("-".to_string(), st.dim),
+    };
+    pen.push(&mut first, &[("swap ", st.dim), (swap.0.as_str(), swap.1)]);
     if let (Some(l1), Some(l5), Some(l15)) = (host.load1, host.load5, host.load15) {
-        let sep = Piece {
-            text: " · load ".to_string(),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut first, &sep, cols);
-        let value = Piece {
-            text: format!("{l1:.2} {l5:.2} {l15:.2}"),
-            style: 0,
-        };
-        let _ = push_piece(&mut first, &value, cols);
+        let loads = format!("{l1:.2} {l5:.2} {l15:.2}");
+        pen.push(&mut first, &[("load ", st.dim), (loads.as_str(), 0)]);
     }
     if let Some((running, total)) = host.runqueue {
-        let sep = Piece {
-            text: " · rq ".to_string(),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut first, &sep, cols);
-        let value = Piece {
-            text: format!("{running}/{total}"),
-            style: 0,
-        };
-        let _ = push_piece(&mut first, &value, cols);
+        let rq = format!("{running}/{total}");
+        pen.push(&mut first, &[("rq ", st.dim), (rq.as_str(), 0)]);
     }
 
     // Stratum 2: the rates, the loss certificate, the verdict,
     // the per-core ribbon.
     let mut second = Line::new();
-    for (i, piece) in rate_pieces(ticks, interval_secs, precision)
-        .into_iter()
-        .enumerate()
-    {
-        if i > 0 {
-            let sep = Piece {
-                text: " · ".to_string(),
-                style: st.dim,
-            };
-            let _ = push_piece(&mut second, &sep, cols);
-        }
-        let styled = Piece {
-            style: if piece.text.starts_with("loss")
-                && ticks.drop + ticks.evict + ticks.overflow > 0
-            {
-                st.accent
-            } else {
-                piece.style
-            },
-            ..piece
-        };
-        let _ = push_piece(&mut second, &styled, cols);
-    }
+    let mut pieces = rate_pieces(ticks, interval_secs, precision);
+    stain_loss(&mut pieces, ticks, st);
+    pen.push_pieces(&mut second, pieces);
     if host.knob != crate::tui::stats::Knob::On {
-        let sep = Piece {
-            text: " · ".to_string(),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut second, &sep, cols);
-        let verdict = Piece {
-            text: host.knob.verdict().to_string(),
-            style: st.accent,
-        };
-        let _ = push_piece(&mut second, &verdict, cols);
+        pen.push(&mut second, &[(host.knob.verdict(), st.accent)]);
     }
-    core_ribbon(&mut second, host, st);
+    if let Some(ribbon) = core_ribbon(host, st) {
+        pen.push(&mut second, &[(ribbon.text.as_str(), ribbon.style)]);
+    }
 
     vec![first.truncate_cells(cols), second.truncate_cells(cols)]
 }
@@ -259,7 +248,14 @@ fn orrery(
     // their labels cannot share one row with honesty.
     if cols < 24 {
         let mut line = Line::new();
-        push_metric_line(&mut line, host, ticks, interval_secs, cols, st, precision);
+        push_metric_line(
+            &mut line,
+            host,
+            ticks,
+            interval_secs,
+            &pipe_pen(cols, st, precision),
+            st,
+        );
         return vec![line];
     }
     // Row 1: the two arcs, a three-cell gap between.
@@ -298,20 +294,16 @@ fn orrery(
         host,
         ticks,
         interval_secs,
-        cols,
+        &pipe_pen(cols, st, precision),
         st,
-        precision,
     );
     // Row 4: the per-core orbit dots (one dot per core, the heat
     // law its fill), collapsing past 64 cores.
+    let pen = dot_pen(cols, st, precision);
     let mut orbits = Line::new();
     let cores = host.per_core.len();
     if cores > 0 && cores <= 64 {
-        let label = Piece {
-            text: "cores ".to_string(),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut orbits, &label, cols);
+        pen.push(&mut orbits, &[("cores ", st.dim)]);
         for pct in &host.per_core {
             let glyph = match *pct {
                 p if p >= 50.0 => '\u{25cf}',
@@ -323,12 +315,12 @@ fn orrery(
         }
     } else if cores > 64 {
         let hot = host.per_core.iter().filter(|p| **p >= 50.0).count();
-        let label = Piece {
-            text: format!("cores hot {hot}/{cores}"),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut orbits, &label, cols);
-        micro_bar(&mut orbits, hot as f64 / cores as f64 * 100.0, st);
+        let label = format!("cores hot {hot}/{cores} ");
+        let (fill, rest) = micro_bar_runs(hot as f64 / cores as f64 * 100.0);
+        pen.push(
+            &mut orbits,
+            &[(label.as_str(), st.dim), (fill, st.accent), (rest, st.dim)],
+        );
     }
     vec![
         arcs.truncate_cells(cols),
@@ -339,6 +331,43 @@ fn orrery(
 }
 
 // ── focus (vellum): the masthead and the hairline gauges ────────
+
+/// One hairline gauge (cpu, mem, swap): the dim label, the 8-cell
+/// heavy-hairline fill over the light baseline, the value in its
+/// heat - or the honest dash glued to the label when the read
+/// never answered. Lands whole behind the pen's separator or not
+/// at all. No block bars (the vellum charter).
+fn hairline(
+    gauges: &mut Line,
+    pen: &Pen,
+    label: &str,
+    pct: Option<f64>,
+    bytes: Option<(u64, u64)>,
+    hot: f64,
+    st: &Styles,
+) {
+    const HAIR_FILLED: &str = "\u{2501}\u{2501}\u{2501}\u{2501}\u{2501}\u{2501}\u{2501}\u{2501}";
+    const HAIR_EMPTY: &str = "\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}";
+    match pct {
+        Some(p) => {
+            let (fill, base) = bar_runs(p, HAIR_FILLED, HAIR_EMPTY);
+            let value = format!(" {}", gauge_text(p, bytes, pen.precision));
+            pen.push(
+                gauges,
+                &[
+                    (label, st.dim),
+                    (fill, st.accent),
+                    (base, st.dim),
+                    (value.as_str(), heat_style(heat(p, hot), st)),
+                ],
+            );
+        }
+        None => {
+            let dash = format!("{label}-");
+            pen.push(gauges, &[(dash.as_str(), st.dim)]);
+        }
+    }
+}
 
 fn vellum(
     title: &str,
@@ -366,68 +395,42 @@ fn vellum(
         }
     }
     // The hairline gauges: an 8-cell heavy-hairline fill over the
-    // light baseline. No block bars (the vellum charter). The value
-    // under --precision: the one-decimal share, and on the byte
-    // gauges the SI byte pair (the same exact counters every other
-    // framework's precision lane carries).
+    // light baseline, each one whole. The value under --precision:
+    // the one-decimal share, and on the byte gauges the SI byte
+    // pair (the same exact counters every other framework's
+    // precision lane carries).
+    let pen = dot_pen(cols, st, precision);
     let mut gauges = Line::new();
-    let hair =
-        |label: &str, pct: Option<f64>, bytes: Option<(u64, u64)>, hot: f64, gauges: &mut Line| {
-            let label_piece = Piece {
-                text: format!("{label} "),
-                style: st.dim,
-            };
-            let _ = push_piece(gauges, &label_piece, cols);
-            if let Some(p) = pct {
-                let filled = (p / 100.0 * 8.0).round().clamp(0.0, 8.0) as usize;
-                for _ in 0..filled {
-                    gauges.push('\u{2501}', st.accent);
-                }
-                for _ in 0..8 - filled {
-                    gauges.push('\u{2500}', st.dim);
-                }
-                let value = Piece {
-                    text: format!(" {}", gauge_text(p, bytes, precision)),
-                    style: heat_style(heat(p, hot), st),
-                };
-                let _ = push_piece(gauges, &value, cols);
-            } else {
-                let value = Piece {
-                    text: " -".to_string(),
-                    style: st.dim,
-                };
-                let _ = push_piece(gauges, &value, cols);
-            }
-        };
-    hair("cpu", host.cpu_pct, None, HEAT_HOT_CPU, &mut gauges);
-    {
-        let sep = Piece {
-            text: " · ".to_string(),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut gauges, &sep, cols);
-    }
-    hair(
-        "mem",
+    hairline(
+        &mut gauges,
+        &pen,
+        "cpu ",
+        host.cpu_pct,
+        None,
+        HEAT_HOT_CPU,
+        st,
+    );
+    hairline(
+        &mut gauges,
+        &pen,
+        "mem ",
         host.mem_pct,
         host.mem_bytes,
         HEAT_HOT_MEM,
-        &mut gauges,
+        st,
     );
-    if host.swap_pct.is_some() {
-        let sep = Piece {
-            text: " · ".to_string(),
-            style: st.dim,
-        };
-        let _ = push_piece(&mut gauges, &sep, cols);
-        hair(
-            "swap",
-            host.swap_pct,
-            host.swap_bytes,
-            HEAT_HOT_MEM,
-            &mut gauges,
-        );
-    }
+    // The swap hairline rides on every host: the share (the byte
+    // pair under --precision), or the honest dash on a host with no
+    // swap - the same law the hadal gauge speaks.
+    hairline(
+        &mut gauges,
+        &pen,
+        "swap ",
+        host.swap_pct,
+        host.swap_bytes,
+        HEAT_HOT_MEM,
+        st,
+    );
     vec![masthead.truncate_cells(cols), gauges.truncate_cells(cols)]
 }
 
@@ -444,7 +447,14 @@ fn spire(
 ) -> Vec<Line> {
     let mut line = Line::new();
     line.push_str(title, st.accent);
-    push_metric_line(&mut line, host, ticks, interval_secs, cols, st, precision);
+    push_metric_line(
+        &mut line,
+        host,
+        ticks,
+        interval_secs,
+        &pipe_pen(cols, st, precision),
+        st,
+    );
     vec![line.truncate_cells(cols)]
 }
 

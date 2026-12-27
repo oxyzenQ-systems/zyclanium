@@ -80,7 +80,7 @@ pub struct Framework {
 
 /// The 5 locked frameworks (oQs default; the night-zyclanium-tui-2
 /// set: the old deepsea/sci-fi/pro/boring layouts retired; oQs-2
-/// joined with night-kafe-1 - the owner's btop-style gauge stack
+/// joined with night-kafe-1 - the owner's htop-style gauge stack
 /// over the same hadal tree).
 pub const FRAMEWORKS: [Framework; 5] = [
     Framework {
@@ -101,7 +101,7 @@ pub const FRAMEWORKS: [Framework; 5] = [
     },
     Framework {
         name: "oQs-2",
-        layout: "tubruk: btop-style gauge stack - per-core pipe gauges in columns, mem/swap bars with the tasks/load/uptime band beside, the oQs tree below",
+        layout: "tubruk: htop-style gauge stack - per-core pipe gauges in columns, mem/swap bars with the tasks/load/uptime band beside, the oQs tree below",
     },
 ];
 

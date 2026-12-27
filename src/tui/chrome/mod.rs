@@ -71,9 +71,11 @@ pub fn version_line() -> String {
 
 /// The footer's honesty line: the loss certificate, the
 /// schedstats verdict, the theme, the help door on the left; the
-/// dynamic version line on the right. A narrow terminal clips
-/// from the right (the verdicts survive, the version yields
-/// first), never the other way round.
+/// dynamic version line on the right. The certificate and the
+/// verdict are the honesty head - a narrow terminal clips them
+/// cell-verbatim and never the other way round; the theme and the
+/// help door behind them land whole or drop (the help door drops
+/// first, the theme before the verdicts).
 pub fn footer_line(
     palette: &str,
     host: &HostStats,
@@ -99,9 +101,19 @@ pub fn footer_line(
             st.accent
         },
     );
-    line.push_str(" | theme ", st.dim);
-    line.push_str(palette, 0);
-    line.push_str(" | h (help)", st.dim);
+    // The theme and the help door: whole segments behind their
+    // pipes, or nothing (a clipped "h (h" promised a key it never
+    // named - night-caffeine-1). The theme rides first, the help
+    // door behind it.
+    let theme_sep = " | theme ";
+    if line.width() + text_width(theme_sep) + text_width(palette) <= cols {
+        line.push_str(theme_sep, st.dim);
+        line.push_str(palette, 0);
+    }
+    let help = " | h (help)";
+    if line.width() + text_width(help) <= cols {
+        line.push_str(help, st.dim);
+    }
     // The version line rides the right edge when both halves fit.
     let ver = version_line();
     let ver_width = text_width(&ver);
@@ -250,5 +262,39 @@ mod tests {
         // stays dim (style 2), not the accent.
         let sep_at = text.find(" | ").expect("the separator rides");
         assert_eq!(cells[sep_at].1, 2, "the separator stays dim");
+    }
+
+    /// The theme and the help door are whole segments: at exactly
+    /// the theme's width it rides and the help door drops whole
+    /// (never a clipped "h (h" - a key half-named is a promise
+    /// broken), one column under the theme drops before the
+    /// verdicts, which never yield.
+    #[test]
+    fn the_theme_and_the_help_door_land_whole_or_drop() {
+        let mut h = host();
+        h.knob = crate::tui::stats::Knob::Off;
+        let theme = " | theme oQs";
+        let head = footer_line("oQs", &h, &ticks(), 200, &st())
+            .text()
+            .find(" | theme ")
+            .expect("the theme rides a wide footer");
+        let just = footer_line("oQs", &h, &ticks(), head + theme.len(), &st());
+        assert!(just.width() <= head + theme.len());
+        let text = just.text();
+        assert!(
+            text.trim_end().ends_with(" | theme oQs"),
+            "the theme rides at its own width: {text:?}"
+        );
+        assert!(!text.contains("h ("), "the help door drops whole: {text:?}");
+        let under = footer_line("oQs", &h, &ticks(), head + theme.len() - 1, &st());
+        let text = under.text();
+        assert!(
+            !text.contains("theme"),
+            "one column under, the theme drops: {text:?}"
+        );
+        assert!(
+            text.contains("schedstats off - WAIT unavailable"),
+            "the verdicts never yield: {text:?}"
+        );
     }
 }

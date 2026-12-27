@@ -251,9 +251,11 @@ the render stack, all in-tree, no crossterm/ratatui:
   --force-color wins over NO_COLOR);
 - src/tui/chrome/mod.rs - the frame's flesh: the header's metric
   lines (cpu, mem, load, runqueue, the page-alloc and block-io
-  rates, the loss line - trailing segments drop on a narrow
-  terminal, nothing overflows), spaceship's bar gauges, oQs-2's
-  btop-style gauge stack (per-core pipes, the tasks/load/uptime
+  rates, the loss line - every segment lands whole behind its
+  separator or not at all: a label, its gauge and its value
+  ride together, a narrow terminal drops the tail segments
+  whole, nothing overflows), spaceship's bar gauges, oQs-2's
+  htop-style gauge stack (per-core pipes, the tasks/load/uptime
   band), the
   footer (the loss certificate, the schedstats verdict with the
   loud WAIT-unavailable truth, the theme, the keys), and the
@@ -270,7 +272,7 @@ the render stack, all in-tree, no crossterm/ratatui:
   source);
 - src/theme/framework.rs - the five frames: oQs (hadal), spaceship
   (orrery), focus (vellum), cyberblade (spire), and oQs-2 (tubruk,
-  the btop-style gauge stack over the same hadal tree); pairwise-distinct
+  the htop-style gauge stack over the same hadal tree); pairwise-distinct
   by test, and the CLI refusal names the legal set;
 - src/terminal/ - the TUI's terminal lifecycle, no TUI framework:
   lifecycle.rs enters in a fixed order (the terminal's writer

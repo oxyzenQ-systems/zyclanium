@@ -314,7 +314,7 @@ mod tests {
     }
 
     /// oQs-2: the tubruk gauge stack closes with the same hairline
-    /// stratum oQs wears (btop's thin box line), the footer below.
+    /// stratum oQs wears (htop's thin box line), the footer below.
     #[test]
     fn oqs2_closes_with_the_hairline_rule() {
         let mut grid = DiffGrid::new(24, 80);

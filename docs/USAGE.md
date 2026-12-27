@@ -179,14 +179,18 @@ frames back):
   on frame 0, only the delta gauges (cpu, the cores) dash until
   the first tick. the chrome: a header of host gauges (cpu, mem, load,
   runqueue, the page-alloc and block-io rates, the loss line;
-  spaceship wears bar gauges, oQs-2 wears the btop-style gauge
+  spaceship wears bar gauges, oQs-2 wears the htop-style gauge
   stack - per-core pipe gauges in columns, mem/swap bars with
   the tasks/load/uptime band) and a footer (the loss certificate,
   the schedstats verdict - "schedstats off - WAIT unavailable"
   when the kernel does not offer the events - the theme and the
-  keys). a narrow terminal clips the footer by display cells,
-  cell-verbatim: the keys go first, the verdicts stay, and the
-  loss certificate's and the verdict's accent color ride through
+  keys). the header's and the footer's segments land whole
+  behind their separators or not at all - a label, its gauge
+  and its value ride together, and no separator ever lands
+  without the value it promises; a narrow terminal drops the
+  tail segments whole (the help door goes before the theme,
+  the theme before the verdicts) while the loss
+  certificate's and the verdict's accent color ride through
   the clip (never flattened to one style).
 - keys paint the moment they land (the loop waits for keys
   between ticks, never once per tick): t cycles the palette,

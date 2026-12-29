@@ -9,20 +9,28 @@ the provenance scaffolding. what exists today, honestly:
 
 - `GENESIS.md` - the provenance declaration (origin, authorship,
   lineage relationships, the M0a authorship statement)
-- `GENESIS.md.sha256sum` - the SHA-256 sidecar, stamped in the
-  same commit as the file it hashes. STALE as of 2026-12-30: the
-  file changed after the 2026-12-24 stamp (the architecture
-  rename among the later edits), so the sidecar and the
-  opentimestamps receipt cover the stamped bytes, not the current
-  file (`sha256sum -c GENESIS.md.sha256sum` fails by design until
-  the owner re-stamps the current file and refreshes the sidecar
-  in the same commit - a pending item, never a fabricated match)
-- `GENESIS.md.ots` - the opentimestamps receipt: submitted to the
-  public calendars on 2026-12-24, PENDING Bitcoin confirmation at
-  commit time (a confirmation typically lands within hours; the
-  upgrade command is `ots upgrade GENESIS.md.ots`). NO
+- `GENESIS.md.sha256sum` - the SHA-256 sidecar, refreshed in
+  the same commit as the receipt it belongs to. Re-stamped on
+  2026-12-30 with the owner's authorization: the file had changed
+  after the 2026-12-24 stamp (the architecture rename among the
+  later edits), so the sidecar, the live receipt and the file
+  agree again (`sha256sum -c GENESIS.md.sha256sum` passes)
+- `GENESIS.md.ots` - the opentimestamps receipt: the current
+  file's digest submitted to four public calendar endpoints on
+  2026-12-30 (a.pool.opentimestamps.org, b.pool.opentimestamps.org,
+  a.pool.eternitywall.com, ots.btc.catallaxy.com; the receipt
+  names the calendars behind them), PENDING Bitcoin confirmation
+  at commit time (a confirmation typically lands within hours;
+  the upgrade command is `ots upgrade GENESIS.md.ots`). NO
   Bitcoin-anchored verification is claimed until the upgraded
   receipt verifies with `ots verify GENESIS.md.ots`.
+- `genesis-2026-12-24.md.ots` - the superseded receipt, kept as
+  evidence: it covers the digest
+  `caedbc65582f6539be8e4ee3db8636b50ed69be11f7302610ea6af693d9d0ab1`,
+  the GENESIS.md bytes of the 2026-12-24 stamp, retrievable with
+  `git show 6314c831a26678762fac9ba3eeb5a5188f14ad27fa03a2824f5f08c8b35849e8:GENESIS.md`
+  (the last commit carrying them). It never matches the current
+  file - it was never cut over those bytes.
 - `manifests/SHA256SUMS` - hashes of every file that exists at
   the M0a provenance commit (regenerated per provenance commit;
   only real files are hashed, never planned ones)

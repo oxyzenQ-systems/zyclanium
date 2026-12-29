@@ -549,9 +549,9 @@ check_jq "the root refusal under --print-json is a JSON error object" '.error | 
 # --reset-terminal: exit 0, the cursor-restore and clear layers on
 # stdout, nothing else on stdout after them.
 check_contains "--reset-terminal exits 0 with the cursor restored" "$(printf '\033[?25h')" 0 "$BIN" --reset-terminal
-# --force-color takes no rung (the one-paint law): the word after
-# the flag is a command word, and an unknown one is a usage error.
-check_contains "--force-color takes no rung: the word after it is a command, an unknown one exits 2" "unknown command 'nope'" 2 "$BIN" --force-color nope
+# --force-color is retired (night-cybermaster-1): the word is no
+# flag any more, so it reads as a command word - an unknown one.
+check_contains "--force-color is retired: the word is an unknown command now, exit 2" "unknown command '--force-color'" 2 "$BIN" --force-color
 check_contains "an out-of-range value is a usage error" "out of range" 2 "$BIN" --realtime 0
 
 # the sweep: detach unpins everything, the estate is empty after

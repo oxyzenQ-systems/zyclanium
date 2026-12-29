@@ -147,11 +147,6 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
     ),
     ("--no-color", "Disable color", None),
     (
-        "--force-color",
-        "Force the one paint (24-bit oklab color) over NO_COLOR or a non-terminal stream",
-        None,
-    ),
-    (
         "--realtime SEC",
         "The refresh cadence: 1s..30s, default 1s (the table and the",
         Some("interactive viewport both tick at this rate)"),
@@ -353,7 +348,6 @@ mod tests {
             "--realtime",
             "--depth",
             "--no-color",
-            "--force-color",
             "--reset-terminal",
             "--print-json",
             "--precision",

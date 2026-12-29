@@ -14,9 +14,7 @@
 //! color, and the engine never guesses a shallower encoding for
 //! it. The capability ladder (src/output/capability.rs) decides
 //! only whether a stream may carry escapes at all (NO_COLOR or
-//! --no-color -> nothing, ever). --force-color promises the paint
-//! explicitly and wins over NO_COLOR (the owner's
-//! forced-explicit-beats-implicit law).
+//! --no-color -> nothing, ever).
 
 use super::PALETTES;
 

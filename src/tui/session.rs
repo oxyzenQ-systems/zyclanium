@@ -126,20 +126,17 @@ impl TuiOptions {
 }
 
 /// The color ladder the session renders with: --no-color is the
-/// explicit off; NO_COLOR wins over any capability unless
-/// --force-color promises the paint explicitly (the owner's
-/// forced-explicit-beats-implicit law); else the stream's own
-/// verdict decides. One paint when on: the oklab pipeline's
-/// 24-bit SGR (there is no shallower rung).
+/// explicit off; NO_COLOR wins over any capability; else the
+/// stream's own verdict decides. One paint when on: the oklab
+/// pipeline's 24-bit SGR (there is no shallower rung).
 fn color_of(cli: &Cli) -> bool {
     if cli.no_color {
         return false;
     }
-    if std::env::var_os("NO_COLOR").is_some() && !cli.color_forced {
+    if std::env::var_os("NO_COLOR").is_some() {
         return false;
     }
-    cli.color_forced
-        || crate::output::stdout_capability() == crate::output::ColorCapability::TrueColor
+    crate::output::stdout_capability() == crate::output::ColorCapability::TrueColor
 }
 
 /// One tick's data from the engine (the tick closure's answer).

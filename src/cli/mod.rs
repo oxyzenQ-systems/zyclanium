@@ -14,7 +14,7 @@
 //! Flags are global and ride any position around the command (the
 //! family spelling: `zyclanium status --print-json`):
 //!   -v/--verbose, --realtime <1..30>, --depth <1..6>,
-//!   --no-color, --force-color,
+//!   --no-color,
 //!   --reset-terminal, --print-json, --expect-b3 <64-hex> (sig only),
 //!   --theme-colors <name>, --theme-framework <name>
 //!
@@ -41,9 +41,6 @@ pub struct Cli {
     pub depth: u8,
     /// --no-color
     pub no_color: bool,
-    /// --force-color was given explicitly (beats NO_COLOR): the one
-    /// paint (24-bit OKLab SGR) even over NO_COLOR or a dead probe.
-    pub color_forced: bool,
     /// --reset-terminal
     pub reset_terminal: bool,
     /// --print-json
@@ -134,7 +131,6 @@ impl Default for Cli {
             realtime: 1,
             depth: 6,
             no_color: false,
-            color_forced: false,
             reset_terminal: false,
             print_json: false,
             precision: false,
@@ -225,10 +221,6 @@ impl Cli {
                         .map_err(Error::usage)? as u8;
                     idx = next;
                 }
-                // The one-paint law: there is no rung to name, so
-                // the flag takes no value (a value after it is a
-                // command word, and an unknown one is a usage error).
-                "--force-color" => cli.color_forced = true,
                 "--theme-colors" => {
                     let (value, next) = value_of("--theme-colors", idx)?;
                     idx = next;
@@ -335,7 +327,6 @@ mod tests {
         assert_eq!(cli.depth, 6);
         assert_eq!(cli.theme_colors, "oQs");
         assert_eq!(cli.theme_framework, "oQs");
-        assert!(!cli.color_forced);
         assert!(cli.command.is_none());
     }
 
@@ -375,13 +366,16 @@ mod tests {
     }
 
     #[test]
-    fn force_color_is_a_flag_with_no_rung_to_name() {
-        assert!(Cli::parse(["--force-color"]).unwrap().color_forced);
-        // The retired rung names are not values any more: the word
-        // after the flag is a command word, and these are none.
-        assert!(Cli::parse(["--force-color", "rgb256"]).is_err());
-        assert!(Cli::parse(["--force-color", "legacy"]).is_err());
-        assert!(Cli::parse(["--force-color", "oklab"]).is_err());
+    fn the_retired_force_color_flag_is_no_flag() {
+        // The flag is gone (night-cybermaster-1): the word is no
+        // flag any more, so it reads as a command word - an
+        // unknown one, a usage error. CLICOLOR_FORCE=1 stays the
+        // env ladder's own promise (src/output/capability.rs).
+        assert!(
+            Cli::parse(["--force-color"]).is_err(),
+            "the retired flag is refused"
+        );
+        assert!(!format!("{:?}", Cli::default()).contains("color_forced"));
     }
 
     #[test]

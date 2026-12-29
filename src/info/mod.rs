@@ -376,7 +376,6 @@ mod tests {
             "--realtime",
             "--depth",
             "--no-color",
-            "--force-color",
             "--reset-terminal",
             "--print-json",
             "--theme-colors",

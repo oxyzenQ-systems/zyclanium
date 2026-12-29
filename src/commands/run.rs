@@ -32,8 +32,9 @@ pub fn run(cli: &crate::cli::Cli) -> Result<i32> {
 /// The header's (accent, reset) pair, resolved through the
 /// capability ladder: NO_COLOR or --no-color -> ("", ""); a stream
 /// that may carry escapes -> the one paint (the oklab pipeline's
-/// 24-bit SGR); a dumb pipe -> plain. --force-color WINS over
-/// NO_COLOR when set explicitly (forced-explicit-beats-implicit).
+/// 24-bit SGR); a dumb pipe -> plain. NO_COLOR wins over any
+/// capability (the env ladder is the control surface; the
+/// retired --force-color flag is no flag any more).
 /// Full-lane only: the dormant run never renders a table.
 #[cfg(feature = "ebpf")]
 pub(crate) fn header_style(cli: &crate::cli::Cli) -> (String, &'static str) {
@@ -41,16 +42,13 @@ pub(crate) fn header_style(cli: &crate::cli::Cli) -> (String, &'static str) {
     if cli.no_color {
         return (String::new(), "");
     }
-    let no_color_env = std::env::var("NO_COLOR").is_ok();
-    // --force-color beats NO_COLOR (the owner's law); without a
-    // force, NO_COLOR wins over any terminal capability.
-    if no_color_env && !cli.color_forced {
+    // NO_COLOR wins over any terminal capability.
+    if std::env::var_os("NO_COLOR").is_some() {
         return (String::new(), "");
     }
-    // The one paint when the stream may carry escapes: the forced
-    // flag promises it, else the terminal's own verdict decides.
-    let paint = cli.color_forced
-        || crate::output::stdout_capability() == crate::output::ColorCapability::TrueColor;
+    // The one paint when the stream may carry escapes: the
+    // terminal's own verdict decides.
+    let paint = crate::output::stdout_capability() == crate::output::ColorCapability::TrueColor;
     match crate::theme::colors::resolve(&cli.theme_colors, 0) {
         Some(sgr) if paint => (sgr, "\x1b[0m"),
         _ => (String::new(), ""),

@@ -267,8 +267,7 @@ the render stack, all in-tree, no crossterm/ratatui:
   the hue anchored), emitted as 24-bit SGR - no 256-color cube
   rung, no 16-color classic rung (the owner's one-default-forever
   law); the capability ladder decides only whether a stream may
-  carry escapes (NO_COLOR/--no-color plain; --force-color wins
-  over NO_COLOR);
+  carry escapes (NO_COLOR/--no-color plain);
 - src/tui/cosmic/mod.rs - the frame's flesh: the header's metric
   lines (cpu, mem, load, runqueue, the page-alloc and block-io
   rates, the loss line - every segment lands whole behind its

@@ -58,10 +58,11 @@ The env ladder is the only control surface for the CLI reports:
 pipe renders plain bytes (ANSI codes never leak into scripts or
 logs), and only `CLICOLOR_FORCE=1` promises color over a dead probe.
 
-The CLI also accepts `--no-color` and `--force-color` (a flag: the
-one paint needs no rung to name). The interactive viewport and
-report output apply these options through the shared color
-capability layer.
+The CLI also accepts `--no-color`. The interactive viewport and
+report output apply it through the shared color capability layer.
+There is no force flag: the promise over a dead probe is the env
+ladder's own (`CLICOLOR_FORCE=1`), and the one paint needs no
+rung to name.
 
 ## 3. semantic colors
 

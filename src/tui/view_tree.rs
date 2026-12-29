@@ -32,7 +32,6 @@
 use super::TuiState;
 use super::line::{Line, fit};
 use super::render::DiffGrid;
-use super::view_table::fmt_mem;
 
 /// One node in the render tree.
 #[derive(Debug, Clone, PartialEq)]
@@ -163,7 +162,7 @@ impl TreeCol {
             }
             TreeCol::Rss => node
                 .rss_bytes
-                .map(fmt_mem)
+                .map(crate::util::fmt_si_bytes)
                 .unwrap_or_else(|| "-".to_string()),
             TreeCol::State => {
                 if node.state == ' ' {
@@ -464,7 +463,7 @@ mod tests {
         node.rss_bytes = Some(2048);
         node.state = 'R';
         assert_eq!(TreeCol::Wait.text_of(&node), "15");
-        assert_eq!(TreeCol::Rss.text_of(&node), "2.0K");
+        assert_eq!(TreeCol::Rss.text_of(&node), "2.0KB");
         assert_eq!(TreeCol::State.text_of(&node), "R");
         let bare = TreeNode::leaf(10, "bare", 0.0);
         assert_eq!(TreeCol::Wait.text_of(&bare), "-");

@@ -236,7 +236,8 @@ the render stack, all in-tree, no crossterm/ratatui:
   frame, so a shrunk row or estate erases its own tail - a
   stale half-glyph cannot ghost (unit + pty-pinned);
 - src/tui/view_table.rs - the tabular view (PID, CGROUP, CPU%,
-  RUNTIME(ms), WAIT(ms), RSS, STATE, COMM by tier; top-N = the
+  RUNTIME(ms), WAIT(ms), RSS (SI bytes: KB/MB/GB/TB/PB), STATE,
+  COMM by tier; top-N = the
   viewport's height minus its own header line and the frame's
   reserved footer row (the last data row never lands on the
   footer), the scroll window rides the render's measured budget, the

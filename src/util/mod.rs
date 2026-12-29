@@ -145,12 +145,19 @@ mod tests {
     }
 }
 
-/// The SI byte size: KB = 1e3, MB = 1e6, GB = 1e9 (the SI units
-/// law for byte RATES and precision values; one decimal past the
-/// base unit, exact digits below a kilo).
+/// The SI byte size: KB = 1e3, MB = 1e6, GB = 1e9, TB = 1e12,
+/// PB = 1e15 (the SI units law for EVERY size zyclanium renders -
+/// the header decks, the RSS columns, the byte rates; one decimal
+/// past the base unit, exact digits below a kilo). The ladder
+/// reaches the petabyte so a memory total on the largest hosts
+/// never prints as a four-digit terabyte.
 pub(crate) fn fmt_si_bytes(bytes: u64) -> String {
     let b = bytes as f64;
-    if b >= 1e9 {
+    if b >= 1e15 {
+        format!("{:.1}PB", b / 1e15)
+    } else if b >= 1e12 {
+        format!("{:.1}TB", b / 1e12)
+    } else if b >= 1e9 {
         format!("{:.1}GB", b / 1e9)
     } else if b >= 1e6 {
         format!("{:.1}MB", b / 1e6)
@@ -179,15 +186,33 @@ pub(crate) fn fmt_si_count(n: f64) -> String {
 mod si_tests {
     use super::*;
 
-    /// The SI byte formatter: KB = 1e3, MB = 1e6, GB = 1e9 (the
-    /// precision mode's units law; the binary fmt_mem stays the
-    /// RSS sizes' formatter).
+    /// The SI byte formatter: KB = 1e3, MB = 1e6, GB = 1e9,
+    /// TB = 1e12, PB = 1e15 (the one units law for every size the
+    /// TUI and the rates render - the RSS columns included).
     #[test]
     fn fmt_si_bytes_uses_the_si_ladder() {
         assert_eq!(fmt_si_bytes(512), "512B");
+        assert_eq!(fmt_si_bytes(999), "999B");
+        assert_eq!(fmt_si_bytes(1_000), "1.0KB");
         assert_eq!(fmt_si_bytes(1_500), "1.5KB");
         assert_eq!(fmt_si_bytes(3_400_000), "3.4MB");
         assert_eq!(fmt_si_bytes(2_300_000_000), "2.3GB");
+        assert_eq!(fmt_si_bytes(2_300_000_000_000), "2.3TB");
+        assert_eq!(fmt_si_bytes(2_300_000_000_000_000), "2.3PB");
+        // Every rung's widest cell fits the eight-cell RSS column.
+        for bytes in [
+            999_u64,
+            999_999,
+            999_999_999,
+            999_999_999_999,
+            999_999_999_999_999,
+        ] {
+            assert!(
+                fmt_si_bytes(bytes).len() <= 8,
+                "{bytes}: {}",
+                fmt_si_bytes(bytes)
+            );
+        }
     }
 
     /// The SI count formatter for the pages/s rate.

@@ -134,7 +134,7 @@ fn cell_text(row: &TableRow, col: &Column) -> String {
             .unwrap_or_else(|| "-".to_string()),
         "RSS" => row
             .rss_bytes
-            .map(fmt_mem)
+            .map(crate::util::fmt_si_bytes)
             .unwrap_or_else(|| "-".to_string()),
         "STATE" => {
             if row.state == ' ' {
@@ -205,19 +205,6 @@ pub fn paint_table(grid: &mut DiffGrid, state: &TuiState, rows: &[TableRow]) {
         let mut line = table_line(row, &cols, state.cols);
         line.pad_to(state.cols, 0);
         grid.put_line(state.row_base + 1 + i, state.col_base, &line);
-    }
-}
-
-/// The memory formatter: human units, 4 significant fields.
-pub fn fmt_mem(bytes: u64) -> String {
-    if bytes >= 1024 * 1024 * 1024 {
-        format!("{:.1}G", bytes as f64 / (1024.0 * 1024.0 * 1024.0))
-    } else if bytes >= 1024 * 1024 {
-        format!("{:.1}M", bytes as f64 / (1024.0 * 1024.0))
-    } else if bytes >= 1024 {
-        format!("{:.1}K", bytes as f64 / 1024.0)
-    } else {
-        format!("{bytes}B")
     }
 }
 
@@ -386,14 +373,5 @@ mod tests {
             text.contains(" - "),
             "cgroup, wait, rss and state dash out: {text:?}"
         );
-    }
-
-    /// The memory formatter's rungs.
-    #[test]
-    fn fmt_mem_rungs() {
-        assert_eq!(fmt_mem(512), "512B");
-        assert_eq!(fmt_mem(2048), "2.0K");
-        assert_eq!(fmt_mem(5 * 1024 * 1024), "5.0M");
-        assert_eq!(fmt_mem(3 * 1024 * 1024 * 1024), "3.0G");
     }
 }

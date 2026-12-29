@@ -273,8 +273,8 @@ mod tests {
             "the medium reference stands"
         );
         assert!(
-            too_small(MEDIUM_ROWS - 1, MEDIUM_COLS),
-            "a row under it rides"
+            too_small(FLOOR_ROWS - 1, MEDIUM_COLS),
+            "a row under the floor rides, however wide"
         );
         assert!(!too_small(8, 45), "the floor itself stands");
         assert!(too_small(7, 45), "one row under");

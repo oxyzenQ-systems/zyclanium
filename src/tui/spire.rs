@@ -40,7 +40,7 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// From one tick's truth (the host gauges + the oQs-engine counters
+    /// From one tick's truth (the host gauges + the oQs-ZADC counters
     /// over the tick's length).
     pub fn from_tick(host: &HostStats, ticks: &TickStats, interval_secs: f64) -> Self {
         Self {

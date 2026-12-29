@@ -12,7 +12,7 @@ initial commit b1a859f (LICENSE + .gitignore).
 the M0a milestone (commits 8b34198 through this file's own
 commit) was engineered to the owner's written specification: the
 architecture and eBPF engine carry the one identifier the owner
-locked - oxyzenQ-77ADC (Adaptive Dynamic Curiosity); the laws
+locked - oQs-ZADC (Zenlysium Adaptive Dynamic Curiosity); the laws
 (read-only contract, lowercase, dependency diet, honesty) are the
 owner's; the repository shape mirrors the mature sibling
 zyntralium; the eBPF pipeline lineage is zylaxion/zejtron; the

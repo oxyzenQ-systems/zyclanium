@@ -45,7 +45,7 @@ pub(crate) fn read_page_map() -> Result<Vec<(u64, Vec<u64>)>> {
     use aya::maps::PerCpuHashMap;
     let map_data = aya::maps::MapData::from_pin(format!("{PIN_DIR}/page_alloc")).map_err(|e| {
         Error::runtime(format!(
-            "cannot open the pinned page_alloc map: {e}. is the oqs_engine attached? (sudo zyclanium attach)"
+            "cannot open the pinned page_alloc map: {e}. is the oqs_zadc attached? (sudo zyclanium attach)"
         ))
     })?;
     let map: PerCpuHashMap<_, u64, u64> = PerCpuHashMap::try_from(Map::PerCpuLruHashMap(map_data))
@@ -99,7 +99,7 @@ pub(crate) fn read_block_map() -> Result<Vec<(u64, u64)>> {
     let map_data =
         aya::maps::MapData::from_pin(format!("{PIN_DIR}/block_bytes")).map_err(|e| {
             Error::runtime(format!(
-                "cannot open the pinned block_bytes map: {e}. is the oqs_engine attached? (sudo zyclanium attach)"
+                "cannot open the pinned block_bytes map: {e}. is the oqs_zadc attached? (sudo zyclanium attach)"
             ))
         })?;
     let map: PerCpuHashMap<_, u64, u64> = PerCpuHashMap::try_from(Map::PerCpuLruHashMap(map_data))

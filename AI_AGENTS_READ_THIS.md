@@ -14,7 +14,7 @@ write a single line, read docs/RULES.md; the short form:
    feature. this is a never-be contract. an issue asking for one is
    closed, not implemented.
 2. lowercase law: the name is `zyclanium` in code, docs, CLI, -V,
-   TUI, commit subjects. `oxyzenQ-77ADC` is a proper identifier
+   TUI, commit subjects. `oQs-ZADC` is a proper identifier
    and keeps its spelling. `Zyclanium`/`ZYCLANIUM` fail the gate.
 3. source-root law: `src/` carries exactly one file at its root
    (`main.rs`). every other module lives in a directory with a

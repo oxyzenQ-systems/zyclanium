@@ -98,7 +98,7 @@ ${GREEN}setup: green.${NC} The tree builds, the harness is green, the gates are 
 
 Next steps (the one-click paths):
   ./scripts/package/install-on-my-machine.sh   # build + /usr/bin + verify
-  sudo zyclanium attach                        # the oQs-engine (needs root; doctor first)
+  sudo zyclanium attach                        # the oQs-ZADC (needs root; doctor first)
   zyclanium doctor                             # floor, BTF, bpffs, lockdown - evidence-named
 
 Maintenance (the mature family lanes, all one command each):

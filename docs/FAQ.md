@@ -26,7 +26,7 @@ valid read posture, not a failure.
 
 Linux only, kernel 5.15 or newer, BTF present
 (`/sys/kernel/btf/vmlinux`), and a mounted BPF filesystem for
-attach. The 5.15 floor is the helper-set and BTF floor the oQs-engine's
+attach. The 5.15 floor is the helper-set and BTF floor the oQs-ZADC's
 object compiles against - [KERNEL_COMPATIBILITY.md](KERNEL_COMPATIBILITY.md)
 holds the full story. `doctor` answers for the running host by
 name, including the kernel release, and never guesses.
@@ -35,7 +35,7 @@ name, including the kernel release, and never guesses.
 
 ### Q: can zyclanium kill, renice, or signal anything?
 
-No - and not as a promise but as a structure. The oQs-engine calls no
+No - and not as a promise but as a structure. The oQs-ZADC calls no
 write-side BPF helper, so the kernel verifier itself refuses any
 future drift toward control. The full list of never-calls is the
 proof document: [SAFETY_ANALYSIS.md](SAFETY_ANALYSIS.md). This is

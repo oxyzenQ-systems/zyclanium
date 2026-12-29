@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
 //! The ZX19 focused modes: `show-process <PID>` and
-//! `show-cgroup <ID>`. One pass over the live oQs-engine's maps, the
+//! `show-cgroup <ID>`. One pass over the live oQs-ZADC's maps, the
 //! target's subtree filtered out, rendered as the vision tree
 //! (the ZX17 renderer, no interaction needed - the interactive
 //! viewport rides the session loop on a terminal).
 //!
 //! The parent map is built from /proc's PPid for LIVE tasks
-//! (the snapshot truth: parents that predate the oQs-engine) - the
-//! honest source when the oQs-engine just attached. A target with no
+//! (the snapshot truth: parents that predate the oQs-ZADC) - the
+//! honest source when the oQs-ZADC just attached. A target with no
 //! descendants renders one row; a nonexistent target is refused
 //! LOUDLY (an empty answer must never look like a filtered
 //! success).
@@ -208,7 +208,7 @@ pub(crate) fn snapshot_tree_pub(
 
 /// `show-process <PID>`: one focused render pass. Refuses when
 /// the pid is not live (a dead target is a loud refusal, not an
-/// empty success) or the oQs-engine is detached (no maps to read).
+/// empty success) or the oQs-ZADC is detached (no maps to read).
 pub fn show_process(pid: u32, depth: u8, print_json: bool) -> Result<i32> {
     let tree = process_tree(pid)?;
     if print_json {
@@ -222,13 +222,13 @@ pub fn show_process(pid: u32, depth: u8, print_json: bool) -> Result<i32> {
 /// the loud refusal.
 fn process_tree(pid: u32) -> Result<TreeNode> {
     // The dead-pid check FIRST (a pure /proc lookup): a dead
-    // target is refused by its own name, not by the oQs-engine's state
-    // (a detached oQs-engine plus a live pid is a DIFFERENT refusal -
+    // target is refused by its own name, not by the oQs-ZADC's state
+    // (a detached oQs-ZADC plus a live pid is a DIFFERENT refusal -
     // both honest, both distinct).
     let rows = snapshot_proc();
     if !rows.iter().any(|r| r.pid == pid) {
         return Err(Error::runtime(format!(
-            "show-process refused: pid {pid} is not live (the /proc snapshot has no such task). the oQs-engine only sees live tasks - a dead pid has no subtree to show"
+            "show-process refused: pid {pid} is not live (the /proc snapshot has no such task). the oQs-ZADC only sees live tasks - a dead pid has no subtree to show"
         )));
     }
     let runtime = read_stat_map_pub("runtime_ns")?;
@@ -297,11 +297,11 @@ fn cgroup_members(cgroup_id: u64) -> Result<TreeNode> {
         root.sort_siblings();
         return Ok(root);
     }
-    // No v2 path for this id: the oQs-engine's own evidence decides.
+    // No v2 path for this id: the oQs-ZADC's own evidence decides.
     let pages = crate::ebpf::runtime::read_cgroup_map_pub("page_alloc")?;
     if !pages.iter().any(|(id, _)| *id == cgroup_id) {
         return Err(Error::runtime(format!(
-            "show-cgroup refused: cgroup id {cgroup_id} is not a live cgroup of this host's v2 tree and has no page-alloc activity under the oQs-engine. run list-available-cgroups for the live ids (the id is the kernel's bpf_get_current_cgroup_id value)"
+            "show-cgroup refused: cgroup id {cgroup_id} is not a live cgroup of this host's v2 tree and has no page-alloc activity under the oQs-ZADC. run list-available-cgroups for the live ids (the id is the kernel's bpf_get_current_cgroup_id value)"
         )));
     }
     let runtime = read_stat_map_pub("runtime_ns")?;
@@ -385,7 +385,7 @@ mod tests {
     }
 
     /// The focused refusal: a cgroup id with no activity is LOUD
-    /// (and names the fix); a detached oQs-engine or a dormant build
+    /// (and names the fix); a detached oQs-ZADC or a dormant build
     /// refuses with its own distinct, equally honest text.
     #[cfg(not(miri))]
     #[test]
@@ -393,10 +393,10 @@ mod tests {
         let err = show_cgroup(u64::MAX, 6, false).unwrap_err();
         let msg = format!("{err}");
         if msg.contains("cannot open") {
-            // The oQs-engine is detached on this host: that refusal is
+            // The oQs-ZADC is detached on this host: that refusal is
             // the honest answer here, and it names its fix.
             assert!(
-                msg.contains("is the oQs-engine attached"),
+                msg.contains("is the oQs-ZADC attached"),
                 "the detached refusal names the fix: {msg}"
             );
         } else if msg.contains("dormant build") {
@@ -420,7 +420,7 @@ mod tests {
     fn a_live_pid_renders_its_own_row() {
         let me = std::process::id();
         // Only meaningful when the maps exist (the full lane and
-        // an attached oQs-engine); on a bare host the read fails - that
+        // an attached oQs-ZADC); on a bare host the read fails - that
         // is a refusal too, distinct from a dead pid.
         match show_process(me, 6, false) {
             Ok(_) => {}
@@ -430,7 +430,7 @@ mod tests {
                     msg.contains("cannot open")
                         || msg.contains("is not live")
                         || msg.contains("dormant build"),
-                    "a detached oQs-engine is an honest refusal, not a crash: {msg}"
+                    "a detached oQs-ZADC is an honest refusal, not a crash: {msg}"
                 );
             }
         }

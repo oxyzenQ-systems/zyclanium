@@ -26,7 +26,7 @@ pub(crate) const DEFAULT_RUN: Block = Block {
         "block_bio_queue every --realtime seconds: PID, CPU%,",
         "RUNTIME(ms), WAIT(ms), COMM, the page_alloc and block_io",
         "lines, and the honesty footer. -v adds the lifecycle stream",
-        "(exec/fork/exit) after each tick. Needs the oQs-engine attached.",
+        "(exec/fork/exit) after each tick. Needs the oQs-ZADC attached.",
         "Ctrl-C stops (exit 130).",
     ],
     examples: &[
@@ -40,13 +40,13 @@ pub(crate) const OQS_ENGINE_BLOCKS: &[Block] = &[
         topic: Some("attach"),
         synopsis: "zyclanium attach",
         lines: &[
-            "Plant the eBPF oQs-engine once, as root. The pins land under",
+            "Plant the eBPF oQs-ZADC once, as root. The pins land under",
             "/sys/fs/bpf/zyclanium, owned by the sudo user - every later",
             "read runs unprivileged. Idempotent: a second attach reports",
             "already-attached; a crashed partial pin set is swept and replanted.",
         ],
         examples: &[(
-            "plant the oQs-engine (once per boot)",
+            "plant the oQs-ZADC (once per boot)",
             "sudo zyclanium attach",
         )],
     },
@@ -54,9 +54,9 @@ pub(crate) const OQS_ENGINE_BLOCKS: &[Block] = &[
         topic: Some("detach"),
         synopsis: "zyclanium detach",
         lines: &[
-            "Sweep the oQs-engine: every pin under /sys/fs/bpf/zyclanium is",
+            "Sweep the oQs-ZADC: every pin under /sys/fs/bpf/zyclanium is",
             "unpinned, the link first - an interrupted detach leaves a",
-            "detached oQs-engine, never a half-attached one.",
+            "detached oQs-ZADC, never a half-attached one.",
         ],
         examples: &[("leave cleanly", "sudo zyclanium detach")],
     },
@@ -82,7 +82,7 @@ pub(crate) const MONITOR_BLOCKS: &[Block] = &[
         lines: &[
             "The process tree under one pid, from /proc's parent map,",
             "each task annotated with the CPU time the runtime map",
-            "holds for it. Needs the oQs-engine attached. A pid that is not",
+            "holds for it. Needs the oQs-ZADC attached. A pid that is not",
             "live is refused by name (exit 1), never a silent no-op.",
         ],
         examples: &[
@@ -119,7 +119,7 @@ pub(crate) const MONITOR_BLOCKS: &[Block] = &[
         lines: &[
             "The cgroup v2 tree of this host, read from the cgroupfs",
             "walk: the id show-cgroup takes, the process count, and",
-            "the path. No root and no oQs-engine needed; works in a dormant",
+            "the path. No root and no oQs-ZADC needed; works in a dormant",
             "build. A host with no cgroup v2 hierarchy is refused by",
             "name (exit 1). --verbose adds a trace on stderr only.",
         ],

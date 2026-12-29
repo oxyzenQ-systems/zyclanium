@@ -23,7 +23,7 @@
 //! values render as `-` (the honesty law).
 //!
 //! The tree DATA comes from the tick's fork/exit events plus the
-//! initial /proc snapshot (parents seen before the oQs-engine attached);
+//! initial /proc snapshot (parents seen before the oQs-ZADC attached);
 //! this module is the pure renderer: a `TreeNode` in, a painted
 //! grid out, sibling-sorted (ZX18's law: CPU% desc, tie runtime
 //! desc, tie PID asc, stable across refreshes because the

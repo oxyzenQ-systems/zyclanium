@@ -5,7 +5,7 @@
 //!
 //! `attach` (root): verify the kernel floor and bpffs, load the
 //! embedded object, attach the tracepoint program, pin the link
-//! FIRST (the pin is what keeps the oQs-engine alive after this process
+//! FIRST (the pin is what keeps the oQs-ZADC alive after this process
 //! exits — the daemonless contract), then the program, with the
 //! maps pinned by aya's LIBBPF_PIN_BY_NAME at load. Every pin
 //! lands under [`PIN_DIR`], chowned to the invoking user (the
@@ -19,13 +19,13 @@
 //! FdLink backing, and `FdLink::pin` consumes the fd link into a
 //! PinnedLink — which has NO detach-on-drop: once pinned, the link
 //! stays attached for exactly as long as the pin file exists.
-//! Unlinking the pin (detach's sweep) is what detaches the oQs-engine.
+//! Unlinking the pin (detach's sweep) is what detaches the oQs-ZADC.
 //!
 //! Idempotence and self-heal: a complete pin set is
 //! already-attached (a success shape); a partial pin set (a crashed
 //! attach, a manual rm) is swept and replanted. A failed attach
 //! cleans every pin it planted — the fail protocol — so the
-//! filesystem never carries a half-attached oQs-engine.
+//! filesystem never carries a half-attached oQs-ZADC.
 //!
 //! `detach` (root): unpin everything; the link pin goes FIRST so an
 //! interrupted cleanup leaves a DETACHED probe, never a
@@ -40,7 +40,7 @@ use aya::programs::{TracePoint, links::FdLink};
 use super::{PIN_DIR, PinState, event, pins};
 use crate::error::{Error, Result};
 
-/// Attach: plant the oQs-engine. See the module doc for the contract.
+/// Attach: plant the oQs-ZADC. See the module doc for the contract.
 pub fn attach(verbose: bool) -> Result<String> {
     // The refusal ladder, fail-closed, run FIRST before any probe,
     // mount, or pin.
@@ -124,7 +124,7 @@ pub fn attach(verbose: bool) -> Result<String> {
     // Every probe rides the same load-attach-pin chain; a failure
     // of any one fails the whole plant (the fail protocol sweeps).
     let probes = [
-        (event::PROGRAM_NAME, "oqs_engine", "oqs_engine_link"),
+        (event::PROGRAM_NAME, "oqs_zadc", "oqs_zadc_link"),
         (
             "sched_stat_runtime",
             pins::RUNTIME_PROGRAM,
@@ -166,7 +166,7 @@ pub fn attach(verbose: bool) -> Result<String> {
 
     let schedstats = crate::ebpf::schedstats::ensure_enabled();
     Ok(format!(
-        "attached: sched+kmem+block oQs-engine (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under {PIN_DIR} (7 programs, 7 links, 6 maps); {}\n{schedstats}",
+        "attached: sched+kmem+block oQs-ZADC (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under {PIN_DIR} (7 programs, 7 links, 6 maps); {}\n{schedstats}",
         sizing.report_line()
     ))
 }
@@ -252,7 +252,7 @@ pub fn drain_lifecycle() -> (crate::ebpf::event::LifecycleBatch, Option<String>)
     };
     while let Some(frame) = ring.next() {
         // SAFETY: the frame is 48-byte aligned-padded TaskEvent
-        // bytes written by the kernel oQs-engine; read_unaligned copies
+        // bytes written by the kernel oQs-ZADC; read_unaligned copies
         // them without alignment assumptions, and the frame length
         // (48) is the record contract (the layout test in
         // event.rs pins it).
@@ -267,7 +267,7 @@ pub fn drain_lifecycle() -> (crate::ebpf::event::LifecycleBatch, Option<String>)
 }
 
 /// Detach: sweep every pin, link first. Interrupt-safe by ordering:
-/// once the link pin is gone the oQs-engine is detached; a re-run finishes
+/// once the link pin is gone the oQs-ZADC is detached; a re-run finishes
 /// the sweep.
 pub fn detach(verbose: bool) -> Result<String> {
     if !nix::unistd::getuid().is_root() {
@@ -285,12 +285,12 @@ pub fn detach(verbose: bool) -> Result<String> {
     let link_was = link_pin.exists();
     let _ = std::fs::remove_file(&link_pin); // best effort; the sweep finishes
     if verbose && link_was {
-        eprintln!("zyclanium: link pin removed first (the detached-oqs_engine guarantee)");
+        eprintln!("zyclanium: link pin removed first (the detached-oqs_zadc guarantee)");
     }
     sweep_pins(pin_dir);
     let schedstats = crate::ebpf::schedstats::restore_previous();
     Ok(format!(
-        "detached: every pin swept; the oqs_engine is offline\n{schedstats}"
+        "detached: every pin swept; the oqs_zadc is offline\n{schedstats}"
     ))
 }
 
@@ -301,7 +301,7 @@ pub fn open_events_ring() -> Result<aya::maps::RingBuf<MapData>> {
     use aya::maps::Map;
     let map_data = MapData::from_pin(pin_path(pins::EVENTS)).map_err(|e| {
         Error::runtime(format!(
-            "cannot open the pinned events ring: {e}. is the oqs_engine attached? (sudo zyclanium attach)"
+            "cannot open the pinned events ring: {e}. is the oqs_zadc attached? (sudo zyclanium attach)"
         ))
     })?;
     aya::maps::RingBuf::try_from(Map::RingBuf(map_data))
@@ -337,7 +337,7 @@ fn sweep_pins(pin_dir: &Path) {
 }
 
 /// The fail protocol: a failed attach cleans every pin it planted,
-/// so the filesystem never carries a half-attached oQs-engine.
+/// so the filesystem never carries a half-attached oQs-ZADC.
 fn fail(pin_dir: &Path) {
     sweep_pins(pin_dir);
 }
@@ -346,7 +346,7 @@ fn fail(pin_dir: &Path) {
 /// OUT_DIR, included into the binary AT COMPILE TIME — the object
 /// travels inside the executable (the include_bytes! contract the
 /// build module documents). The loader never touches the build tree
-/// at runtime, so a binary installed onto any host carries its oQs-engine
+/// at runtime, so a binary installed onto any host carries its oQs-ZADC
 /// with it (night-masterzen-2: the previous fs::read shape read the
 /// builder's OUT_DIR path via an env stamp — it worked only on the
 /// machine that compiled it, and a binary that left the build tree

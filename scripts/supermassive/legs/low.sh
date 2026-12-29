@@ -9,7 +9,7 @@
 # but here the attach lifecycle runs LIVE (a real tracepoint program
 # planted on THIS kernel, real events streamed from it, the pins
 # swept clean after). This is the proof the owner asked CI to carry:
-# not "the code compiles", but "the oQs-engine plants and streams on the
+# not "the code compiles", but "the oQs-ZADC plants and streams on the
 # booted kernel".
 #
 # Runs INSIDE the micro-VM from /opt/zyclanium (PID 1 relays this
@@ -98,7 +98,7 @@ check_contains "-V carries the estate contract" "Signature: Pure eBPF builtin" 0
 check_contains "-V carries the depth-matrix line" "Depth-matrix: fp=7e9ff677aac06508 status=verified" 0 "$BIN" -V
 check_contains "--help answers" "attach" 0 "$BIN" --help
 check_contains "doctor verdicts all green" "checks, 0 failed" 0 "$BIN" doctor
-check_contains "status answers detached" "oQs-engine: detached" 0 "$BIN" status
+check_contains "status answers detached" "oQs-ZADC: detached" 0 "$BIN" status
 
 # the JSON lanes parse under jq (the typed JSON law)
 if "$BIN" --print-json doctor | jq -e '.doctor.verdicts | length >= 5' >/dev/null 2>&1; then
@@ -109,14 +109,14 @@ fi
 
 # -- the live lifecycle (the point of the lane) -------------------------
 
-check_contains "attach plants the oqs_engine" "attached: sched+kmem+block oQs-engine (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned" 0 "$BIN" attach
+check_contains "attach plants the oqs_zadc" "attached: sched+kmem+block oQs-ZADC (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned" 0 "$BIN" attach
 
 # the nine pins landed under the pin dir (ZX5+ZX6: 3 programs, 3
 # links, 4 maps... plus the events ring and loss array named by
 # their map pins - the count is programs+links+maps: 3+3+4 = 10
-# files, but oQs-engine/oqs_engine_link count once; the enumeration IS the law)
+# files, but oQs-ZADC/oqs_zadc_link count once; the enumeration IS the law)
 PINS=0
-for pin in oqs_engine oqs_engine_link runtime_oqs_engine runtime_oqs_engine_link wait_oqs_engine wait_oqs_engine_link fork_oqs_engine fork_oqs_engine_link exit_oqs_engine exit_oqs_engine_link page_oqs_engine page_oqs_engine_link block_oqs_engine block_oqs_engine_link exec_events loss_stats runtime_ns wait_ns page_alloc block_bytes; do
+for pin in oqs_zadc oqs_zadc_link runtime_oqs_zadc runtime_oqs_zadc_link wait_oqs_zadc wait_oqs_zadc_link fork_oqs_zadc fork_oqs_zadc_link exit_oqs_zadc exit_oqs_zadc_link page_oqs_zadc page_oqs_zadc_link block_oqs_zadc block_oqs_zadc_link exec_events loss_stats runtime_ns wait_ns page_alloc block_bytes; do
 	[ -e "/sys/fs/bpf/zyclanium/$pin" ] && PINS=$((PINS + 1))
 done
 if [ "$PINS" -eq 20 ]; then
@@ -128,7 +128,7 @@ fi
 # ZX11 sizing evidence: the attach banner carries the resolution
 # line (slots + budget + CPU count) - re-attach idempotence is
 # checked later, so read it from a fresh attach on the detached
-# estate... the oQs-engine is attached now; the resolution line rides
+# estate... the oQs-ZADC is attached now; the resolution line rides
 # STATUS instead (the same resolver, re-run live).
 if "$BIN" status | grep -qE 'maps: proc-keyed [0-9]+ slots, cgroup-keyed [0-9]+ slots, worst-case [0-9]+ MiB of the 64 MiB budget \(sized for [0-9]+ CPUs\)'; then
 	row "the ZX11 sizing resolution rides status (slots + budget + CPUs)" PASS \
@@ -238,7 +238,7 @@ fi
 check_contains "attach is idempotent" "already attached" 0 "$BIN" attach
 
 # the counters answer and the loss invariant holds
-check_contains "status reads the live oqs_engine" "oQs-engine: attached" 0 "$BIN" status
+check_contains "status reads the live oqs_zadc" "oQs-ZADC: attached" 0 "$BIN" status
 check_contains "status carries the counters" "events: offered=" 0 "$BIN" status
 if "$BIN" --print-json status | jq -e '.status.invariant_holds == true' >/dev/null 2>&1; then
 	row "the loss-certificate invariant holds (offered == submitted + dropped)" PASS
@@ -246,13 +246,13 @@ else
 	row "the loss-certificate invariant holds (offered == submitted + dropped)" FAIL
 fi
 
-# the stream: real exec events off the planted oQs-engine (the verbose
+# the stream: real exec events off the planted oQs-ZADC (the verbose
 # lane: the runtime table prints first, the exec lines follow).
 rm -f /tmp/witness-events.log
 (timeout 8 "$BIN" -v > /tmp/witness-events.log 2>&1) &
 READER=$!
 sleep 2
-# generate execs the oQs-engine must observe (every bash -c is an exec);
+# generate execs the oQs-ZADC must observe (every bash -c is an exec);
 # a 2s head start plus 8s reader window guarantees at least two
 # drain points after the execs (the drain rides each 1s tick)
 for i in 1 2 3 4 5 6 7 8; do
@@ -385,11 +385,11 @@ fi
 check_contains "show-process renders the live target's subtree" "focused view" 0 "$BIN" show-process 1
 check_contains "show-process refuses a dead pid loudly" "is not live" 1 "$BIN" show-process 4000000
 # a dead cgroup id refuses either way (no activity under the
-# oQs-engine, or the oQs-engine's map read itself refuses) - both exit 1 with
+# oQs-ZADC, or the oQs-ZADC's map read itself refuses) - both exit 1 with
 # an honest text; assert the exit code and the honest-prefix.
 check_contains "show-cgroup refuses a dead id loudly" "zyclanium" 1 "$BIN" show-cgroup 18446744073709551615
 
-# the JSON lane on the live oQs-engine (ZX22): every one-shot surface
+# the JSON lane on the live oQs-ZADC (ZX22): every one-shot surface
 # speaks ONE sorted-key object; the default run's --print-json is
 # a one-shot snapshot (it exits by itself - no tick seam, no TUI);
 # a refusal is a JSON error object with the error's own exit code.
@@ -422,8 +422,8 @@ fi
 #     find reads, the process count carries a named tolerance,
 #     both because the estate is live;
 #   - the id law: a cgroup's id IS its directory's inode number;
-#   - the id law against the oQs-engine itself: every cgroup id the
-#     attached oQs-engine's page-alloc map holds is a row of the listing;
+#   - the id law against the oQs-ZADC itself: every cgroup id the
+#     attached oQs-ZADC's page-alloc map holds is a row of the listing;
 #   - show-cgroup resolves an id to the cgroup's REAL members;
 #   - systemd-cgls is cross-checked when the image carries it.
 CG=/sys/fs/cgroup
@@ -483,19 +483,19 @@ else
 	else
 		row "a cgroup's id is its directory's inode number (the child cgroup, with a live member)" FAIL "listed '$CHILD_LISTED' (procs '$CHILD_PROCS'), inode $CHILD_INO"
 	fi
-	# the id law against the oQs-engine: its page-alloc map keys are ids.
+	# the id law against the oQs-ZADC: its page-alloc map keys are ids.
 	PAGE_IDS="$("$BIN" --print-json --no-color 2>/dev/null | jq -r '.snapshot.page.rows[].cgroup' 2>/dev/null | sort -u)"
 	if [ -z "$PAGE_IDS" ]; then
-		row "every cgroup id the oqs_engine reports is a row of the listing" PASS "(the page-alloc map held no rows this tick; unchecked)"
+		row "every cgroup id the oqs_zadc reports is a row of the listing" PASS "(the page-alloc map held no rows this tick; unchecked)"
 	else
 		ID_MISSING=""
 		for id in $PAGE_IDS; do
 			awk -v id="$id" '$1==id {found=1} END{exit !found}' <<<"$LIST" || ID_MISSING="$ID_MISSING $id"
 		done
 		if [ -z "$ID_MISSING" ]; then
-			row "every cgroup id the oqs_engine reports is a row of the listing" PASS "$(wc -w <<<"$PAGE_IDS") ids"
+			row "every cgroup id the oqs_zadc reports is a row of the listing" PASS "$(wc -w <<<"$PAGE_IDS") ids"
 		else
-			row "every cgroup id the oqs_engine reports is a row of the listing" FAIL "not listed:$ID_MISSING"
+			row "every cgroup id the oqs_zadc reports is a row of the listing" FAIL "not listed:$ID_MISSING"
 		fi
 	fi
 	# show-cgroup resolves the id to the real members (the live
@@ -553,14 +553,14 @@ check_contains "a bad flag is a usage error (exit 2)" "not one of rgb256|oklab|l
 check_contains "an out-of-range value is a usage error" "out of range" 2 "$BIN" --realtime 0
 
 # the sweep: detach unpins everything, the estate is empty after
-check_contains "detach sweeps the oqs_engine" "detached: every pin swept" 0 "$BIN" detach
+check_contains "detach sweeps the oqs_zadc" "detached: every pin swept" 0 "$BIN" detach
 if [ ! -e /sys/fs/bpf/zyclanium ]; then
 	row "the pin estate is empty after detach" PASS
 else
 	row "the pin estate is empty after detach" FAIL "pins remain: $(ls /sys/fs/bpf/zyclanium 2>/dev/null | tr '\n' ' ')"
 fi
 check_contains "detach is idempotent" "already detached" 0 "$BIN" detach
-check_contains "status is detached after the sweep" "oQs-engine: detached" 0 "$BIN" status
+check_contains "status is detached after the sweep" "oQs-ZADC: detached" 0 "$BIN" status
 
 # -- the verdict --------------------------------------------------------
 

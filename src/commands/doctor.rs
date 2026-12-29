@@ -35,7 +35,7 @@ pub struct Report {
 }
 
 impl Report {
-    /// True when this host and this binary can run the kernel oQs-engine:
+    /// True when this host and this binary can run the kernel oQs-ZADC:
     /// every hard verdict passes and the eBPF lane is compiled in.
     pub fn ebpf_supported(&self) -> bool {
         crate::ebpf::lane() == crate::ebpf::Lane::Full && self.verdicts.iter().all(|v| v.pass)
@@ -54,7 +54,7 @@ pub(crate) struct Facts {
     pub btf: bool,
     pub bpffs: bool,
     pub is_root: bool,
-    pub oqs_engine: crate::ebpf::PinState,
+    pub oqs_zadc: crate::ebpf::PinState,
     /// The ZX11 sizing verdict: pass when the machine's CPU count
     /// resolves under the budget (the evidence carries the
     /// resolution line).
@@ -73,7 +73,7 @@ pub(crate) fn facts() -> Facts {
         btf: crate::ebpf::btf_present(),
         bpffs: crate::ebpf::bpffs_mounted(),
         is_root: nix::unistd::getuid().is_root(),
-        oqs_engine: crate::ebpf::pin_state(),
+        oqs_zadc: crate::ebpf::pin_state(),
         sizing_ok: crate::ebpf::sizing::effective_cpus()
             .and_then(crate::ebpf::sizing::resolve)
             .is_ok(),
@@ -151,7 +151,7 @@ pub(crate) fn report_from(facts: &Facts) -> Report {
     });
     if !meets {
         warnings.push(format!(
-            "kernel {release} is below the {floor} minimum \u{2014} the kernel oQs-engine rides BTF and the 5.15 helper set. Upgrade the kernel (any current LTS qualifies) and re-run this command"
+            "kernel {release} is below the {floor} minimum \u{2014} the kernel oQs-ZADC rides BTF and the 5.15 helper set. Upgrade the kernel (any current LTS qualifies) and re-run this command"
         ));
     }
 
@@ -168,7 +168,7 @@ pub(crate) fn report_from(facts: &Facts) -> Report {
     });
     if !btf {
         warnings.push(
-            "BTF is missing at /sys/kernel/btf/vmlinux \u{2014} the oQs-engine's object is compiled \
+            "BTF is missing at /sys/kernel/btf/vmlinux \u{2014} the oQs-ZADC's object is compiled \
              against the running kernel's BTF and cannot load without it"
                 .to_string(),
         );
@@ -218,9 +218,9 @@ pub(crate) fn report_from(facts: &Facts) -> Report {
     });
 
     // Pin estate.
-    let state = &facts.oqs_engine;
+    let state = &facts.oqs_zadc;
     verdicts.push(Verdict {
-        check: "oqs_engine",
+        check: "oqs_zadc",
         evidence: match state {
             crate::ebpf::PinState::Complete => {
                 format!("attached (complete pin set under {})", crate::ebpf::PIN_DIR)
@@ -290,13 +290,13 @@ fn report_lines(report: &Report) -> Vec<String> {
     out.push(field("BTF:", yes_no(verdict("btf"))));
     out.push(field("BPF fs:", yes_no(verdict("bpffs"))));
     out.push(field("Root:", yes_no(report.is_root)));
-    let oqs_engine = report
+    let oqs_zadc = report
         .verdicts
         .iter()
-        .find(|v| v.check == "oqs_engine")
+        .find(|v| v.check == "oqs_zadc")
         .map(|v| v.evidence.as_str())
-        .expect("the oQs-engine verdict exists");
-    out.push(field("oQs-engine:", oqs_engine));
+        .expect("the oQs-ZADC verdict exists");
+    out.push(field("oQs-ZADC:", oqs_zadc));
     out.push(field(
         "eBPF:",
         if report.ebpf_supported() {
@@ -399,7 +399,7 @@ mod tests {
             btf: true,
             bpffs: true,
             is_root: false,
-            oqs_engine: crate::ebpf::PinState::Empty,
+            oqs_zadc: crate::ebpf::PinState::Empty,
             sizing_ok: true,
             schedstats: crate::tui::stats::Knob::On,
         }
@@ -444,14 +444,7 @@ mod tests {
                 "missing the {label} row"
             );
         }
-        for label in [
-            "Kernel:",
-            "BTF:",
-            "BPF fs:",
-            "Root:",
-            "oQs-engine:",
-            "eBPF:",
-        ] {
+        for label in ["Kernel:", "BTF:", "BPF fs:", "Root:", "oQs-ZADC:", "eBPF:"] {
             assert!(
                 lines
                     .iter()

@@ -3,7 +3,7 @@
 
 //! The header's host metrics (the TUI's first lines): a small
 //! sampler over /proc/stat, /proc/meminfo and /proc/loadavg, plus
-//! the oQs-engine's own counters for one tick. The parsers are pure
+//! the oQs-ZADC's own counters for one tick. The parsers are pure
 //! (unit-pinned on injected text); the sampler keeps the previous
 //! /proc/stat sample so the CPU gauge is a real interval delta.
 //! The schedstats knob's state rides here too - the footer's WAIT
@@ -54,7 +54,7 @@ pub fn read_knob() -> Knob {
         .unwrap_or(Knob::Absent)
 }
 
-/// The oQs-engine counters one tick carries (the loss certificate and
+/// The oQs-ZADC counters one tick carries (the loss certificate and
 /// the rates the header renders).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct TickStats {

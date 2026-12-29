@@ -18,7 +18,7 @@ feature request for control-plane capability is closed, not
 roadmapped. read-only is the product. the daemon fence is the
 same family: no daemon, no background service, no systemd unit,
 no config file, no REST API, no network listener - attach plants
-pins and exits; the kernel holds the oQs-engine. zero config: CLI flags
+pins and exits; the kernel holds the oQs-ZADC. zero config: CLI flags
 only.
 
 ## source tree layout
@@ -206,7 +206,7 @@ output, -V, the TUI, commit subjects, file paths. `Zyclanium` and
 `ZYCLANIUM` are illegal in every context. the one exception
 family: the identifier-attached form (`ZYCLANIUM_GIT_HASH` as an
 env prefix) and banner comments opening with the all-caps name -
-the nginx/curl convention. `oxyzenQ-77ADC` is a proper identifier
+the nginx/curl convention. `oQs-ZADC` is a proper identifier
 and keeps its exact spelling, capitals included. prose may start
 a sentence with the lowercase name rather than capitalize it:
 rewrite the sentence if it reads badly.

@@ -11,7 +11,7 @@ the dragon's papers. read in this order for the full picture:
 | [BRANDING.md](BRANDING.md) | the brand contract: the #A855F7 law, the semantic color tiers, the 8 palettes and 5 frameworks, the lowercase law, the logo |
 | [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md) | the skinny-diet audit: every direct dependency's justification, the ban enforcement, the accepted risks |
 | [PHILOSOPHY.md](PHILOSOPHY.md) | boring and serious; why every refusal is a feature |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | oxyzenQ-77ADC: the eBPF chain, probe family, interactive render stack, and adaptive sizing |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | oQs-ZADC: the eBPF chain, probe family, interactive render stack, and adaptive sizing |
 | [USAGE.md](USAGE.md) | every command and flag, exit codes, examples |
 | [KERNEL_COMPATIBILITY.md](KERNEL_COMPATIBILITY.md) | the 5.15 floor and why; per-feature kernel needs |
 | [SAFETY_ANALYSIS.md](SAFETY_ANALYSIS.md) | the read-only proof: what the program never calls |

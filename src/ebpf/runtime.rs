@@ -118,7 +118,7 @@ pub type Totals = Vec<(u32, u64)>;
 /// the previous totals, keep the pids that moved. Wrapping-safe by
 /// construction (u64 counters; a wrap-around diff is defined
 /// arithmetic — the kernel-side u64 ns counter wraps after ~584
-/// years per pid, and a restart of the oQs-engine resets totals to 0,
+/// years per pid, and a restart of the oQs-ZADC resets totals to 0,
 /// which the same wrapping diff handles as "since restart").
 pub fn aggregate(per_cpu: &PerPidCpus, previous: &Totals) -> Totals {
     use std::collections::HashMap;
@@ -160,7 +160,7 @@ pub struct StatAggregator {
     /// Evictions detected this session (the LOWER BOUND; see
     /// event::loss_slots' certificate doc): a stat-map pid that
     /// vanished without an exit event, or a cgroup-map key that
-    /// vanished (cgroup destruction is not observed by the oQs-engine -
+    /// vanished (cgroup destruction is not observed by the oQs-ZADC -
     /// a vanished cgroup key may be a true death, counted here as
     /// an eviction because the map cannot distinguish; the number
     /// is reported with its meaning, never silently).
@@ -403,7 +403,7 @@ fn read_stat_map(map_pin: &str) -> Result<PerPidCpus> {
     let t0 = std::time::Instant::now();
     let map_data = aya::maps::MapData::from_pin(format!("{PIN_DIR}/{map_pin}")).map_err(|e| {
         Error::runtime(format!(
-            "cannot open the pinned {map_pin} map: {e}. is the oQs-engine attached? (sudo zyclanium attach)"
+            "cannot open the pinned {map_pin} map: {e}. is the oQs-ZADC attached? (sudo zyclanium attach)"
         ))
     })?;
     if tracing {
@@ -455,7 +455,7 @@ pub fn read_cgroup_map_pub(map_pin: &str) -> Result<PerCgroupCpus> {
     let map_data =
         aya::maps::MapData::from_pin(format!("{PIN_DIR}/{map_pin}")).map_err(|e| {
             crate::error::Error::runtime(format!(
-                "cannot open the pinned {map_pin} map: {e}. is the oQs-engine attached? (sudo zyclanium attach)"
+                "cannot open the pinned {map_pin} map: {e}. is the oQs-ZADC attached? (sudo zyclanium attach)"
             ))
         })?;
     let map: PerCpuHashMap<_, u64, u64> = PerCpuHashMap::try_from(Map::PerCpuLruHashMap(map_data))
@@ -585,7 +585,7 @@ mod tests {
         assert_eq!(evictions, 2);
     }
 
-    /// The wrap law: a total that wrapped (or a oQs-engine restart that
+    /// The wrap law: a total that wrapped (or a oQs-ZADC restart that
     /// reset a row) is defined arithmetic — never a panic; the
     /// restarted row's diff reads as "since restart".
     #[test]

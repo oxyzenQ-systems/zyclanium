@@ -82,9 +82,9 @@ if [ "$(id -u)" -eq 0 ]; then
 		sudo -n true 2>/dev/null && SUDO="sudo" || SUDO=""
 		attach_out=$("${SUDO}" "${BIN}" attach 2>&1); attach_rc=$?
 		if [ "${attach_rc}" -eq 0 ]; then
-			note PASS "attach pins the oqs_engine (root)"
+			note PASS "attach pins the oqs_zadc (root)"
 		else
-			note FAIL "attach pins the oqs_engine (root) - exit ${attach_rc}; the attach evidence:"
+			note FAIL "attach pins the oqs_zadc (root) - exit ${attach_rc}; the attach evidence:"
 			echo "${attach_out}" | head -4 | sed 's/^/         /'
 		fi
 		if [ -d "${pin_dir}" ] && [ -n "$(ls "${pin_dir}" 2>/dev/null)" ]; then

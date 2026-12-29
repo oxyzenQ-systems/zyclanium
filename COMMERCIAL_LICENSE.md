@@ -204,8 +204,8 @@ Notes:
 
 Companies that buy the Enterprise Internal or OEM / Redistribution
 tiers are not just getting a monitor binary. They are licensing
-the **read-only observation core** — the oxyzenQ-77ADC engine
-(Adaptive Dynamic Curiosity) and the discipline around it —
+the **read-only observation core** — the oQs-ZADC engine
+(Zenlysium Adaptive Dynamic Curiosity) and the discipline around it —
 summarized by the patterns below:
 
 1. **The daemonless lifecycle** — pinned bpf_links and maps keep

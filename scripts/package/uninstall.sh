@@ -7,9 +7,9 @@
 # artifact (the zyntralium uninstall.sh template order contract,
 # M0a scale).
 #
-# The order is the contract: removing the binary while the oQs-engine is
+# The order is the contract: removing the binary while the oQs-ZADC is
 # still attached leaves eBPF pins under /sys/fs/bpf/zyclanium - the
-# oQs-engine keeps firing with no tool left to sweep it. So before any
+# oQs-ZADC keeps firing with no tool left to sweep it. So before any
 # file is deleted, the script checks the pin directory; when pins
 # exist and a zyclanium binary is still available, it runs
 # `zyclanium detach` (root) and verifies the pins are gone. When no
@@ -50,7 +50,7 @@ if [ -d "${PIN_DIR}" ] && [ -n "$(ls -A "${PIN_DIR}" 2>/dev/null)" ]; then
 		BIN="/usr/bin/zyclanium"
 	fi
 	if [ -n "${BIN}" ]; then
-		say "the oqs_engine is still planted - sweeping it before any file goes"
+		say "the oqs_zadc is still planted - sweeping it before any file goes"
 		if sudo "${BIN}" detach; then
 			[ -z "$(ls -A "${PIN_DIR}" 2>/dev/null)" ] && say "pins swept clean" || fail "detach returned but pins remain under ${PIN_DIR}"
 		else

@@ -109,7 +109,7 @@ if [ "$LANE" = "arbitrary" ]; then
 fi
 
 # Everything the zyclanium battery needs (PID 1 owns it all): tmpfs
-# scratch, bpffs (the oQs-engine's pin surface, /sys/fs/bpf/zyclanium),
+# scratch, bpffs (the oQs-ZADC's pin surface, /sys/fs/bpf/zyclanium),
 # devpts, loopback (the execs the stream observes), and the tracing
 # substrate a real distro host mounts for its tracing tools:
 # debugfs plus tracefs at /sys/kernel/tracing - the tracepoint
@@ -137,7 +137,7 @@ fi
 # property, not a dead substrate - every other row still runs).
 # An initramfs guest mounts nothing here until somebody does
 # (systemd on a real host, this init in the guest); without it the
-# cgroup listing has no tree to read and the oQs-engine reports every
+# cgroup listing has no tree to read and the oQs-ZADC reports every
 # task under the root cgroup's id.
 mkdir -p /sys/fs/cgroup
 if grep -q ' - cgroup2 ' /proc/self/mountinfo 2>/dev/null; then
@@ -197,7 +197,7 @@ fi
 # The tracing substrate: the tracepoint attach reads
 # <tracefs>/events, and a bare /sys/kernel/tracing directory without
 # a mount fails it. The mount battery above owns the mount; this
-# probe pins the RESULT - the oQs-engine's own tracepoint must be readable.
+# probe pins the RESULT - the oQs-ZADC's own tracepoint must be readable.
 if [ -r /sys/kernel/tracing/events/sched/sched_process_exec/id ]; then
 	note "tracefs (the sched_process_exec tracepoint id is readable)" PASS
 else

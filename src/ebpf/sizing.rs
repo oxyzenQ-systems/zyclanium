@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The ZX11 sizing law: "naga tahu batasnya" — the oQs-engine's maps are
+//! The ZX11 sizing law: "naga tahu batasnya" — the oQs-ZADC's maps are
 //! sized from the machine, under a total memory budget, and the
 //! resolution is reported, never implied.
 //!
@@ -32,8 +32,8 @@
 //!      set a fully-loaded machine can produce) while the four
 //!      maps' worst-case total stays <= budget;
 //!   4. if even the minimum honest sizes (1024 slots each) bust
-//!      the budget, REFUSE - a oQs-engine that would silently
-//!      under-allocate is a oQs-engine that lies about its capacity.
+//!      the budget, REFUSE - a oQs-ZADC that would silently
+//!      under-allocate is a oQs-ZADC that lies about its capacity.
 
 use crate::error::{Error, Result};
 
@@ -145,7 +145,7 @@ pub fn effective_cpus() -> Result<u32> {
         })?;
         if parsed == 0 {
             return Err(Error::runtime(format!(
-                "{PROC_FLOOR_ENV}=0 refuses to size: a zero-CPU machine cannot host the oqs_engine"
+                "{PROC_FLOOR_ENV}=0 refuses to size: a zero-CPU machine cannot host the oqs_zadc"
             )));
         }
         return Ok(parsed);
@@ -171,7 +171,7 @@ pub fn effective_cpus() -> Result<u32> {
 pub fn resolve(cpus: u32) -> Result<Resolution> {
     if cpus == 0 {
         return Err(Error::runtime(
-            "resolve(0): a zero-CPU machine cannot host the oqs_engine",
+            "resolve(0): a zero-CPU machine cannot host the oqs_zadc",
         ));
     }
     // The shapes' arithmetic, single-sourced through
@@ -202,7 +202,7 @@ pub fn resolve(cpus: u32) -> Result<Resolution> {
     }
     if 2 * cg_shape(cg_slots.max(ABSOLUTE_FLOOR)).worst_case_bytes(cpus) > family_budget {
         return Err(Error::runtime(format!(
-            "attach refused: even one cgroup-map slot per CPU needs {} bytes for {cpus} CPUs, over the {} MiB budget. this machine cannot host the oqs_engine",
+            "attach refused: even one cgroup-map slot per CPU needs {} bytes for {cpus} CPUs, over the {} MiB budget. this machine cannot host the oqs_zadc",
             2 * cg_shape(ABSOLUTE_FLOOR).worst_case_bytes(cpus),
             BUDGET_BYTES / (1024 * 1024)
         )));
@@ -222,7 +222,7 @@ pub fn resolve(cpus: u32) -> Result<Resolution> {
     }
     if 2 * proc_shape(proc_slots.max(ABSOLUTE_FLOOR)).worst_case_bytes(cpus) > family_budget {
         return Err(Error::runtime(format!(
-            "attach refused: even one proc-map slot per CPU needs {} bytes for {cpus} CPUs, over the {} MiB budget. this machine cannot host the oqs_engine",
+            "attach refused: even one proc-map slot per CPU needs {} bytes for {cpus} CPUs, over the {} MiB budget. this machine cannot host the oqs_zadc",
             2 * proc_shape(ABSOLUTE_FLOOR).worst_case_bytes(cpus),
             BUDGET_BYTES / (1024 * 1024)
         )));

@@ -6,10 +6,10 @@
 ## the lifecycle
 
 ```
-sudo zyclanium attach        # once, as root: plant the oQs-engine
+sudo zyclanium attach        # once, as root: plant the oQs-ZADC
 zyclanium                   # the runtime table every 1s (Ctrl-C to stop)
 zyclanium status            # counters + loss certificate
-sudo zyclanium detach       # once, as root: sweep the oQs-engine
+sudo zyclanium detach       # once, as root: sweep the oQs-ZADC
 ```
 
 after attach, the pins under /sys/fs/bpf/zyclanium are chowned to
@@ -17,7 +17,7 @@ the invoking user, so reads (the run, status) never need sudo
 again. attach is idempotent: a second attach reports
 already-attached; a partial pin set (a crashed attach) is swept
 and replanted. detach removes the link pin first, so an
-interrupted detach leaves a detached oQs-engine, never a half-attached
+interrupted detach leaves a detached oQs-ZADC, never a half-attached
 one.
 
 ## commands
@@ -25,17 +25,17 @@ one.
 | command | what it does | status |
 |---|---|---|
 | (none) | the stat table (ZX5-ZX9): per-task CPU time AND runqueue wait (PID, CPU%, RUNTIME(ms), WAIT(ms), COMM) plus the per-cgroup page_alloc and block_io (queued r/w bytes) rate lines, refreshed every --realtime seconds; -v adds the lifecycle event stream (exec/fork/exit) after each tick | live |
-| attach | plant the oQs-engine (root). also ensures kernel.sched_schedstats=1 (the WAIT lane's gate): the report names the action ("schedstats: enabled ... WAIT events ride" / already on / "NOT enabled ... WAIT unavailable" with the fix); the old value is recorded and detach restores it | live |
-| detach | sweep the oQs-engine (root); restores kernel.sched_schedstats to the value attach recorded ("schedstats: restored ..." / "nothing to restore") | live |
+| attach | plant the oQs-ZADC (root). also ensures kernel.sched_schedstats=1 (the WAIT lane's gate): the report names the action ("schedstats: enabled ... WAIT events ride" / already on / "NOT enabled ... WAIT unavailable" with the fix); the old value is recorded and detach restores it | live |
+| detach | sweep the oQs-ZADC (root); restores kernel.sched_schedstats to the value attach recorded ("schedstats: restored ..." / "nothing to restore") | live |
 | status | pin estate, counters, the complete loss certificate (drop/evict/overflow), the ZX11 map-sizing resolution line | live |
 | ZYCLANIUM_PROC_FLOOR=<cpus> | the ZX11 test seam: override the CPU count the map sizing sees (simulates huge machines; production never sets it) | env |
-| doctor | the diagnostics report: the BUILD block, the kernel/BTF/BPF fs/root/oQs-engine rows, the eBPF verdict, the warnings | live |
+| doctor | the diagnostics report: the BUILD block, the kernel/BTF/BPF fs/root/oQs-ZADC rows, the eBPF verdict, the warnings | live |
 | sig | the depth-matrix self-check: six depths, the provenance report. The report is the verdict surface (the zyntralium shape): it prints once and the exit code carries the class - AUTHENTIC exits 0, UNSIGNED and TAMPERED exit 1, no second error line. `--expect-b3 <64-hex>` turns the D3 row into a real comparison against the published release hash (a mismatch is TAMPERED, D3 named) | live |
 | --expect-b3 <64-hex> | off | sig only: the published release hash (`binary_b3` in the package manifest). The binary-self-hash row compares the running image against it; without it the row only reports the fingerprint. A non-digest value or another command is a usage error (exit 2) |
 | --check-update | release check: one plain-HTTP exchange with the release host (refuses as root, exit 1) | live, with one honest limit: GitHub answers plain HTTP with a redirect to https, and the build carries no TLS stack, so against today's release host the command exits 1 and names that reason instead of guessing. Pre-release versions compare by semver order: a `2.0.0-alpha.1` build reports `2.0.0` and `2.0.0-alpha.2` as updates and `2.0.0-alpha.1` or older as current |
 | show-process PID | focused process view: the pid's subtree from /proc's parent map, runtime-annotated, tree-rendered (dead pid = loud refusal) | live |
 | show-cgroup ID | focused cgroup view: the cgroup's live tasks (every task whose /proc/<pid>/cgroup names the cgroup's v2 path), each annotated with the runtime map's CPU time; on a host with no cgroup v2 hierarchy it falls back to the page-alloc map's hot rows and labels them; an id live nowhere is a loud refusal naming the fix | live |
-| list-available-cgroups | the cgroup v2 tree from the cgroupfs walk: ID (the kernel's cgroup id, which is the cgroup directory's inode number), process count, path; needs no root and no oQs-engine; refuses by name on a host with no cgroup v2 hierarchy (a v1 or hybrid layout); -v traces on stderr only | live |
+| list-available-cgroups | the cgroup v2 tree from the cgroupfs walk: ID (the kernel's cgroup id, which is the cgroup directory's inode number), process count, path; needs no root and no oQs-ZADC; refuses by name on a host with no cgroup v2 hierarchy (a v1 or hybrid layout); -v traces on stderr only | live |
 | help [topic], -h, --help | the reference (the family layout); with a topic or after a command, that command's block alone | live |
 | -V, --version | the version report: build label, commit, signature, depth-matrix | live |
 
@@ -79,7 +79,7 @@ fires five best-effort layers, in order:
 
 semantics: it is an early return (the cosmostrix lineage) — the
 flag wins over any command on the same line, works without a
-planted oQs-engine, without root, and under a redirect; the tty-gated
+planted oQs-ZADC, without root, and under a redirect; the tty-gated
 layers (3, 4, 5) self-skip when no terminal is on the other side
 of the pipe. NOTHING prints after the layers — the clean screen
 is the message.
@@ -105,13 +105,13 @@ envelope; the bytes below are real output shapes (long values
 shortened with `...`).
 
 ```
-$ zyclanium status --print-json                      # detached oQs-engine
-{"status":{"oqs_engine":"detached"}}
+$ zyclanium status --print-json                      # detached oQs-ZADC
+{"status":{"oqs_zadc":"detached"}}
 
 $ zyclanium status --print-json                      # attached (sorted keys)
 {"status":{"block":{"offers":40,"overflow":1},"dropped":1,"invariant_holds":true,
  "loss":{"drop":1,"overflow":3},"offered":10,"page":{"offers":900,"overflow":0},
- "runtime":{"offers":500,"overflow":0},"submitted":9,"oqs_engine":"attached",
+ "runtime":{"offers":500,"overflow":0},"submitted":9,"oqs_zadc":"attached",
  "wait":{"offers":300,"overflow":2}}}
 
 $ zyclanium doctor --print-json
@@ -153,7 +153,7 @@ tree and the rows are the tasks the runtime map saw instead.
 A refusal under `--print-json` is still JSON: stdout carries
 `{"error":{"exit_code":1,"message":"..."}}`, stderr stays empty,
 and the exit code is the error's own (1 for a refusal such as a
-dead pid or a detached oQs-engine, 2 for a usage error, which the
+dead pid or a detached oQs-ZADC, 2 for a usage error, which the
 parser reports as prose before the flag is honored).
 
 ## the interactive viewport (the terminal lifecycle)

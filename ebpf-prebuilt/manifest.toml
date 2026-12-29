@@ -10,8 +10,8 @@
 
 toolchain = "nightly-2026-09-18"
 bpf_linker = "0.11.1"
-generated = "2026-12-27T06:29:53Z"
-ebpf_tree_blake3 = "d77fa3b8b4eabb7ae5d16024226917c8e4ff2a324b6c5939c8f72b829e019db6"
+generated = "2026-12-29T18:32:10Z"
+ebpf_tree_blake3 = "7e5f22755f977d3240976e691a043fc63d4cf8816a76b49a8ea1a6ee83c68488"
 built_by = "rezky_nightky (oxyzenQ) <130107241+oxyzenQ@users.noreply.github.com>"
 
 [[object]]

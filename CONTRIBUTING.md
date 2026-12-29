@@ -116,7 +116,7 @@ src/
                          escaping, tested)
   info/
     mod.rs             — -V version report (name, version, description,
-                         architecture: oxyzenQ-77ADC, build, license)
+                         architecture: oQs-ZADC, build, license)
   theme/
     mod.rs             — 8 color palettes and 4 rendered frameworks
   terminal/

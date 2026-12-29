@@ -221,7 +221,7 @@ jobs:
 
       # ZX12 - the scale stress: a SECOND boot of the same VM,
       # this time running the stress payload (10k live processes
-      # against the oQs-engine; the loss certificate, the tick budget,
+      # against the oQs-ZADC; the loss certificate, the tick budget,
       # the RSS bound, and the offer counter all asserted inside
       # the guest). The script rides --extra (packed into the
       # initramfs) and runs through the twin's --run mode; its

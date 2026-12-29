@@ -77,14 +77,14 @@ def main() -> int:
                 None,
                 "5.15",
             ),  # exit 0 or 1 (env verdict), never 2; the kernel row names the floor
-            (["status"], 0, "oQs-engine:"),
+            (["status"], 0, "oQs-ZADC:"),
             (
                 ["sig"],
                 None,
                 "D4 object-integrity",
             ),  # exit 0 (authentic) or 1 (unsigned/tampered), never 2; the depth row renders
             # ZX19 shipped the focused modes: a live target
-            # renders (0) when the oQs-engine is attached, refuses its
+            # renders (0) when the oQs-ZADC is attached, refuses its
             # own honest text when detached (1) - both pass the
             # None (either-exit) contract; a dead pid always
             # refuses (1).

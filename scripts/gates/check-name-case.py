@@ -12,7 +12,7 @@
 # ZYCLANIUM-DISCLAIMER style marker) and banner comment lines
 # opening with the all-caps name. Two proper identifiers keep
 # their exact spelling, capitals included:
-#   - `oxyzenQ-77ADC` (the owner's identifier), and
+#   - `oQs-ZADC` (the owner's identifier), and
 #   - `oQs` (the brand mark: the default palette AND the default
 #     framework of the theme layer - its capital Q is the brand,
 #     never a name-case violation; see docs/BRANDING.md).
@@ -38,7 +38,7 @@ CAPITALIZED = NAME[0].upper() + NAME[1:]
 # identifiers are law, not findings (the owner's brand law). They
 # are named here so an audit reads the allowance from the gate
 # itself, not from memory.
-BRAND_MARKS = ("oQs", "oxyzenQ-77ADC")
+BRAND_MARKS = ("oQs", "oQs-ZADC")
 
 # Files that DEFINE the law (docs/RULES.md, the gate's own
 # description) or TEST it (the info module's render tests) must be

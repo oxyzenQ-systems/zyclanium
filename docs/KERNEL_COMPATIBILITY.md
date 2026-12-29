@@ -16,7 +16,7 @@ complete and stable there:
 | bpf_get_current_cgroup_id helper | 4.18 | cgroup attribution |
 | LIBBPF_PIN_BY_NAME map pinning | 5.5+ (libbpf contract) | the pin estate |
 | BPF_atomic 64-bit fetch-add (cpu v3) | 5.1 | loss counters |
-| pinned bpf_link (fd-backed) | 5.5+ | the daemonless oQs-engine |
+| pinned bpf_link (fd-backed) | 5.5+ | the daemonless oQs-ZADC |
 | tracepoint programs | forever | the probe family |
 | BTF (debug info in the object) | 5.2+ | aya's verifier diagnostics |
 
@@ -28,7 +28,7 @@ the support matrix boring.
 
 `zyclanium doctor` reports the live verdicts: kernel release
 against the floor, BTF presence, bpffs mount, privileges, the
-eBPF lane, the oQs-engine estate. every verdict names its evidence. on a
+eBPF lane, the oQs-ZADC estate. every verdict names its evidence. on a
 refused host, doctor's output is the complete diagnosis.
 
 ## what is NOT supported, ever

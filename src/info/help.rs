@@ -107,10 +107,10 @@ fn example(indent: &str, note: &str, cmd: &str) -> Vec<Line> {
 
 const GROUPS: &[(&str, &[Block])] = &[
     (
-        "oQs-engine — plant and sweep the kernel engine",
+        "oQs-ZADC — plant and sweep the kernel engine",
         OQS_ENGINE_BLOCKS,
     ),
-    ("monitor — what the oQs-engine sees", MONITOR_BLOCKS),
+    ("monitor — what the oQs-ZADC sees", MONITOR_BLOCKS),
     ("system — support", SYSTEM_BLOCKS),
 ];
 

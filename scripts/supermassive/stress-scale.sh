@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 #
 # stress-scale: the ZX12 evidence - 10k live processes against the
-# oQs-engine, inside the KVM witness (bash: the packed rootfs carries no
+# oQs-ZADC, inside the KVM witness (bash: the packed rootfs carries no
 # python3, and the assertions need only grep/awk/time).
 #
 # The point is NOT "it does not crash". The assertions:
@@ -57,7 +57,7 @@ fi
 
 fail() { echo "STRESS-SCALE: FAIL - $*"; exit 1; }
 
-# The oQs-engine: attach fresh (idempotent if already attached).
+# The oQs-ZADC: attach fresh (idempotent if already attached).
 "$BIN" attach >/dev/null 2>&1 || fail "attach refused before the estate"
 
 # -- the estate ------------------------------------------------------

@@ -99,8 +99,8 @@ pub fn status_json(
     )
 }
 
-/// The status JSON (detached shape): the oQs-engine state is the one
-/// fact a detached oQs-engine carries.
+/// The status JSON (detached shape): the oQs-ZADC state is the one
+/// fact a detached oQs-ZADC carries.
 pub fn status_json_detached() -> String {
     status_body("detached", None)
 }
@@ -110,10 +110,10 @@ fn lane_pair(offers: u64, overflow: u64) -> Json {
     jobj! { "offers" => offers, "overflow" => overflow }
 }
 
-/// The status envelope: the oQs-engine state plus, when attached, the
+/// The status envelope: the oQs-ZADC state plus, when attached, the
 /// counters object merged at the same level.
-fn status_body(oqs_engine: &str, counters: Option<Json>) -> String {
-    let mut body = jobj! { "oqs_engine" => oqs_engine };
+fn status_body(oqs_zadc: &str, counters: Option<Json>) -> String {
+    let mut body = jobj! { "oqs_zadc" => oqs_zadc };
     if let Some(Json::Object(counters)) = counters
         && let Json::Object(target) = &mut body
     {
@@ -255,7 +255,7 @@ mod tests {
             btf: true,
             bpffs: true,
             is_root: false,
-            oqs_engine: crate::ebpf::PinState::Empty,
+            oqs_zadc: crate::ebpf::PinState::Empty,
             sizing_ok: true,
             schedstats: crate::tui::stats::Knob::On,
         });
@@ -354,7 +354,7 @@ mod tests {
             1,
             3,
         );
-        assert!(attached.contains("\"oqs_engine\":\"attached\""));
+        assert!(attached.contains("\"oqs_zadc\":\"attached\""));
         assert!(attached.contains("\"offered\":10"));
         assert!(attached.contains("\"dropped\":1"));
         assert!(attached.contains("\"invariant_holds\":true"));
@@ -379,12 +379,12 @@ mod tests {
             "the consolidated loss certificate rides the status JSON: {attached}"
         );
         let detached = status_json_detached();
-        assert_eq!(detached, "{\"status\":{\"oqs_engine\":\"detached\"}}");
+        assert_eq!(detached, "{\"status\":{\"oqs_zadc\":\"detached\"}}");
         // The whole attached object, byte for byte: the sorted
         // order is the contract a script can pin.
         assert_eq!(
             attached,
-            "{\"status\":{\"block\":{\"offers\":40,\"overflow\":1},\"dropped\":1,\"invariant_holds\":true,\"loss\":{\"drop\":1,\"overflow\":3},\"offered\":10,\"oqs_engine\":\"attached\",\"page\":{\"offers\":900,\"overflow\":0},\"runtime\":{\"offers\":500,\"overflow\":0},\"submitted\":9,\"wait\":{\"offers\":300,\"overflow\":2}}}"
+            "{\"status\":{\"block\":{\"offers\":40,\"overflow\":1},\"dropped\":1,\"invariant_holds\":true,\"loss\":{\"drop\":1,\"overflow\":3},\"offered\":10,\"oqs_zadc\":\"attached\",\"page\":{\"offers\":900,\"overflow\":0},\"runtime\":{\"offers\":500,\"overflow\":0},\"submitted\":9,\"wait\":{\"offers\":300,\"overflow\":2}}}"
         );
     }
 }

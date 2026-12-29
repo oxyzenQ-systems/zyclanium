@@ -77,8 +77,14 @@ pub fn parse_mem_total(text: &str) -> Option<u64> {
 }
 
 /// Read the host's MemTotal (/proc/meminfo) in bytes; None when
-/// the file would not answer.
+/// the file would not answer - and under miri, whose isolation has
+/// no /proc and refuses the open itself (the sampler's tests take
+/// the same stance): None, so the floor budget answers.
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
 pub fn read_mem_total() -> Option<u64> {
+    if cfg!(miri) {
+        return None;
+    }
     std::fs::read_to_string("/proc/meminfo")
         .ok()
         .and_then(|t| parse_mem_total(&t))

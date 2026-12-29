@@ -78,7 +78,8 @@ pub struct Framework {
     pub layout: &'static str,
 }
 
-/// The 5 locked frameworks (oQs default; the night-zyclanium-tui-2
+/// The 5 locked frameworks (oQs-cosmic default, the owner's law of
+/// night-cybermaster-1; the night-zyclanium-tui-2
 /// set: the old deepsea/sci-fi/pro/boring layouts retired; oQs-2
 /// joined with night-kafe-1 and was replaced by oQs-cosmic with
 /// night-cybermaster-1 - the owner's luxury deck over the same
@@ -86,7 +87,7 @@ pub struct Framework {
 pub const FRAMEWORKS: [Framework; 5] = [
     Framework {
         name: "oQs",
-        layout: "hadal: zero decoration, hairline strata, depth-of-field tree dimming (OKLab lightness by depth), micro-block bars, accent only at focal points (the default)",
+        layout: "hadal: zero decoration, hairline strata, depth-of-field tree dimming (OKLab lightness by depth), micro-block bars, accent only at focal points",
     },
     Framework {
         name: "spaceship",
@@ -102,7 +103,7 @@ pub const FRAMEWORKS: [Framework; 5] = [
     },
     Framework {
         name: "oQs-cosmic",
-        layout: "cosmic: the luxury deck - the title with the uptime, the memory and swap decks in SI (used / total, free, the share, the swap kinds), the cpu line with the thread count, the per-thread pipe grid, the rates row, the oQs tree below",
+        layout: "cosmic: the luxury deck - the title with the uptime, the memory and swap decks in SI (used / total, free, the share, the swap kinds), the cpu line with the thread count, the per-thread pipe grid, the rates row, the oQs tree below (the default)",
     },
 ];
 
@@ -120,8 +121,9 @@ pub fn framework(name: &str) -> Option<&'static Framework> {
 
 /// The default palette (oQs, #a855f7 - the owner's brand mark).
 pub const DEFAULT_PALETTE: &str = "oQs";
-/// The default framework (oQs, the hadal layout).
-pub const DEFAULT_FRAMEWORK: &str = "oQs";
+/// The default framework (oQs-cosmic, the luxury deck - the
+/// owner's law of night-cybermaster-1).
+pub const DEFAULT_FRAMEWORK: &str = "oQs-cosmic";
 
 #[cfg(test)]
 mod tests {
@@ -137,7 +139,7 @@ mod tests {
     fn defaults_resolve() {
         assert_eq!(palette(DEFAULT_PALETTE).unwrap().name, "oQs");
         assert_eq!(palette("oQs").unwrap().accent, "#a855f7");
-        assert_eq!(framework(DEFAULT_FRAMEWORK).unwrap().name, "oQs");
+        assert_eq!(framework(DEFAULT_FRAMEWORK).unwrap().name, "oQs-cosmic");
         // The palette set and the framework set are independent: the
         // name "spaceship" rides only the framework axis now.
         assert!(palette("spaceship").is_none());

@@ -233,7 +233,7 @@ is untested and labeled as such.
 
 --theme-colors is the skin (8 locked palettes, `oQs` / #a855f7
 default). --theme-framework is the bones (5 locked layouts,
-`oQs` default). the two axes are independent: any palette
+`oQs-cosmic` default). the two axes are independent: any palette
 rides any framework.
 
 the render stack, all in-tree, no crossterm/ratatui:
@@ -292,7 +292,8 @@ the render stack, all in-tree, no crossterm/ratatui:
   source);
 - src/theme/framework.rs - the five frames: oQs (hadal), spaceship
   (orrery), focus (vellum), cyberblade (spire), and oQs-cosmic
-  (the luxury deck over the same hadal tree); pairwise-distinct
+  (the luxury deck over the same hadal tree, the default);
+  pairwise-distinct
   by test, and the CLI refusal names the legal set;
 - src/terminal/ - the TUI's terminal lifecycle, no TUI framework:
   lifecycle.rs enters in a fixed order (the terminal's writer

@@ -168,7 +168,7 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
     ),
     (
         "--theme-framework NAME",
-        "The layout (the names ride the next line): default oQs",
+        "The layout (the names ride the next line): default oQs-cosmic",
         None,
     ),
 ];

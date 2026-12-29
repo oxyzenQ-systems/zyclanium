@@ -55,14 +55,17 @@ pub struct TuiState {
 impl TuiState {
     /// Fresh state for a terminal of the given size: scroll at
     /// the top, the default palette (oQs), the default framework
-    /// (oQs), the help closed.
+    /// (oQs-cosmic, theme::DEFAULT_FRAMEWORK), the help closed.
     pub fn new(rows: usize, cols: usize) -> Self {
         Self {
             row_base: 0,
             col_base: 0,
             scroll: 0,
             palette_index: 0,
-            framework_index: 0,
+            framework_index: crate::theme::FRAMEWORKS
+                .iter()
+                .position(|f| f.name == crate::theme::DEFAULT_FRAMEWORK)
+                .unwrap_or(0),
             help_open: false,
             rows,
             cols,
@@ -150,14 +153,14 @@ mod tests {
             seen.push(s.cycle_framework());
         }
         assert_eq!(seen.len(), 5, "one lap names each framework once");
-        assert_eq!(seen[0], "spaceship", "first press leaves oQs");
+        assert_eq!(seen[0], "oQs", "first press leaves the cosmic deck");
         assert_eq!(
-            seen[3], "oQs-cosmic",
-            "the cosmic deck rides the lap's last leg"
+            seen[4], "oQs-cosmic",
+            "the lap's last leg wraps home to the cosmic deck"
         );
         let names: Vec<&str> = crate::theme::FRAMEWORKS.iter().map(|f| f.name).collect();
         assert!(seen.iter().all(|n| names.contains(n)));
-        assert_eq!(s.framework(), "oQs", "the lap wraps home");
+        assert_eq!(s.framework(), "oQs-cosmic", "the lap wraps home");
     }
 
     #[test]

@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The night-zyclanium-tui-2 framework layouts: the tulang naga
-//! (the bones) - WHAT goes where. Four locked layouts, each
-//! painting the SAME data through a different frame:
+//! The framework layouts: the tulang naga (the bones) - WHAT goes
+//! where. Five locked layouts, each painting the SAME data through
+//! a different frame:
 //!
-//!   oQs (default)     - the hadal design: zero decoration, one-line
+//!   oQs               - the hadal design: zero decoration, one-line
 //!                       header, a horizontal hairline stratum
 //!                       under the header and above the footer;
 //!   spaceship         - the orrery design: a two-row dashboard
@@ -15,7 +15,11 @@
 //!                       one-line masthead over a hairline;
 //!   cyberblade        - the spire design: the twin-spire split's
 //!                       header line (the split body itself paints
-//!                       through the spire panel).
+//!                       through the spire panel);
+//!   oQs-cosmic        - the luxury deck (the default since
+//!                       night-cybermaster-1): the cpu line and the
+//!                       thread grid on top, the memory and swap
+//!                       decks under them, the hadal tree below.
 //!
 //! The frame paints the STRUCTURE (the rules, the cosmic rows'
 //! placement, the footer's reservation); the cosmic

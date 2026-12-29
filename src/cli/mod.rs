@@ -136,7 +136,7 @@ impl Default for Cli {
             precision: false,
             expect_b3: None,
             theme_colors: "oQs".to_string(),
-            theme_framework: "oQs".to_string(),
+            theme_framework: crate::theme::DEFAULT_FRAMEWORK.to_string(),
             help_requested: false,
             help_topic: None,
             version_requested: false,
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(cli.realtime, 1);
         assert_eq!(cli.depth, 6);
         assert_eq!(cli.theme_colors, "oQs");
-        assert_eq!(cli.theme_framework, "oQs");
+        assert_eq!(cli.theme_framework, "oQs-cosmic");
         assert!(cli.command.is_none());
     }
 

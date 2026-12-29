@@ -65,7 +65,11 @@ fn the_locked_keys_do_exactly_that() {
     assert!(!apply_key(Key::Theme, &mut s, 100, 22));
     assert_eq!(s.palette_index, 1, "t cycles the palette");
     assert!(!apply_key(Key::Framework, &mut s, 100, 22));
-    assert_eq!(s.framework(), "spaceship", "f cycles the framework");
+    assert_eq!(
+        s.framework(),
+        "oQs",
+        "f cycles the framework off the default deck"
+    );
     let before = s.scroll;
     apply_key(Key::Down, &mut s, 100, 22);
     assert_eq!(s.scroll, before + 1, "down scrolls");
@@ -90,7 +94,10 @@ fn the_options_ride_the_cli() {
     let cli = Cli::parse(["--realtime", "5", "--theme-colors", "caffee"]).unwrap();
     let options = TuiOptions::from_cli(&cli);
     assert_eq!(options.depth, cli.depth);
-    assert_eq!(options.framework, "oQs");
+    assert_eq!(
+        options.framework, "oQs-cosmic",
+        "the cosmic deck opens by default"
+    );
     assert_eq!(
         options.palette, "caffee",
         "--theme-colors is the opening palette"
@@ -145,7 +152,7 @@ fn the_scroll_window_rides_the_real_body_budget() {
         root.children
             .push(TreeNode::leaf(i, &format!("proc{i}"), 1.0));
     }
-    let s = state(24); // 80 cols; oQs is the opening framework
+    let s = state(24); // 80 cols; the frame() helper paints oQs
     let mut grid = DiffGrid::new(24, 80);
     let (_, budget) = render_tick(&mut grid, &frame(&s, &root, "oQs"));
     let total = tree_row_total(&root, 6);

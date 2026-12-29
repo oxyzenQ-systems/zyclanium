@@ -13,7 +13,7 @@ use super::harness::{Pty, opened, quit, the_first_frame};
 /// True once a mem gauge's own line wears an SI byte pair
 /// (used/total), whatever the head's spelling (MEM, mem, Mem[). The
 /// check is line-bound on purpose: the whole screen's text also
-/// carries the rates row, whose "3.4MB/s" (the raw "2097152B/s"
+/// carries the rates row, whose "2.1MB/s" (the SI form of 2097152
 /// under --precision) satisfied the older whole-screen check with
 /// no mem pair on the gauge at all (a false positive,
 /// night-caffeine-1). The pair is the first slash token behind the
@@ -33,7 +33,8 @@ fn mem_pair_line(text: &str) -> bool {
 /// The precision lane, live on the pty (night-kafe-1): --precision
 /// rides the real loop, and the header answers with the exact
 /// counters - the estate's pinned rates byte-exact ("pg 7 pages/s",
-/// "io 2097152B/s", never a rounded per-second rate), the mem gauge
+/// "io 2.1MB/s" - the tick's byte count in SI, never a rounded
+/// per-second rate), the mem gauge
 /// with the SI byte pair from the REAL /proc/meminfo (the sampler's
 /// first read rides frame 0; no delta is needed for bytes). This is
 /// the proof the exact-counter header is a rendered truth, not a
@@ -48,7 +49,7 @@ fn the_precision_lane_paints_exact_counters_live() {
     the_first_frame(&mut pty);
     let exact = pty.wait_until(&|p: &Pty| {
         let text = p.screen.text();
-        text.contains("pg 7 pages/s") && text.contains("io 2097152B/s")
+        text.contains("pg 7 pages/s") && text.contains("io 2.1MB/s")
     });
     pty.checked(
         exact,
@@ -96,7 +97,7 @@ fn the_first_frame_opens_on_the_hosts_real_gauges() {
 /// The precision lane at a longer cadence, live on the pty
 /// (night-caffeine-1): the same real loop with a three-second tick
 /// (--realtime 3's seat) prints the tick's exact count and NAMES
-/// its window - "pg 7 pages/3s", "io 2097152B/3s" - never a
+/// its window - "pg 7 pages/3s", "io 2.1MB/3s" - never a
 /// per-second unit over a three-second total.
 #[test]
 fn the_precision_lane_names_a_slow_cadences_window_live() {
@@ -108,7 +109,7 @@ fn the_precision_lane_names_a_slow_cadences_window_live() {
     the_first_frame(&mut pty);
     let named = pty.wait_until(&|p: &Pty| {
         let text = p.screen.text();
-        text.contains("pg 7 pages/3s") && text.contains("io 2097152B/3s")
+        text.contains("pg 7 pages/3s") && text.contains("io 2.1MB/3s")
     });
     pty.checked(named, "the three-second tick names its window");
     pty.checked(

@@ -142,7 +142,7 @@ oQs-2 gauge stack replaced by oQs-cosmic with night-cybermaster-1):
 | 2 | `spaceship` | orrery: radial arc gauges for CPU/MEM, satellites for load/runqueue/page/block/loss, per-core orbit segments, table below |
 | 3 | `focus` | vellum: editorial ledger, double-rule masthead, hairline gauges over baselines, right-aligned numbers, no block bars |
 | 4 | `cyberblade` | spire: twin-spire split, the tree left (~62%), a vertical telemetry spire right; collapses below 100 columns |
-| 5 | `oQs-cosmic` (default) | cosmic: the luxury deck - the title with the uptime, the memory and swap decks in SI (used/total, the free remainder, the share, the swap kinds zram/partition/file the kernel reports), the cpu line with the thread count, the per-thread pipe grid in each thread's own heat, the rates row, the oQs tree below |
+| 5 | `oQs-cosmic` (default) | cosmic: the luxury deck - the title with the uptime, the cpu line with the thread count, the per-thread pipe grid in each thread's own heat (flush with the right edge at every width, folded on a short terminal), the memory and swap decks in SI under it (used/total, the free remainder, the share, the swap kinds zram/partition/file the kernel reports, the bar filling its row), the rates row, the oQs tree below; under the 45x8-cell floor the floating notice `ups the screen, too small` rides |
 
 An unknown name on either axis is a usage error (exit 2) that names
 the token and the near-miss.

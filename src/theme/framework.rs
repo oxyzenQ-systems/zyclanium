@@ -76,10 +76,10 @@ pub fn frame_for(name: &str) -> Option<Frame> {
         }),
         "oQs-cosmic" => Some(Frame {
             // The cosmic deck: the row count adapts to the thread
-            // grid the data brings (the title, two decks, the cpu
-            // line, one to eight grid rows, the rates: seven to
-            // fourteen rows). The field names the shape, not a
-            // promise.
+            // grid the data and the terminal's height bring (the
+            // title, the cpu line, zero to eight grid rows, the two
+            // decks, the rates: six to fourteen rows). The field
+            // names the shape, not a promise.
             header_rows: 7,
             rule: Some('─'),
             footer: true,
@@ -231,8 +231,17 @@ mod tests {
         let mut firsts = Vec::new();
         for name in ["oQs", "spaceship", "focus", "cyberblade", "oQs-cosmic"] {
             let mut grid = DiffGrid::new(24, 80);
-            let header =
-                cosmic::header_lines(name, "zyclanium", &host, &ticks, 1.0, 80, &mono(), false);
+            let header = cosmic::header_lines(
+                name,
+                "zyclanium",
+                &host,
+                &ticks,
+                1.0,
+                80,
+                24,
+                &mono(),
+                false,
+            );
             let footer = cosmic::footer_line("oQs", &host, &ticks, 80, &mono());
             let (top, _budget) = paint_frame(&mut grid, name, &header, Some(&footer), &mono());
             let _ = grid.flush();

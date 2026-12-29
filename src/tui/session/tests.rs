@@ -497,3 +497,80 @@ fn the_style_table_stays_put_across_a_long_run() {
         );
     }
 }
+
+/// The cosmic deck rides the loop in the owner's order: the cpu
+/// line under the title, the thread grid under it, the memory and
+/// swap decks below, the rates last.
+#[test]
+fn the_cosmic_deck_rides_the_loop_in_the_owners_order() {
+    let tree = TreeNode::leaf(1, "p", 1.0);
+    let mut grid = DiffGrid::new(24, 80);
+    let s = TuiState::new(24, 80);
+    let mut t = frame(&s, &tree, "oQs");
+    t.framework = "oQs-cosmic";
+    let _ = render_tick(&mut grid, &t);
+    assert!(
+        grid.painted_row(0).starts_with("zyclanium - oQs"),
+        "{}",
+        grid.painted_row(0)
+    );
+    assert!(
+        grid.painted_row(1).starts_with("cpu -"),
+        "{}",
+        grid.painted_row(1)
+    );
+    assert_eq!(
+        grid.painted_row(2).trim_end(),
+        "threads -",
+        "the grid's honest dash"
+    );
+    assert!(
+        grid.painted_row(3).starts_with("Mem -"),
+        "{}",
+        grid.painted_row(3)
+    );
+    assert!(
+        grid.painted_row(4).starts_with("Swap -"),
+        "{}",
+        grid.painted_row(4)
+    );
+    assert!(
+        grid.painted_row(5).contains("pg "),
+        "{}",
+        grid.painted_row(5)
+    );
+}
+
+/// The floating notice rides through the whole loop render while
+/// the terminal is under the floor (45 columns by 8 rows), and
+/// never at or above it.
+#[test]
+fn the_too_small_notice_rides_under_the_floor() {
+    let tree = TreeNode::leaf(1, "p", 1.0);
+    for (rows, cols) in [(7usize, 80usize), (8, 44), (4, 30)] {
+        let mut grid = DiffGrid::new(rows, cols);
+        let s = TuiState::new(rows, cols);
+        let _ = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
+        let joined = (0..rows)
+            .map(|r| grid.painted_row(r))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            joined.contains("ups the screen"),
+            "{rows}x{cols}: the notice rides: {joined:?}"
+        );
+    }
+    for (rows, cols) in [(8usize, 45usize), (24, 80), (36, 98)] {
+        let mut grid = DiffGrid::new(rows, cols);
+        let s = TuiState::new(rows, cols);
+        let _ = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
+        let joined = (0..rows)
+            .map(|r| grid.painted_row(r))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(
+            !joined.contains("ups the screen"),
+            "{rows}x{cols}: the floor stands: {joined:?}"
+        );
+    }
+}

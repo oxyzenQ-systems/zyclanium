@@ -169,7 +169,9 @@ pub(super) fn gauge_text(pct: f64, bytes: Option<(u64, u64)>, precision: bool) -
 /// The rates line's pieces: the page count rate, the block byte
 /// rate (SI), the loss certificate. The default lane divides by the
 /// tick's length (a true per-second rate); the precision lane
-/// prints the tick's exact count, and an exact count names its
+/// prints the tick's exact page count and its byte count in SI
+/// (the owner's SI law - no raw byte figure past a kilo), and an
+/// exact count names its
 /// window - "pages/s" at the one-second cadence, "pages/3s" at a
 /// three-second one (a three-second total is not a per-second
 /// rate, and the unit must not claim it). The loss piece wears
@@ -186,7 +188,11 @@ pub(super) fn rate_pieces(ticks: &TickStats, interval_secs: f64, precision: bool
         "pg 0/s".to_string()
     };
     let io = if interval_secs > 0.0 && precision {
-        format!("io {}B/{}", ticks.block_bytes, window(interval_secs))
+        format!(
+            "io {}/{}",
+            crate::util::fmt_si_bytes(ticks.block_bytes),
+            window(interval_secs)
+        )
     } else if interval_secs > 0.0 {
         format!(
             "io {}/s",

@@ -54,7 +54,7 @@ print the same block.
 | --no-color | off | live: forces both output lanes plain (the report paint, the error line) |
 | --reset-terminal | - | live: the emergency 5-layer recovery |
 | --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup, list-available-cgroups) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
-| --precision | off | live: the interactive viewport renders the tick's exact counts on the rates row - the unit names its window: pages/s at the 1 s cadence, pages/Ns at --realtime N (a three-second total is never labelled per-second) - and the one-decimal gauges (SI byte pairs on the mem/swap gauges, one-decimal CPU), in every framework's head: oQs's bar strata, spaceship's labels, focus's hairline gauges, cyberblade's compact line, oQs-cosmic's decks; a host with no swap dashes the swap gauge (the cosmic swap deck reads `Swap -`), never a 0B/0B; pty-proven live by the capture battery at both cadences and across the five heads |
+| --precision | off | live: the interactive viewport renders the tick's exact page counts and SI byte rates on the rates row - the unit names its window: pages/s at the 1 s cadence, pages/Ns at --realtime N (a three-second total is never labelled per-second) - and the one-decimal gauges (SI byte pairs on the mem/swap gauges, one-decimal CPU), in every framework's head: oQs's bar strata, spaceship's labels, focus's hairline gauges, cyberblade's compact line, oQs-cosmic's decks; a host with no swap dashes the swap gauge (the cosmic swap deck reads `Swap -`), never a 0B/0B; pty-proven live by the capture battery at both cadences and across the five heads |
 | --theme-colors NAME | 8 names, oQs default | parsed + validated |
 | --theme-framework NAME | 5 names, oQs-cosmic default | parsed + validated |
 
@@ -179,10 +179,11 @@ frames back):
   the first tick. the cosmic: a header of host gauges (cpu, mem, load,
   runqueue, the page-alloc and block-io rates, the loss line;
   spaceship wears bar gauges, oQs-cosmic wears the luxury deck -
-  the memory and swap decks in SI with the swap kinds zram /
-  partition / file the kernel reports, the cpu line with the
-  thread count, the per-thread pipe gauges in columns, the
-  uptime) and a footer (the loss certificate,
+  the cpu line with the thread count and the per-thread pipe
+  grid on top, the memory and swap decks in SI under them with
+  the swap kinds zram / partition / file the kernel reports,
+  the rates row, the uptime on the title's right edge) and a
+  footer (the loss certificate,
   the schedstats verdict - "schedstats off - WAIT unavailable"
   when the kernel does not offer the events - the theme and the
   keys). the header's and the footer's segments land whole
@@ -217,6 +218,32 @@ frames back):
 
 Only an outside kill can leave a terminal broken (SIGKILL skips
 every handler); `zyclanium --reset-terminal` is the recovery.
+
+### the viewport's sizes (the owner's law)
+
+the standard reference is the medium window: 790x590 pixels, which
+is 98 columns by 36 rows at the standard 8x16 px terminal cell.
+Everything inside the monitor adapts to the terminal it runs in,
+in both directions:
+
+- every deck row ends flush with the terminal's right edge when
+  the width allows: a deck bar takes its row's whole slack, the
+  thread grid grows its gauges with the slack and shares the rest
+  between its columns (the cores sit near the left border and the
+  last one lands on the right border - no trailing gap);
+- a narrow terminal drops whole pieces first (the swap kinds, then
+  the free remainder), then shrinks the bar to its floor, then
+  falls back to the bare used / total pair; under 24 columns the
+  deck degrades to the compact metric line;
+- a short terminal folds the thread grid to a one-line summary
+  (the count, the hottest thread, the average) and, shorter still,
+  drops it so the tree keeps its rows.
+
+the floor is the owner's 365x128 px window: 45 columns by 8 rows
+at the same cell. Under either side the frame still paints what
+fits and a small floating window rides over it - `ups the screen,
+too small` - until the terminal grows back. Nothing else changes:
+the keys keep working, nothing is written, nothing is signaled.
 
 ## the package lane (build a release package, end to end)
 

@@ -24,11 +24,13 @@
 //!   cyberblade (spire) - one line: the title, then the metrics
 //!                     (the split body paints through the spire
 //!                     panel);
-//!   oQs-cosmic      - the luxury deck (cosmic.rs): the title with
-//!                     the uptime, the memory and swap decks in SI
-//!                     (used / total, free, the share, the swap
-//!                     kinds), the cpu line with the thread count,
-//!                     the per-thread pipe grid, the rates row.
+//!   oQs-cosmic      - the luxury deck (cosmic.rs, the default):
+//!                     the title with the uptime, the cpu line with
+//!                     the thread count, the per-thread pipe grid,
+//!                     the memory and swap decks in SI (used /
+//!                     total, free, the share, the swap kinds), the
+//!                     rates row - every row flush with the right
+//!                     edge, the grid folding on a short terminal.
 //!
 //! Every builder owns its own budget and writes through the one
 //! segment law (parts::Pen): a label, its gauge and its value
@@ -61,6 +63,8 @@ use parts::{
 };
 
 /// The metrics one header names (the dispatch per framework).
+/// `rows` is the terminal's row count: the cosmic deck's height
+/// law reads it (the other builders are width-only).
 #[allow(clippy::too_many_arguments)]
 pub fn header_lines(
     framework: &str,
@@ -69,6 +73,7 @@ pub fn header_lines(
     ticks: &TickStats,
     interval_secs: f64,
     cols: usize,
+    rows: usize,
     st: &Styles,
     precision: bool,
 ) -> Vec<Line> {
@@ -76,7 +81,7 @@ pub fn header_lines(
         "oQs" => hadal(title, host, ticks, interval_secs, cols, st, precision),
         "spaceship" => orrery(host, ticks, interval_secs, cols, st, precision),
         "focus" => vellum(title, host, ticks, interval_secs, cols, st, precision),
-        "oQs-cosmic" => cosmic(title, host, ticks, interval_secs, cols, st, precision),
+        "oQs-cosmic" => cosmic(title, host, ticks, interval_secs, cols, rows, st, precision),
         _ => spire(title, host, ticks, interval_secs, cols, st, precision),
     }
 }

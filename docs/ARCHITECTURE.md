@@ -275,9 +275,13 @@ the render stack, all in-tree, no crossterm/ratatui:
   separator or not at all: a label, its gauge and its value
   ride together, a narrow terminal drops the tail segments
   whole, nothing overflows), spaceship's bar gauges, oQs-cosmic's
-  luxury deck (the SI memory and swap decks with the swap kinds
-  from /proc/swaps, the cpu line with the thread count, the
-  per-thread pipe grid), the
+  luxury deck (the cpu line with the thread count and the
+  per-thread pipe grid on top - every row flush with the right
+  edge, the gauges grown by the slack, the grid folded on a short
+  terminal - then the SI memory and swap decks with the swap
+  kinds from /proc/swaps, the rates row; the floor notice
+  `ups the screen, too small` floats over the frame under
+  45x8 cells), the
   footer (the loss certificate, the schedstats verdict with the
   loud WAIT-unavailable truth, the theme, the keys), and the
   palette ramp registered as styles (mono registers none;

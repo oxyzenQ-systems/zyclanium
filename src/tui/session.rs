@@ -390,6 +390,7 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> (String, usize) {
         t.ticks,
         t.interval_secs,
         t.state.cols,
+        t.state.rows,
         &styles,
         t.precision,
     );
@@ -454,6 +455,9 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> (String, usize) {
             spire,
             &styles,
         );
+    }
+    if super::overlay::too_small(grid.row_count(), grid.col_count()) {
+        super::overlay::paint_too_small(grid, grid.row_count(), grid.col_count(), &styles);
     }
     if t.help_open {
         super::overlay::paint(grid, grid.row_count(), grid.col_count(), &styles);

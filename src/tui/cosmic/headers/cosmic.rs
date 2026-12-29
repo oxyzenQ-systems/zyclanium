@@ -3,37 +3,40 @@
 
 //! The oQs-cosmic header (night-cybermaster-1): the owner's
 //! luxury deck - the host's whole truth in one glance, every size
-//! in SI. It replaced the oQs-2 gauge stack; the body below stays
-//! the oQs hadal tree (only the head differs). The rows:
+//! in SI, the default framework. The rows (the owner's order):
 //!   - the title line, the uptime anchored on its right edge
 //!     (when the width carries both; else the uptime rides its
 //!     own stacked line under the rates - never a clipped clock);
+//!   - the cpu line: the busy share, the thread count the kernel
+//!     reports, the load trio, the runqueue pair;
+//!   - the thread grid: one pipe gauge per logical CPU in the
+//!     core's own heat;
 //!   - the memory deck: `Mem` used / total, the free remainder,
 //!     the share, the bar in the share's heat;
 //!   - the swap deck: the same shape, plus the backing kinds the
 //!     kernel reports (/proc/swaps, re-read every tick: zram,
 //!     partition, file) - a host without swap wears the honest
 //!     dash, never a fabricated 0B / 0B;
-//!   - the cpu line: the busy share, the thread count the kernel
-//!     reports, the load trio, the runqueue pair;
-//!   - the thread grid: one pipe gauge per logical CPU in the
-//!     core's own heat, columns of four (htop's shape), collapsing
-//!     past eight core rows to the count, the hottest and the
-//!     average bar (a grid that eats the screen is noise, not
-//!     data);
 //!   - the rates row: the block-io and page-alloc rates, the loss
 //!     certificate, the schedstats verdict when the knob is off.
 //!
-//! The ladder (every step honest, nothing overlapped):
-//!   - under 24 columns the deck degrades to the shared compact
-//!     metric line (the resize law, the orrery's precedent);
-//!   - a deck row drops its swap kinds first, then the free
-//!     remainder, then shrinks its bar to the floor, and only
-//!     then falls back to the bare used / total pair - a value is
-//!     never truncated to squeeze beside another;
-//!   - an empty per-thread sample (the first frames: no interval
-//!     yet) renders the honest `threads -` dash, never a
-//!     fabricated zero grid.
+//! The width law (everything inside the monitor adapts to the
+//! terminal, the owner's law): every row ends flush with the
+//! terminal's right edge when the width allows. The grid grows
+//! its gauges with the slack (capped) and shares the rest between
+//! its columns; a deck bar takes its row's whole slack. A narrow
+//! terminal drops whole pieces first (the swap kinds, then the
+//! free remainder), then shrinks the bar to its floor, and only
+//! then falls back to the bare used / total pair - a value is
+//! never truncated to squeeze beside another. Under 24 columns
+//! the deck degrades to the shared compact metric line.
+//!
+//! The height law: the grid folds to the one-line summary (the
+//! count, the hottest, the average) when the terminal is too
+//! short for its rows or past eight core rows, and drops out
+//! entirely when even that row would starve the tree. The
+//! terminal floor itself (the floating "ups the screen, too
+//! small" notice) is the session's law (tui::overlay).
 
 use super::Styles;
 use super::parts::{Pen, gauge_text, heat_style, micro_bar, push_metric_line, rate_pieces};
@@ -44,26 +47,32 @@ use crate::util::fmt_si_bytes;
 
 /// One thread cell's pipe gauge: six pipes.
 const CORE_GAUGE: usize = 6;
-/// One thread cell: " 12" + "[" + gauge + "] " + " 10.2%" = 18 cells.
+/// One thread cell: " 12" + "[" + gauge + "] " + "  10%" = 18 cells.
 const CORE_CELL: usize = 18;
-/// The gap between the grid's columns.
-const CORE_GAP: usize = 2;
 /// The most thread rows the grid paints before collapsing.
 const CORE_ROWS_MAX: usize = 8;
-/// The deck bars' width floor and ceiling.
+/// The most pipes the width law adds to a gauge.
+const GAUGE_EXT_MAX: usize = 24;
+/// The deck bars' width floor.
 const BAR_MIN: usize = 6;
-const BAR_MAX: usize = 16;
 /// The deck label column: "Mem  " / "Swap ".
 const DECK_LABEL: usize = 5;
+/// The rows the deck spends outside the thread grid: the title,
+/// the cpu line, the two decks, the rates, the rule, the footer,
+/// and the two body rows the tree keeps.
+const HEIGHT_FIXED: usize = 9;
 
-/// The cosmic head: the title, the two decks, the cpu line, the
-/// thread grid, the rates.
+/// The cosmic head: the title, the cpu line, the thread grid, the
+/// two decks, the rates. `rows` is the terminal's row count (the
+/// height law's input).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn cosmic(
     title: &str,
     host: &HostStats,
     ticks: &TickStats,
     interval_secs: f64,
     cols: usize,
+    rows: usize,
     st: &Styles,
     precision: bool,
 ) -> Vec<Line> {
@@ -92,6 +101,8 @@ pub(super) fn cosmic(
         .unwrap_or_else(|| "-".to_string());
     let (title_row, uptime_anchored) = title_line(title, &uptime, cols, st);
     let mut lines = vec![title_row];
+    cpu_line(host, cols, st, precision, &mut lines);
+    lines.extend(thread_grid(host, cols, rows, st, precision));
     deck_line(
         host.mem_pct,
         host.mem_bytes,
@@ -112,8 +123,6 @@ pub(super) fn cosmic(
         precision,
         &mut lines,
     );
-    cpu_line(host, cols, st, precision, &mut lines);
-    lines.extend(thread_grid(host, cols, st, precision));
     rates_line(host, ticks, interval_secs, cols, st, precision, &mut lines);
     if !uptime_anchored {
         // Neither row could carry the uptime whole: it rides its
@@ -141,8 +150,10 @@ fn title_line(title: &str, uptime: &str, cols: usize, st: &Styles) -> (Line, boo
 
 /// One deck row (memory, swap): the dim label, the bracketed pipe
 /// gauge in the value's heat, used / total in SI, the free
-/// remainder, the share, the swap kinds. Whole segments drop in
-/// the ladder's order before any value is truncated; a read that
+/// remainder, the share, the swap kinds. The bar takes the row's
+/// whole slack (the width law); the optional pieces drop in the
+/// ladder's order before the bar shrinks to its floor, and only
+/// then does the row fall back to the bare pair; a read that
 /// never answered wears the honest dash glued to the label.
 #[allow(clippy::too_many_arguments)]
 fn deck_line(
@@ -176,29 +187,25 @@ fn deck_line(
                 .join("+")
         )
     };
-    // The ladder: kinds, then the free remainder, then the bar's
-    // width down to its floor; the pair and the share always ride.
     // The row's fixed cells: the label, the bracket pair, the gap
     // after it, the pair and the share.
     let fixed = DECK_LABEL + 3 + text_width(&pair) + text_width(&share);
-    let (gauge, free, kinds_text) =
-        if fixed + text_width(&free) + text_width(&kinds_text) + BAR_MAX <= cols {
-            (BAR_MAX, Some(free), Some(kinds_text))
-        } else if fixed + text_width(&free) + BAR_MAX <= cols {
-            (BAR_MAX, Some(free), None)
-        } else {
-            let room = cols.saturating_sub(fixed).clamp(BAR_MIN, BAR_MAX);
-            if fixed + room <= cols {
-                (room, None, None)
-            } else {
-                // The narrowest honest shape: the bare pair.
-                let mut line = Line::new();
-                line.push_str(&format!("{label:<width$} ", width = DECK_LABEL - 1), st.dim);
-                line.push_str(&pair, heat_style(heat(p, HEAT_HOT_MEM), st));
-                lines.push(line.truncate_cells(cols));
-                return;
-            }
-        };
+    let (free_w, kinds_w) = (text_width(&free), text_width(&kinds_text));
+    let room = |optional: usize| cols.saturating_sub(fixed + optional);
+    let (gauge, free, kinds_text) = if room(free_w + kinds_w) >= BAR_MIN {
+        (room(free_w + kinds_w), Some(free), Some(kinds_text))
+    } else if room(free_w) >= BAR_MIN {
+        (room(free_w), Some(free), None)
+    } else if room(0) >= BAR_MIN {
+        (room(0), None, None)
+    } else {
+        // The narrowest honest shape: the bare pair.
+        let mut line = Line::new();
+        line.push_str(&format!("{label:<width$} ", width = DECK_LABEL - 1), st.dim);
+        line.push_str(&pair, heat_style(heat(p, HEAT_HOT_MEM), st));
+        lines.push(line.truncate_cells(cols));
+        return;
+    };
     let hot = heat_style(heat(p, HEAT_HOT_MEM), st);
     let mut line = Line::new();
     line.push_str(&format!("{label:<width$} ", width = DECK_LABEL - 1), st.dim);
@@ -259,34 +266,61 @@ fn cpu_line(host: &HostStats, cols: usize, st: &Styles, precision: bool, lines: 
     lines.push(line);
 }
 
-/// The per-thread gauge grid (column-major, htop's shape: thread
-/// i at column i / rows, row i % rows); the honest collapse past
-/// the row cap; the honest dash before the first interval.
-fn thread_grid(host: &HostStats, cols: usize, st: &Styles, precision: bool) -> Vec<Line> {
+/// The per-thread gauge grid, column-major (thread i at column
+/// i / rows, row i % rows): as many columns as the width carries
+/// (never more than the thread count), so the rows stay few. The
+/// height law folds it to the summary; the honest dash answers
+/// before the first interval.
+fn thread_grid(
+    host: &HostStats,
+    cols: usize,
+    rows: usize,
+    st: &Styles,
+    precision: bool,
+) -> Vec<Line> {
     let cores = &host.per_core;
     if cores.is_empty() {
         let mut line = Line::new();
         line.push_str("threads -", st.dim);
         return vec![line];
     }
-    let width_cols = (cols / (CORE_CELL + CORE_GAP)).max(1);
-    let wanted = cores.len().div_ceil(4);
-    let columns = wanted.min(width_cols);
-    let rows = cores.len().div_ceil(columns);
-    if rows > CORE_ROWS_MAX {
-        return vec![collapsed_thread_summary(cores, st)];
+    let columns = (cols / CORE_CELL).max(1).min(cores.len());
+    let wanted = cores.len().div_ceil(columns);
+    // No empty trailing column: sixteen threads over five columns
+    // need four rows, and four rows need only four columns.
+    let columns = cores.len().div_ceil(wanted);
+    let room = rows.saturating_sub(HEIGHT_FIXED);
+    if wanted > CORE_ROWS_MAX || wanted > room {
+        return if room >= 1 {
+            vec![collapsed_thread_summary(cores, st).truncate_cells(cols)]
+        } else {
+            Vec::new()
+        };
     }
-    let mut out = Vec::with_capacity(rows);
-    for r in 0..rows {
+    // The width law: the slack grows every gauge (capped), the
+    // rest is shared between the columns - so the last cell of a
+    // full row ends on the terminal's right edge.
+    let slack = cols.saturating_sub(columns * CORE_CELL);
+    let ext = (slack / columns).min(GAUGE_EXT_MAX);
+    let slack = slack - ext * columns;
+    let (gap, extra) = if columns > 1 {
+        (slack / (columns - 1), slack % (columns - 1))
+    } else {
+        (0, 0)
+    };
+    let mut out = Vec::with_capacity(wanted);
+    for r in 0..wanted {
         let mut line = Line::new();
         for c in 0..columns {
-            let idx = c * rows + r;
+            let idx = c * wanted + r;
             if idx >= cores.len() {
                 break;
             }
-            thread_cell(idx, cores[idx], st, precision, &mut line);
+            thread_cell(idx, cores[idx], CORE_GAUGE + ext, st, precision, &mut line);
             if c + 1 < columns {
-                line.push_str("  ", st.dim);
+                for _ in 0..gap + usize::from(c < extra) {
+                    line.push(' ', st.dim);
+                }
             }
         }
         out.push(line.truncate_cells(cols));
@@ -297,17 +331,17 @@ fn thread_grid(host: &HostStats, cols: usize, st: &Styles, precision: bool) -> V
 /// One thread cell: the number (width 3), the bracketed pipe gauge
 /// in the thread's own heat, the right-aligned percent (one
 /// decimal under --precision).
-fn thread_cell(idx: usize, pct: f64, st: &Styles, precision: bool, line: &mut Line) {
+fn thread_cell(idx: usize, pct: f64, gauge: usize, st: &Styles, precision: bool, line: &mut Line) {
     line.push_str(&format!("{idx:>3}"), st.dim);
     line.push('[', st.dim);
-    let filled = (pct / 100.0 * CORE_GAUGE as f64)
+    let filled = (pct / 100.0 * gauge as f64)
         .round()
-        .clamp(0.0, CORE_GAUGE as f64) as usize;
+        .clamp(0.0, gauge as f64) as usize;
     let hot = heat_style(heat(pct, HEAT_HOT_CPU), st);
     for _ in 0..filled {
         line.push('|', hot);
     }
-    for _ in 0..CORE_GAUGE - filled {
+    for _ in 0..gauge - filled {
         line.push('\u{b7}', st.dim);
     }
     line.push_str("] ", st.dim);

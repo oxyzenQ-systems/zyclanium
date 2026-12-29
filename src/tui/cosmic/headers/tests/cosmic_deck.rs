@@ -1,28 +1,50 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The oQs-cosmic deck's own tests (split from the parent under
-//! the size-cap law: a pure move, no assertion changed).
+//! The oQs-cosmic deck's own tests (night-cybermaster-1, the
+//! owner's order and the adaptive laws): the cpu line and the
+//! thread grid on top, the memory and swap decks under them, the
+//! rates last; every row flush with the terminal's right edge;
+//! the grid folding on a short terminal.
 
 use super::{host, st, ticks};
 use crate::tui::cosmic::headers::cosmic::cosmic;
+use crate::tui::line::text_width;
 use crate::tui::stats::SwapKind;
 
+/// A terminal well above the medium reference: the height law
+/// never folds anything here.
+const TALL: usize = 40;
+
+/// Sixteen cores: the owner's host shape.
+fn sixteen() -> Vec<f64> {
+    (0..16).map(|i| (i * 6) as f64).collect()
+}
+
 /// oQs-cosmic: the luxury deck - the title with the uptime, the
+/// cpu line with the thread count, the per-thread pipe grid, the
 /// memory and swap decks in SI (used / total, the free remainder,
-/// the share, the swap kinds), the cpu line with the thread count,
-/// the per-thread pipe grid (column-major, htop's shape), the rates.
+/// the share, the swap kinds), the rates.
 #[test]
 fn cosmic_wears_the_deck() {
     let mut h = host();
     h.cores = 6;
     h.per_core = vec![50.0, 0.0, 25.0, 75.0, 100.0, 12.5];
     h.swap_kinds = vec![SwapKind::Zram];
-    let lines = cosmic("zyclanium - oQs", &h, &ticks(), 1.0, 120, &st(), false);
+    let lines = cosmic(
+        "zyclanium - oQs",
+        &h,
+        &ticks(),
+        1.0,
+        120,
+        TALL,
+        &st(),
+        false,
+    );
     assert_eq!(
         lines.len(),
-        8,
-        "title + 2 decks + cpu + 3 grid rows + rates"
+        6,
+        "title + cpu + one grid row (six columns) + 2 decks + rates"
     );
     let title = lines[0].text();
     assert!(title.starts_with("zyclanium - oQs"), "{title:?}");
@@ -30,34 +52,49 @@ fn cosmic_wears_the_deck() {
         title.trim_end().ends_with("up 2 days, 07:36:34"),
         "the uptime rides the title's right edge: {title:?}"
     );
-    let mem = lines[1].text();
+    let cpu = lines[1].text();
+    assert!(
+        cpu.contains("cpu 23% · threads 6 · load 0.42 0.31 0.28 · rq 2/8"),
+        "{cpu:?}"
+    );
+    // The grid sits under the cpu line: six threads, one row, the
+    // kernel's order left to right, the cells grown by the slack.
+    let grid = lines[2].text();
+    assert!(grid.starts_with("  0["), "{grid:?}");
+    for (idx, pct) in [
+        (0, "50%"),
+        (1, "0%"),
+        (2, "25%"),
+        (3, "75%"),
+        (4, "100%"),
+        (5, "12%"),
+    ] {
+        assert!(
+            grid.contains(&format!(" {idx:>2}[")),
+            "thread {idx} rides: {grid:?}"
+        );
+        assert!(grid.contains(pct), "thread {idx} at {pct}: {grid:?}");
+    }
+    assert_eq!(
+        text_width(&grid),
+        120,
+        "the grid ends flush with the right edge"
+    );
+    let mem = lines[3].text();
     assert!(mem.starts_with("Mem  ["), "{mem:?}");
     assert!(
         mem.contains("] 2.3GB/4.0GB free 1.7GB  41%"),
         "the SI pair, the free remainder, the share: {mem:?}"
     );
-    let swp = lines[2].text();
+    assert_eq!(text_width(&mem), 120, "the bar takes the row's slack");
+    let swp = lines[4].text();
     assert!(swp.starts_with("Swap ["), "{swp:?}");
     assert!(
         swp.contains("500.0MB/4.0GB free 3.5GB  12% zram"),
         "the swap deck names its backing kind: {swp:?}"
     );
-    let cpu = lines[3].text();
-    assert!(
-        cpu.contains("cpu 23% · threads 6 · load 0.42 0.31 0.28 · rq 2/8"),
-        "{cpu:?}"
-    );
-    // Six threads, two columns of three (htop's column-of-four law).
-    let zero = lines[4].text();
-    assert!(zero.contains("  0[|||···]    50%"), "{zero:?}");
-    assert!(zero.contains("  3[|||||·]    75%"), "{zero:?}");
-    let one = lines[5].text();
-    assert!(one.contains("  1[······]     0%"), "{one:?}");
-    assert!(one.contains("  4[||||||]   100%"), "{one:?}");
-    let two = lines[6].text();
-    assert!(two.contains("  2[||····]    25%"), "{two:?}");
-    assert!(two.contains("  5[|·····]    12%"), "{two:?}");
-    let rates = lines[7].text();
+    assert_eq!(text_width(&swp), 120, "flush too");
+    let rates = lines[5].text();
     assert!(
         rates.contains("pg 3/s · io 3.4MB/s · loss drop=0 evict=0 overflow=0"),
         "{rates:?}"
@@ -74,15 +111,16 @@ fn cosmic_wears_the_deck() {
 fn cosmic_precision_carries_the_exact_counters() {
     let mut h = host();
     h.per_core = vec![50.0, 0.0];
-    let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 160, &st(), true);
-    let zero = lines[4].text();
-    assert!(zero.contains("  0[|||···]  50.0%"), "{zero:?}");
-    let mem = lines[1].text();
+    let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 160, TALL, &st(), true);
+    let grid = lines[2].text();
+    assert!(grid.contains("  0["), "{grid:?}");
+    assert!(grid.contains("]  50.0%"), "{grid:?}");
+    let mem = lines[3].text();
     assert!(mem.contains("2.3GB/4.0GB"), "{mem:?}");
     assert!(mem.ends_with(" 41.0%"), "the one-decimal share: {mem:?}");
-    let rates = lines[6].text();
+    let rates = lines[5].text();
     assert!(rates.contains("pg 3 pages/s"), "{rates:?}");
-    assert!(rates.contains("io 3400000B/s"), "{rates:?}");
+    assert!(rates.contains("io 3.4MB/s"), "the SI byte rate: {rates:?}");
 }
 
 /// A host with no swap wears the honest dash on the swap deck on
@@ -94,8 +132,8 @@ fn cosmic_dashes_a_host_without_swap() {
     h.swap_pct = None;
     h.swap_bytes = Some((0, 0));
     for precision in [false, true] {
-        let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 160, &st(), precision);
-        let swp = lines[2].text();
+        let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 160, TALL, &st(), precision);
+        let swp = lines[4].text();
         assert_eq!(swp, "Swap -", "the honest dash: {swp:?}");
         assert!(!swp.contains("0B"), "no fabricated 0B/0B: {swp:?}");
     }
@@ -108,61 +146,163 @@ fn cosmic_dashes_a_host_without_swap() {
 fn cosmic_deck_drops_kinds_then_free_then_shrinks_by_width() {
     let mut h = host();
     h.swap_kinds = vec![SwapKind::Zram, SwapKind::Partition];
-    let wide = cosmic("zyclanium", &h, &ticks(), 1.0, 120, &st(), false);
+    let wide = cosmic("zyclanium", &h, &ticks(), 1.0, 120, TALL, &st(), false);
     assert!(
-        wide[2].text().contains(" free 3.5GB  12% zram+partition"),
+        wide[4].text().contains(" free 3.5GB  12% zram+partition"),
         "{:?}",
-        wide[2].text()
+        wide[4].text()
     );
-    let kinds_dropped = cosmic("zyclanium", &h, &ticks(), 1.0, 60, &st(), false);
-    let swp = kinds_dropped[2].text();
+    // 60 columns: the bar at its floor still carries both pieces.
+    let floored = cosmic("zyclanium", &h, &ticks(), 1.0, 60, TALL, &st(), false);
+    assert!(
+        floored[4].text().contains("zram+partition"),
+        "{:?}",
+        floored[4].text()
+    );
+    assert!(
+        floored[4].text().contains(" free 3.5GB"),
+        "{:?}",
+        floored[4].text()
+    );
+    let kinds_dropped = cosmic("zyclanium", &h, &ticks(), 1.0, 50, TALL, &st(), false);
+    let swp = kinds_dropped[4].text();
     assert!(!swp.contains("zram"), "the kinds drop first: {swp:?}");
     assert!(swp.contains(" free 3.5GB  12%"), "{swp:?}");
-    let free_dropped = cosmic("zyclanium", &h, &ticks(), 1.0, 45, &st(), false);
-    let swp = free_dropped[2].text();
+    let free_dropped = cosmic("zyclanium", &h, &ticks(), 1.0, 40, TALL, &st(), false);
+    let swp = free_dropped[4].text();
     assert!(
         !swp.contains(" free "),
         "the free remainder drops next: {swp:?}"
     );
     assert!(swp.contains("500.0MB/4.0GB  12%"), "{swp:?}");
-    let bare = cosmic("zyclanium", &h, &ticks(), 1.0, 30, &st(), false);
-    let swp = bare[2].text();
+    let bare = cosmic("zyclanium", &h, &ticks(), 1.0, 30, TALL, &st(), false);
+    let swp = bare[4].text();
     assert!(
         !swp.contains('['),
         "the narrowest honest shape: the bare pair: {swp:?}"
     );
     assert!(swp.contains("500.0MB/4.0GB"), "{swp:?}");
-    for cols in [24usize, 30, 40, 45, 60, 80, 120, 300] {
-        for line in cosmic("zyclanium", &h, &ticks(), 1.0, cols, &st(), false) {
+    for cols in [24usize, 30, 40, 45, 50, 60, 80, 120, 300] {
+        for line in cosmic("zyclanium", &h, &ticks(), 1.0, cols, TALL, &st(), false) {
             assert!(line.width() <= cols, "{cols}: {:?}", line.text());
         }
     }
 }
 
-/// The first sample (no interval yet) dashes the thread grid; the
-/// decks and the cpu line still ride under it.
+/// The width law (the owner's: the grid never leaves a gap at the
+/// right border while the left cells sit near the left one): with
+/// no slack the cells stay eighteen wide and the leftover is
+/// shared between the columns; with slack every gauge grows; a
+/// full row always ends on the terminal's right edge.
 #[test]
-fn cosmic_first_sample_dashes_the_grid() {
-    let lines = cosmic("zyclanium", &host(), &ticks(), 1.0, 120, &st(), false);
-    assert_eq!(lines[4].text(), "threads -", "the honest dash");
-    assert!(lines[1].text().starts_with("Mem  ["), "the deck rides");
-    assert_eq!(lines.len(), 6, "title + 2 decks + cpu + the dash + rates");
+fn cosmic_grid_fills_the_width_at_every_size() {
+    let mut h = host();
+    h.per_core = vec![50.0; 4];
+    // 74 columns, four columns of one row: 72 cells of grid, the
+    // two spare cells ride the gaps (the first gap is wider).
+    let tight = cosmic("zyclanium", &h, &ticks(), 1.0, 74, TALL, &st(), false);
+    let grid = tight[2].text();
+    assert!(
+        grid.starts_with("  0[|||···]    50%"),
+        "the eighteen-wide cell: {grid:?}"
+    );
+    assert_eq!(text_width(&grid), 74, "flush right: {grid:?}");
+    // 120 columns: the slack (48 cells) grows every gauge by twelve.
+    let wide = cosmic("zyclanium", &h, &ticks(), 1.0, 120, TALL, &st(), false);
+    let grid = wide[2].text();
+    assert!(
+        grid.starts_with("  0[|||||||||·········]"),
+        "the grown gauge (18 pipes, half full): {grid:?}"
+    );
+    assert_eq!(text_width(&grid), 120, "flush right: {grid:?}");
+    // Sixteen cores across the resize matrix: every full grid row
+    // ends on the right edge, nothing overflows.
+    h.per_core = sixteen();
+    for cols in [24usize, 36, 54, 72, 80, 100, 120, 160, 200, 300] {
+        let lines = cosmic("zyclanium", &h, &ticks(), 1.0, cols, TALL, &st(), false);
+        let first = lines[2].text();
+        assert!(
+            text_width(&first) <= cols,
+            "{cols}: the first grid row overflows: {first:?}"
+        );
+        if cols >= 36 {
+            assert!(
+                first.starts_with("  0["),
+                "{cols}: the grid rides: {first:?}"
+            );
+            assert_eq!(
+                text_width(&first),
+                cols,
+                "{cols}: the first grid row is flush right"
+            );
+        } else {
+            // One column of sixteen rows busts the row cap: the
+            // summary answers, honestly.
+            assert!(first.starts_with("threads 16"), "{cols}: {first:?}");
+        }
+        for line in &lines {
+            assert!(line.width() <= cols, "{cols}: {:?}", line.text());
+        }
+    }
 }
 
-/// Past the row cap (32+ threads at 80 columns) the grid collapses
+/// The height law: a short terminal folds the grid to the one-line
+/// summary, a shorter one drops it (the tree keeps its rows); a
+/// tall one paints every row.
+#[test]
+fn cosmic_folds_the_grid_on_a_short_terminal() {
+    let mut h = host();
+    h.cores = 16;
+    h.per_core = sixteen();
+    let tall = cosmic("zyclanium", &h, &ticks(), 1.0, 80, TALL, &st(), false);
+    assert_eq!(
+        tall.len(),
+        9,
+        "title + cpu + four grid rows + 2 decks + rates"
+    );
+    let short = cosmic("zyclanium", &h, &ticks(), 1.0, 80, 12, &st(), false);
+    assert_eq!(
+        short.len(),
+        6,
+        "title + cpu + the summary + 2 decks + rates"
+    );
+    let summary = short[2].text();
+    assert!(summary.starts_with("threads 16 hot 90% "), "{summary:?}");
+    assert!(summary.contains('\u{25b0}'), "the micro-bar rides");
+    let tiny = cosmic("zyclanium", &h, &ticks(), 1.0, 80, 8, &st(), false);
+    assert_eq!(tiny.len(), 5, "no grid row at all: the tree keeps its rows");
+    assert!(
+        tiny[1].text().contains("threads 16"),
+        "{:?}",
+        tiny[1].text()
+    );
+    assert!(tiny[2].text().starts_with("Mem"), "{:?}", tiny[2].text());
+}
+
+/// The first sample (no interval yet) dashes the thread grid; the
+/// cpu line and the decks still ride around it.
+#[test]
+fn cosmic_first_sample_dashes_the_grid() {
+    let lines = cosmic("zyclanium", &host(), &ticks(), 1.0, 120, TALL, &st(), false);
+    assert_eq!(lines[2].text(), "threads -", "the honest dash");
+    assert!(lines[3].text().starts_with("Mem  ["), "the deck rides");
+    assert_eq!(lines.len(), 6, "title + cpu + the dash + 2 decks + rates");
+}
+
+/// Past the row cap (33 threads at 80 columns) the grid collapses
 /// to the count, the hottest, the average micro-bar.
 #[test]
 fn cosmic_collapses_the_huge_thread_counts() {
     let mut h = host();
     h.cores = 33;
     h.per_core = vec![50.0; 33];
-    let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 80, &st(), false);
+    let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 80, TALL, &st(), false);
     assert_eq!(
         lines.len(),
         6,
-        "title + 2 decks + cpu + the summary + rates"
+        "title + cpu + the summary + 2 decks + rates"
     );
-    let summary = lines[4].text();
+    let summary = lines[2].text();
     assert!(summary.starts_with("threads 33 hot 50% "), "{summary:?}");
     assert!(summary.contains('\u{25b0}'), "the micro-bar rides");
     assert!(summary.contains('\u{25b1}'));
@@ -172,7 +312,7 @@ fn cosmic_collapses_the_huge_thread_counts() {
 /// (the resize law).
 #[test]
 fn cosmic_degrades_below_twenty_four_columns() {
-    let narrow = cosmic("zyclanium", &host(), &ticks(), 1.0, 20, &st(), false);
+    let narrow = cosmic("zyclanium", &host(), &ticks(), 1.0, 20, TALL, &st(), false);
     assert_eq!(narrow.len(), 1, "the compact line");
     assert!(
         narrow[0].text().contains("cpu 23%"),
@@ -187,13 +327,13 @@ fn cosmic_degrades_below_twenty_four_columns() {
 #[test]
 fn cosmic_moves_the_uptime_by_width() {
     let h = host();
-    let title_row = cosmic("zyclanium", &h, &ticks(), 1.0, 120, &st(), false);
+    let title_row = cosmic("zyclanium", &h, &ticks(), 1.0, 120, TALL, &st(), false);
     assert!(title_row[0].text().contains("up 2 days, 07:36:34"));
     assert!(!title_row[5].text().contains("up "));
     assert_eq!(title_row.len(), 6);
     // 28 columns: the title cannot carry the uptime whole (9 + 19
     // + 2), so it stacks on its own line under the rates.
-    let stacked = cosmic("zyclanium", &h, &ticks(), 1.0, 28, &st(), false);
+    let stacked = cosmic("zyclanium", &h, &ticks(), 1.0, 28, TALL, &st(), false);
     assert!(!stacked[0].text().contains("up "));
     assert!(!stacked[5].text().contains("up "));
     assert_eq!(stacked.len(), 7);
@@ -213,7 +353,7 @@ fn cosmic_moves_the_uptime_by_width() {
 fn cosmics_uptime_clock_writes_the_days_and_clock_shape() {
     let mut h = host();
     h.uptime_secs = Some(86_401);
-    let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 120, &st(), false);
+    let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 120, TALL, &st(), false);
     assert!(
         lines
             .iter()
@@ -221,7 +361,7 @@ fn cosmics_uptime_clock_writes_the_days_and_clock_shape() {
         "the singular day"
     );
     h.uptime_secs = Some(27_394);
-    let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 120, &st(), false);
+    let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 120, TALL, &st(), false);
     assert!(
         lines.iter().any(|l| l.text().contains("up 07:36:34")),
         "under a day: the clock alone"

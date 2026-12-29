@@ -92,7 +92,7 @@ fn hadal_precision_carries_the_exact_counters() {
     assert!(one.contains("500.0MB/4.0GB"), "{one:?}");
     let two = lines[1].text();
     assert!(two.contains("pg 3 pages/s"), "{two:?}");
-    assert!(two.contains("io 3400000B/s"), "{two:?}");
+    assert!(two.contains("io 3.4MB/s"), "{two:?}");
 }
 
 /// A longer cadence names its window: a three-second tick prints
@@ -104,17 +104,17 @@ fn precision_rates_name_the_tick_window() {
     let lines = hadal("zyclanium", &host(), &ticks(), 3.0, 160, &st(), true);
     let two = lines[1].text();
     assert!(two.contains("pg 3 pages/3s"), "{two:?}");
-    assert!(two.contains("io 3400000B/3s"), "{two:?}");
+    assert!(two.contains("io 3.4MB/3s"), "{two:?}");
     let plain = hadal("zyclanium", &host(), &ticks(), 3.0, 160, &st(), false);
     let two = plain[1].text();
     assert!(two.contains("pg 1/s"), "the default lane divides: {two:?}");
     assert!(two.contains("io 1.1MB/s"), "{two:?}");
 
     let h = host();
-    let lines = cosmic("zyclanium", &h, &ticks(), 3.0, 160, &st(), true);
+    let lines = cosmic("zyclanium", &h, &ticks(), 3.0, 160, 40, &st(), true);
     let rates = lines[5].text();
     assert!(rates.contains("pg 3 pages/3s"), "{rates:?}");
-    assert!(rates.contains("io 3400000B/3s"), "{rates:?}");
+    assert!(rates.contains("io 3.4MB/3s"), "{rates:?}");
 }
 
 /// The orrery wears four rows: the arcs, the labels, the
@@ -264,7 +264,16 @@ fn every_builder_respects_the_width() {
                 orrery(&host(), &ticks(), 1.0, cols, &st(), precision),
                 vellum("zyclanium", &host(), &ticks(), 1.0, cols, &st(), precision),
                 spire("zyclanium", &host(), &ticks(), 1.0, cols, &st(), precision),
-                cosmic("zyclanium", &host(), &ticks(), 1.0, cols, &st(), precision),
+                cosmic(
+                    "zyclanium",
+                    &host(),
+                    &ticks(),
+                    1.0,
+                    cols,
+                    40,
+                    &st(),
+                    precision,
+                ),
             ];
             for lines in &frames {
                 for line in lines {
@@ -319,7 +328,7 @@ fn no_builder_ever_orphans_a_separator() {
                 orrery(&h, &ticks(), 1.0, cols, &st(), precision),
                 vellum("zyclanium", &h, &ticks(), 1.0, cols, &st(), precision),
                 spire("zyclanium", &h, &ticks(), 1.0, cols, &st(), precision),
-                cosmic("zyclanium", &h, &ticks(), 1.0, cols, &st(), precision),
+                cosmic("zyclanium", &h, &ticks(), 1.0, cols, 40, &st(), precision),
             ];
             for lines in &frames {
                 for line in lines {

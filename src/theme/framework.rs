@@ -222,6 +222,8 @@ mod tests {
             load15: Some(0.28),
             runqueue: Some((2, 8)),
             per_core: Vec::new(),
+            per_core_burst: Vec::new(),
+            cpu_burst: crate::tui::burst::Burst::None,
             uptime_secs: Some(200_000),
             cores: 0,
             swap_kinds: Vec::new(),

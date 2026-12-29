@@ -73,8 +73,8 @@ Every user-facing surface speaks the same five semantic tiers
 |---|---|---|
 | brand purple | `168,85,247` | banners, the `-V` header, help section headings, the `sig` banner |
 | status green | `80,250,123` | affirmative verdicts (YES, SUPPORTED), runnable help examples, the `-V` Depth-matrix line |
-| error red | `255,90,90` | `error:` labels and error bodies |
-| warning yellow | `255,235,60` | the doctor warnings block, `HALF-LIFE`, the `!` marks |
+| error red | `255,90,90` | `error:` labels and error bodies, a value bursting extreme in the viewport (the dynamic ambient) |
+| warning yellow | `255,235,60` | the doctor warnings block, `HALF-LIFE`, the `!` marks, a value bursting hot in the viewport (the dynamic ambient) |
 | calm grey | `139,139,139` | help synopses, option spellings, the grammar tier, subordinate report prose |
 
 All styled output degrades to plain text when piped, and every

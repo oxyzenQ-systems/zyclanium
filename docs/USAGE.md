@@ -239,6 +239,16 @@ in both directions:
   (the count, the hottest thread, the average) and, shorter still,
   drops it so the tree keeps its rows.
 
+the dynamic ambient: when a value jumps hard within ONE tick - a
+core going from ten to ninety percent between two ticks, a rise of
+40 points or more landing at 50 or above - that value alone changes
+color for the tick it bursts: the warning yellow when the burst
+lands hot, the error red when it lands at 90 or above. The next
+tick without a new rise, the value wears the theme's colors again
+(a core that stays at ninety without rising further is hot, not
+bursting). The aggregate cpu share follows the same law. Nothing
+else on the screen changes color - the theme stays the theme.
+
 the floor is the owner's 365x128 px window: 45 columns by 8 rows
 at the same cell. Under either side the frame still paints what
 fits and a small floating window rides over it - `ups the screen,

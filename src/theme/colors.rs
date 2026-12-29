@@ -22,6 +22,13 @@ use super::PALETTES;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rgb(pub u8, pub u8, pub u8);
 
+/// The dynamic-ambient burst colors (tui::burst): the owner's
+/// warning and error tiers, painted through the one paint's
+/// 24-bit shape. A bursting value wears one for the tick it
+/// bursts and returns to the palette the tick it calms down.
+pub const BURST_WARN: Rgb = Rgb(255, 235, 60);
+pub const BURST_HOT: Rgb = Rgb(255, 90, 90);
+
 /// Parse #rrggbb (the palette anchors' form).
 pub fn parse_hex(hex: &str) -> Option<Rgb> {
     let h = hex.strip_prefix('#')?;
@@ -198,6 +205,12 @@ pub fn heat(pct: f64, hot: f64) -> Heat {
 /// engine emits).
 fn truecolor_sgr(c: Rgb) -> String {
     format!("\x1b[38;2;{};{};{}m", c.0, c.1, c.2)
+}
+
+/// A fixed color's one-paint SGR (the burst colors ride here:
+/// the same 24-bit shape as every palette color).
+pub fn paint_sgr(c: Rgb) -> String {
+    truecolor_sgr(c)
 }
 
 /// Resolve a palette's accent at an emphasis level (0 = the full

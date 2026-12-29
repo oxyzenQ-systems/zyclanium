@@ -170,6 +170,12 @@ pub struct HostStats {
     /// kernel's cpu0..cpuN order (empty on the first sample: no
     /// interval to diff yet - the ribbons render the honest dash).
     pub per_core: Vec<f64>,
+    /// The burst verdict of each core (aligned with `per_core`:
+    /// the tick a core spikes hard, its value alone changes
+    /// color - tui::burst).
+    pub per_core_burst: Vec<super::burst::Burst>,
+    /// The aggregate busy share's burst verdict.
+    pub cpu_burst: super::burst::Burst,
     /// The host's uptime, whole seconds (None: /proc/uptime would
     /// not answer - the honest dash, never a guess).
     pub uptime_secs: Option<u64>,
@@ -299,6 +305,10 @@ pub fn parse_uptime(text: &str) -> Option<u64> {
 pub struct Sampler {
     prev: Option<(u64, u64)>,
     prev_cores: Vec<(u64, u64)>,
+    /// The previous tick's percents (the aggregate and the cores):
+    /// the burst law's previous values.
+    prev_pct: Option<f64>,
+    prev_core_pcts: Vec<f64>,
 }
 
 impl Default for Sampler {
@@ -328,6 +338,8 @@ impl Sampler {
         Self {
             prev: None,
             prev_cores: Vec::new(),
+            prev_pct: None,
+            prev_core_pcts: Vec::new(),
         }
     }
 
@@ -347,6 +359,16 @@ impl Sampler {
             (prev, Some(now)) if !prev.is_empty() => core_pcts(prev, now),
             _ => Vec::new(),
         };
+        // The burst law: each value against the previous tick's
+        // value (the tick it spikes hard, it alone changes color).
+        let cpu_burst = super::burst::burst(self.prev_pct, cpu_pct.unwrap_or(0.0));
+        let per_core_burst = super::burst::bursts(&self.prev_core_pcts, &per_core);
+        if cpu_pct.is_some() {
+            self.prev_pct = cpu_pct;
+        }
+        if !per_core.is_empty() {
+            self.prev_core_pcts = per_core.clone();
+        }
         // The thread count the kernel reports: known from the
         // first sample on (no interval needed).
         let core_count = cores.as_ref().map_or(0, Vec::len);
@@ -413,6 +435,8 @@ impl Sampler {
             load15: load.map(|l| l.2),
             runqueue: load.map(|l| l.3),
             per_core,
+            per_core_burst,
+            cpu_burst,
             uptime_secs,
             cores: core_count,
             swap_kinds,

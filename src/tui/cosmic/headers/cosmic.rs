@@ -41,6 +41,7 @@
 use super::Styles;
 use super::parts::{Pen, gauge_text, heat_style, micro_bar, push_metric_line, rate_pieces};
 use crate::theme::colors::{HEAT_HOT_CPU, HEAT_HOT_MEM, heat};
+use crate::tui::burst::Burst;
 use crate::tui::line::{Line, text_width};
 use crate::tui::stats::{HostStats, SwapKind, TickStats};
 use crate::util::fmt_si_bytes;
@@ -244,13 +245,11 @@ fn cpu_line(host: &HostStats, cols: usize, st: &Styles, precision: bool, lines: 
         Some(p) => format!("cpu {}", gauge_text(p, None, precision)),
         None => "cpu -".to_string(),
     };
-    pen.push(
-        &mut line,
-        &[(
-            cpu.as_str(),
-            heat_style(heat(host.cpu_pct.unwrap_or(0.0), HEAT_HOT_CPU), st),
-        )],
-    );
+    let cpu_style = match host.cpu_burst {
+        Burst::None => heat_style(heat(host.cpu_pct.unwrap_or(0.0), HEAT_HOT_CPU), st),
+        burst => st.burst_style(burst),
+    };
+    pen.push(&mut line, &[(cpu.as_str(), cpu_style)]);
     if host.cores > 0 {
         let threads = host.cores.to_string();
         pen.push(&mut line, &[("threads ", st.dim), (threads.as_str(), 0)]);
@@ -292,7 +291,7 @@ fn thread_grid(
     let room = rows.saturating_sub(HEIGHT_FIXED);
     if wanted > CORE_ROWS_MAX || wanted > room {
         return if room >= 1 {
-            vec![collapsed_thread_summary(cores, st).truncate_cells(cols)]
+            vec![collapsed_thread_summary(cores, &host.per_core_burst, st).truncate_cells(cols)]
         } else {
             Vec::new()
         };
@@ -316,7 +315,15 @@ fn thread_grid(
             if idx >= cores.len() {
                 break;
             }
-            thread_cell(idx, cores[idx], CORE_GAUGE + ext, st, precision, &mut line);
+            thread_cell(
+                idx,
+                cores[idx],
+                host.per_core_burst.get(idx).copied().unwrap_or(Burst::None),
+                CORE_GAUGE + ext,
+                st,
+                precision,
+                &mut line,
+            );
             if c + 1 < columns {
                 for _ in 0..gap + usize::from(c < extra) {
                     line.push(' ', st.dim);
@@ -329,15 +336,27 @@ fn thread_grid(
 }
 
 /// One thread cell: the number (width 3), the bracketed pipe gauge
-/// in the thread's own heat, the right-aligned percent (one
-/// decimal under --precision).
-fn thread_cell(idx: usize, pct: f64, gauge: usize, st: &Styles, precision: bool, line: &mut Line) {
+/// in the thread's own heat - or its burst color the tick it
+/// spikes - the right-aligned percent (one decimal under
+/// --precision).
+fn thread_cell(
+    idx: usize,
+    pct: f64,
+    burst: Burst,
+    gauge: usize,
+    st: &Styles,
+    precision: bool,
+    line: &mut Line,
+) {
     line.push_str(&format!("{idx:>3}"), st.dim);
     line.push('[', st.dim);
     let filled = (pct / 100.0 * gauge as f64)
         .round()
         .clamp(0.0, gauge as f64) as usize;
-    let hot = heat_style(heat(pct, HEAT_HOT_CPU), st);
+    let hot = match burst {
+        Burst::None => heat_style(heat(pct, HEAT_HOT_CPU), st),
+        burst => st.burst_style(burst),
+    };
     for _ in 0..filled {
         line.push('|', hot);
     }
@@ -355,15 +374,18 @@ fn thread_cell(idx: usize, pct: f64, gauge: usize, st: &Styles, precision: bool,
 
 /// The honest collapse past the row cap: the count, the hottest
 /// thread, the average as the hadal micro-bar.
-fn collapsed_thread_summary(cores: &[f64], st: &Styles) -> Line {
+fn collapsed_thread_summary(cores: &[f64], bursts: &[Burst], st: &Styles) -> Line {
     let hottest = cores.iter().copied().fold(0.0_f64, f64::max);
+    let hottest_at = cores.iter().position(|p| *p == hottest).unwrap_or(0);
+    let burst = bursts.get(hottest_at).copied().unwrap_or(Burst::None);
     let avg = cores.iter().sum::<f64>() / cores.len() as f64;
     let mut line = Line::new();
     line.push_str(&format!("threads {} ", cores.len()), st.dim);
-    line.push_str(
-        &format!("hot {hottest:.0}% "),
-        heat_style(heat(hottest, HEAT_HOT_CPU), st),
-    );
+    let hot = match burst {
+        Burst::None => heat_style(heat(hottest, HEAT_HOT_CPU), st),
+        burst => st.burst_style(burst),
+    };
+    line.push_str(&format!("hot {hottest:.0}% "), hot);
     micro_bar(&mut line, avg, st);
     line
 }

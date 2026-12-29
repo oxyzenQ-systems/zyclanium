@@ -16,6 +16,7 @@
 
 #![allow(dead_code)]
 
+pub mod burst;
 pub mod cosmic;
 pub mod line;
 pub mod overlay;

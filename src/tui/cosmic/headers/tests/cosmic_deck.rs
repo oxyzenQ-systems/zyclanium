@@ -367,3 +367,70 @@ fn cosmics_uptime_clock_writes_the_days_and_clock_shape() {
         "under a day: the clock alone"
     );
 }
+
+/// The style of the cells spelling `needle` on a line (None when
+/// the line does not carry it).
+fn style_of(line: &crate::tui::line::Line, needle: &str) -> Option<u8> {
+    let cells = line.cells();
+    let chars: Vec<char> = needle.chars().collect();
+    cells
+        .windows(chars.len())
+        .find(|w| w.iter().map(|(c, _)| *c).collect::<Vec<_>>() == chars)
+        .map(|w| w[0].1)
+}
+
+/// The dynamic ambient (the owner's law): the tick a core spikes
+/// hard, its value ALONE wears the burst color - red when the
+/// burst lands extreme, yellow when it lands hot - while a core
+/// that is merely hot keeps the theme's accent and the palette
+/// itself never moves; the aggregate cpu share wears its own
+/// verdict the same way.
+#[test]
+fn a_bursting_core_wears_the_burst_color_alone() {
+    let mut grid = crate::tui::render::DiffGrid::new(24, 80);
+    let st = crate::tui::cosmic::apply(&mut grid, "netrunner", true);
+    let mut h = host();
+    h.cores = 3;
+    h.cpu_pct = Some(95.0);
+    h.per_core = vec![95.0, 85.0, 60.0];
+    h.cpu_burst = crate::tui::burst::Burst::Hot;
+    h.per_core_burst = vec![
+        crate::tui::burst::Burst::Hot,
+        crate::tui::burst::Burst::None,
+        crate::tui::burst::Burst::Warn,
+    ];
+    let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 80, TALL, &st, false);
+    let grid_row = &lines[2];
+    assert_eq!(
+        style_of(grid_row, "95%"),
+        Some(st.burst_hot),
+        "the extreme burst wears red: {:?}",
+        grid_row.text()
+    );
+    assert_eq!(
+        style_of(grid_row, "85%"),
+        Some(st.accent),
+        "hot without a new rise keeps the theme: {:?}",
+        grid_row.text()
+    );
+    assert_eq!(
+        style_of(grid_row, "60%"),
+        Some(st.burst_warn),
+        "a burst landing hot (15 to 60 in one tick) wears yellow: {:?}",
+        grid_row.text()
+    );
+    assert_eq!(
+        style_of(&lines[1], "95%"),
+        Some(st.burst_hot),
+        "the aggregate share wears its own verdict: {:?}",
+        lines[1].text()
+    );
+    // The palette never moved: the accent is netrunner's ramp, the
+    // burst colors are the owner's semantic tiers through the one
+    // paint's shape.
+    let ramp = crate::theme::colors::ramp("netrunner").unwrap();
+    assert_eq!(grid.style_at(st.accent), ramp[0]);
+    assert!(grid.style_at(st.burst_hot).contains("255;90;90"));
+    assert!(grid.style_at(st.burst_warn).contains("255;235;60"));
+    assert!(grid.style_at(st.burst_hot).starts_with("\x1b[38;2;"));
+}

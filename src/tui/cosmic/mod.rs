@@ -28,6 +28,11 @@ pub struct Styles {
     pub dim: u8,
     /// One step down (the rule line).
     pub rule: u8,
+    /// The dynamic-ambient burst colors (tui::burst): the warning
+    /// color a hot burst wears, the error color an extreme one
+    /// wears - for the tick it bursts, then the palette again.
+    pub burst_warn: u8,
+    pub burst_hot: u8,
 }
 
 impl Styles {
@@ -37,6 +42,19 @@ impl Styles {
             accent: 0,
             dim: 0,
             rule: 0,
+            burst_warn: 0,
+            burst_hot: 0,
+        }
+    }
+
+    /// The style a bursting value wears (plain when there is no
+    /// burst: the caller's heat style answers instead).
+    pub fn burst_style(&self, burst: crate::tui::burst::Burst) -> u8 {
+        use crate::tui::burst::Burst;
+        match burst {
+            Burst::None => 0,
+            Burst::Warn => self.burst_warn,
+            Burst::Hot => self.burst_hot,
         }
     }
 }
@@ -54,6 +72,14 @@ pub fn apply(grid: &mut DiffGrid, palette: &str, color: bool) -> Styles {
         accent: grid.register_style(&ramp[0]),
         rule: grid.register_style(&ramp[1]),
         dim: grid.register_style(&ramp[2]),
+        // The burst colors are the owner's semantic tiers, not the
+        // palette's: a spike must read the same under every theme.
+        burst_warn: grid.register_style(&crate::theme::colors::paint_sgr(
+            crate::theme::colors::BURST_WARN,
+        )),
+        burst_hot: grid.register_style(&crate::theme::colors::paint_sgr(
+            crate::theme::colors::BURST_HOT,
+        )),
     }
 }
 
@@ -143,6 +169,8 @@ mod tests {
             load15: Some(0.28),
             runqueue: Some((2, 8)),
             per_core: Vec::new(),
+            per_core_burst: Vec::new(),
+            cpu_burst: crate::tui::burst::Burst::None,
             uptime_secs: None,
             cores: 0,
             swap_kinds: Vec::new(),
@@ -225,6 +253,8 @@ mod tests {
             accent: 1,
             dim: 2,
             rule: 2,
+            burst_warn: 0,
+            burst_hot: 0,
         };
         let mut h = host();
         h.knob = crate::tui::stats::Knob::Off;

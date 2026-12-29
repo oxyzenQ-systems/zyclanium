@@ -21,6 +21,8 @@ static HOST: HostStats = HostStats {
     load15: None,
     runqueue: None,
     per_core: Vec::new(),
+    per_core_burst: Vec::new(),
+    cpu_burst: crate::tui::burst::Burst::None,
     uptime_secs: None,
     cores: 0,
     swap_kinds: Vec::new(),
@@ -478,8 +480,8 @@ fn the_style_table_stays_put_across_a_long_run() {
         emitted.push_str(&out);
         assert_eq!(
             grid.style_count(),
-            10,
-            "frame {tick}: plain + the ramp's three + the depth ladder's six"
+            12,
+            "frame {tick}: plain + the ramp's three + the two burst colors + the depth ladder's six"
         );
     }
     let bodies = sgr_bodies(&emitted);

@@ -84,10 +84,37 @@ impl DiffGrid {
     }
 
     /// Register a style, get its index (for the style table the
-    /// caller paints cells with).
+    /// caller paints cells with). The same SGR registers ONCE:
+    /// the table is append-only, so an index names the same
+    /// sequence for the grid's whole life. Every frame
+    /// re-registers its ramp (cosmic::apply and the depth ladder
+    /// ride each tick); a table that grew with them wrapped the
+    /// u8 index past 255 and cells wore each other's colors -
+    /// the blink the owner saw under a palette that never
+    /// changed. A full table answers plain (0), never a wrapped
+    /// index.
     pub fn register_style(&mut self, sgr: &str) -> u8 {
+        if let Some(idx) = self.styles.iter().position(|s| s == sgr) {
+            return idx as u8;
+        }
+        if self.styles.len() > usize::from(u8::MAX) {
+            return 0;
+        }
         self.styles.push(sgr.to_string());
         (self.styles.len() - 1) as u8
+    }
+
+    /// The style table's size (the test witness: a frame re-
+    /// registering its ramp must not grow it).
+    pub fn style_count(&self) -> usize {
+        self.styles.len()
+    }
+
+    /// The SGR a style index names (the test witness for the
+    /// table's honesty: an index names the sequence it was
+    /// registered for).
+    pub fn style_at(&self, idx: u8) -> &str {
+        &self.styles[idx as usize]
     }
 
     /// Write one cell into the BACK buffer (out-of-grid writes
@@ -345,6 +372,46 @@ mod tests {
             "one SGR for the run: {out:?}"
         );
         assert_eq!(out.matches("ab").count(), 1, "the run is contiguous");
+    }
+
+    /// The style table registers a sequence once: the same SGR
+    /// answers the same index for the grid's whole life, so a
+    /// frame re-registering its ramp every tick never grows the
+    /// table (the growth wrapped the index and blinked the colors).
+    #[test]
+    fn the_same_sgr_registers_once() {
+        let mut g = DiffGrid::new(1, 10);
+        let accent = g.register_style("\x1b[38;2;74;222;128m");
+        for _ in 0..300 {
+            assert_eq!(g.register_style("\x1b[38;2;74;222;128m"), accent);
+        }
+        assert_eq!(g.style_count(), 2, "plain + the one accent");
+    }
+
+    /// A full table never wraps: past 255 styles the answer is
+    /// plain (0), and every index the grid handed out still names
+    /// the sequence it was registered for.
+    #[test]
+    fn a_full_style_table_never_wraps_its_index() {
+        let mut g = DiffGrid::new(1, 10);
+        let mut seen = Vec::new();
+        for i in 0..300usize {
+            let sgr = format!("\x1b[38;2;{i};{i};{i}m");
+            let idx = g.register_style(&sgr);
+            if i < 255 {
+                assert_ne!(idx, 0, "style {i} has room");
+                assert_eq!(g.style_at(idx), sgr, "index {idx} names its own sequence");
+            } else {
+                assert_eq!(idx, 0, "style {i} must fall back to plain, never wrap");
+            }
+            seen.push(idx);
+        }
+        assert_eq!(
+            g.style_count(),
+            256,
+            "plain + 255 styles, then the table is full"
+        );
+        assert_ne!(seen[1], seen[2], "distinct styles keep distinct indices");
     }
 
     /// A style CHANGE mid-run emits the new SGR exactly once.

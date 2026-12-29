@@ -442,3 +442,58 @@ fn the_steady_state_frame_allocates_a_constant_cost() {
     assert!(calls > 0 && calls < 5_000, "calls/frame: {calls}");
     assert!(bytes > 0 && bytes < 2_000_000, "bytes/frame: {bytes}");
 }
+
+/// The SGR bodies an emit carries ("38;2;74;222;128" for the one
+/// paint): the parameter run before an `m`, cursor jumps skipped.
+fn sgr_bodies(out: &str) -> Vec<&str> {
+    out.split("\x1b[")
+        .skip(1)
+        .filter_map(|seg| {
+            let end = seg
+                .find(|c: char| !(c.is_ascii_digit() || c == ';'))
+                .unwrap_or(seg.len());
+            seg[end..].starts_with('m').then(|| &seg[..end])
+        })
+        .collect()
+}
+
+/// The blink the owner saw - colors cycling while the footer
+/// named one palette - was the style table growing by its ramp on
+/// every frame until the u8 index wrapped and cells wore each
+/// other's colors. Sixty changing frames under netrunner: the
+/// table registers the ramp and the depth ladder once and never
+/// grows, and every color the frames emit keeps the palette's
+/// anchored hue (green over red and blue - the ladder dims
+/// lightness, it never moves the hue).
+#[test]
+fn the_style_table_stays_put_across_a_long_run() {
+    let mut grid = DiffGrid::new(24, 120);
+    let s = TuiState::new(24, 120);
+    let mut emitted = String::new();
+    for tick in 0..60u32 {
+        let tree = TreeNode::leaf(1, "p", (tick % 7) as f64 * 10.0);
+        let mut t = frame(&s, &tree, "netrunner");
+        t.color = true;
+        let (out, _) = render_tick(&mut grid, &t);
+        emitted.push_str(&out);
+        assert_eq!(
+            grid.style_count(),
+            10,
+            "frame {tick}: plain + the ramp's three + the depth ladder's six"
+        );
+    }
+    let bodies = sgr_bodies(&emitted);
+    assert!(!bodies.is_empty(), "sixty frames painted something");
+    for body in &bodies {
+        let nums: Vec<u8> = body
+            .split(';')
+            .map(|n| n.parse::<u8>().expect("an SGR number"))
+            .collect();
+        assert_eq!(&nums[..2], &[38, 2], "the one paint only: {body}");
+        let (r, g, b) = (nums[2], nums[3], nums[4]);
+        assert!(
+            g >= r && g >= b,
+            "netrunner's hue stays anchored (g {g} over r {r}, b {b})"
+        );
+    }
+}

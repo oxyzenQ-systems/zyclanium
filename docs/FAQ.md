@@ -94,6 +94,19 @@ unknown command, exit 2). There is one pipeline only - the OKLab
 blend emitted as 24-bit SGR - so nothing names a rung: a
 256-color or 16-color fallback does not exist.
 
+### Q: the colors blinked and changed while the theme name stayed - why?
+
+That was a renderer bug, fixed with night-cybermaster-1: the style
+table grew by the palette ramp on every frame until its index
+wrapped, and after about half a minute cells wore each other's
+colors. The table now registers each sequence once - a long run
+keeps it at ten entries and every emitted color on the palette's
+anchored hue, by test. If a color still looks wrong on your
+terminal: the engine emits one paint only (24-bit SGR) and never
+guesses a shallower encoding, so a terminal or multiplexer that
+does not render 24-bit color shows its own nearest color - check
+`COLORTERM`, and inside tmux its `terminal-overrides`.
+
 ## Verifying a release
 
 ### Q: how do I prove the binary is authentic?

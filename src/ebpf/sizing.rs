@@ -22,26 +22,67 @@
 //!                kernel's hlist node + bucket share, rounded up)
 //!   budget     = 64 MiB total, fixed by the budget law below
 //!
+//! THE BUDGET IS THE MACHINE'S (night-cybermaster-1): the 64 MiB
+//! below is the FLOOR, and a host with more memory funds a larger
+//! one - MemTotal / BUDGET_MEM_SHARE - so the engine scales to
+//! any core count the host's memory can carry (100 million CPUs
+//! resolve on a host whose memory funds them; the same count on
+//! an 8 GiB host is refused, the budget named). the limit is the
+//! kernel's memory, never a constant of zyclanium's.
+//!
 //! Resolution ladder (the honesty surface):
 //!   1. read ZYCLANIUM_PROC_FLOOR (the test override; a value
 //!      smaller than nproc simulates a bigger machine honestly -
 //!      the sizing only ever sees the floor, never a lie about
 //!      the machine);
 //!   2. else read nproc (the online CPU count the kernel reports);
-//!   3. size the maps so proc_slots >= floor x 64 (the working
+//!   3. read MemTotal (/proc/meminfo) and derive the budget (the
+//!      floor when meminfo will not answer - never a guess);
+//!   4. size the maps so proc_slots >= floor x 64 (the working
 //!      set a fully-loaded machine can produce) while the four
 //!      maps' worst-case total stays <= budget;
-//!   4. if even the minimum honest sizes (1024 slots each) bust
+//!   5. if even the minimum honest sizes (1024 slots each) bust
 //!      the budget, REFUSE - a oQs-ZADC that would silently
 //!      under-allocate is a oQs-ZADC that lies about its capacity.
 
 use crate::error::{Error, Result};
 
-/// The total budget the four rate maps may consume (worst case):
-/// 64 MiB, the ZX11 law. Fixed here so every surface (attach's
-/// refusal, status's report, doctor's row, the tests) reads the
-/// same number.
+/// The budget FLOOR: the least the four rate maps may consume at
+/// worst case, 64 MiB (the ZX11 law's original constant). A host
+/// with more memory funds a larger budget through
+/// [`budget_bytes`]; every surface (attach's refusal, status's
+/// report, doctor's row, the tests) reads the same function.
 pub const BUDGET_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The share of the host's MemTotal the four rate maps may occupy
+/// at worst case: one part in 256 (under half a percent of the
+/// machine's memory; the worst-case form is conservative, the
+/// real footprint lands far under it).
+pub const BUDGET_MEM_SHARE: u64 = 256;
+
+/// The machine's budget: MemTotal / BUDGET_MEM_SHARE when that
+/// exceeds the floor, else the floor (a meminfo that would not
+/// answer answers the floor - the honest minimum, never a guess).
+pub fn budget_bytes(mem_total: Option<u64>) -> u64 {
+    mem_total.map_or(BUDGET_BYTES, |total| {
+        (total / BUDGET_MEM_SHARE).max(BUDGET_BYTES)
+    })
+}
+
+/// Parse /proc/meminfo's MemTotal into bytes.
+pub fn parse_mem_total(text: &str) -> Option<u64> {
+    let line = text.lines().find(|l| l.starts_with("MemTotal:"))?;
+    let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kb * 1024)
+}
+
+/// Read the host's MemTotal (/proc/meminfo) in bytes; None when
+/// the file would not answer.
+pub fn read_mem_total() -> Option<u64> {
+    std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|t| parse_mem_total(&t))
+}
 
 /// The comfortable capacity floor per map on a NORMAL machine:
 /// below this a small host's LRU tracks too small a working set.
@@ -84,12 +125,17 @@ pub struct MapShape {
 impl MapShape {
     /// The worst-case kernel bytes this map can occupy across all
     /// `cpus` (the conservative closed form: every CPU holds a
-    /// full slot set). The dormant lane never sizes (attach
-    /// refuses first); the full lane and the tests read this.
+    /// full slot set). Saturating: the ladder's first rung on a
+    /// hundred-million-CPU host multiplies numbers past u64, and a
+    /// wrapped product would read as a fit - u64::MAX reads as the
+    /// refusal it is. The dormant lane never sizes (attach refuses
+    /// first); the full lane and the tests read this.
     #[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
     pub fn worst_case_bytes(&self, cpus: u32) -> u64 {
         let per_entry = (self.key_bytes + self.value_bytes + 32) as u64;
-        self.slots as u64 * cpus as u64 * per_entry
+        (self.slots as u64)
+            .saturating_mul(cpus as u64)
+            .saturating_mul(per_entry)
     }
 }
 
@@ -105,6 +151,9 @@ pub struct Resolution {
     pub cg_slots: u32,
     /// The worst-case total bytes of the four rate maps.
     pub worst_case_bytes: u64,
+    /// The budget the ladder held the worst case under (the
+    /// machine's: the floor, or MemTotal / BUDGET_MEM_SHARE).
+    pub budget_bytes: u64,
 }
 
 impl Resolution {
@@ -115,13 +164,12 @@ impl Resolution {
     /// so a huge machine's smaller maps are never mistaken for a
     /// misconfiguration.
     pub fn report_line(&self) -> String {
-        let budget_mib = BUDGET_BYTES / (1024 * 1024);
         let base = format!(
             "maps: proc-keyed {} slots, cgroup-keyed {} slots, worst-case {} MiB of the {} MiB budget (sized for {} CPUs)",
             self.proc_slots,
             self.cg_slots,
             self.worst_case_bytes / (1024 * 1024),
-            budget_mib,
+            self.budget_bytes / (1024 * 1024),
             self.cpus
         );
         if self.proc_slots < MIN_SLOTS {
@@ -161,14 +209,29 @@ pub fn effective_cpus() -> Result<u32> {
     Ok(n)
 }
 
-/// The sizing core (pure; unit-pinned): given a CPU count, pick
-/// the two capacities. The ladder:
+/// The sizing core at the budget floor (pure; unit-pinned): the
+/// resolution a host whose meminfo answers nothing, or less than
+/// 16 GiB, receives. See [`resolve_with_budget`] for the ladder.
+pub fn resolve(cpus: u32) -> Result<Resolution> {
+    resolve_with_budget(cpus, BUDGET_BYTES)
+}
+
+/// The sizing core for a host (pure): the CPU count and the host's
+/// MemTotal (None when meminfo would not answer) decide. This is
+/// the entry the loader, status and doctor ride.
+#[cfg_attr(not(feature = "ebpf"), allow(dead_code))]
+pub fn resolve_for_host(cpus: u32, mem_total: Option<u64>) -> Result<Resolution> {
+    resolve_with_budget(cpus, budget_bytes(mem_total))
+}
+
+/// The sizing core (pure; unit-pinned): given a CPU count and a
+/// budget, pick the two capacities. The ladder:
 ///   1. aim: proc_slots = cpus x 64, cg_slots = 1024 (cgroups are
 ///      bounded by the container estate, not the CPU count);
 ///   2. if the four maps' worst case busts the budget, step
 ///      proc_slots down (halving) until it fits or MIN_SLOTS;
 ///   3. if even MIN_SLOTS everywhere busts the budget, refuse.
-pub fn resolve(cpus: u32) -> Result<Resolution> {
+pub fn resolve_with_budget(cpus: u32, budget: u64) -> Result<Resolution> {
     if cpus == 0 {
         return Err(Error::runtime(
             "resolve(0): a zero-CPU machine cannot host the oqs_zadc",
@@ -191,20 +254,27 @@ pub fn resolve(cpus: u32) -> Result<Resolution> {
     };
     // The budget ceiling per map family, derived (not guessed):
     // each family gets half the budget.
-    let family_budget = BUDGET_BYTES / 2;
+    let family_budget = budget / 2;
 
     // The cgroup maps keep their comfortable 1024 unless the
     // budget cannot afford it; then they share the ladder down.
     let mut cg_slots: u32 = MIN_SLOTS;
-    while cg_slots > ABSOLUTE_FLOOR && 2 * cg_shape(cg_slots).worst_case_bytes(cpus) > family_budget
+    while cg_slots > ABSOLUTE_FLOOR
+        && cg_shape(cg_slots).worst_case_bytes(cpus).saturating_mul(2) > family_budget
     {
         cg_slots /= 2;
     }
-    if 2 * cg_shape(cg_slots.max(ABSOLUTE_FLOOR)).worst_case_bytes(cpus) > family_budget {
+    if cg_shape(cg_slots.max(ABSOLUTE_FLOOR))
+        .worst_case_bytes(cpus)
+        .saturating_mul(2)
+        > family_budget
+    {
         return Err(Error::runtime(format!(
             "attach refused: even one cgroup-map slot per CPU needs {} bytes for {cpus} CPUs, over the {} MiB budget. this machine cannot host the oqs_zadc",
-            2 * cg_shape(ABSOLUTE_FLOOR).worst_case_bytes(cpus),
-            BUDGET_BYTES / (1024 * 1024)
+            cg_shape(ABSOLUTE_FLOOR)
+                .worst_case_bytes(cpus)
+                .saturating_mul(2),
+            budget / (1024 * 1024)
         )));
     }
 
@@ -216,26 +286,38 @@ pub fn resolve(cpus: u32) -> Result<Resolution> {
         .min(u32::MAX as u64) as u32;
     let mut proc_slots = aim;
     while proc_slots > ABSOLUTE_FLOOR
-        && 2 * proc_shape(proc_slots).worst_case_bytes(cpus) > family_budget
+        && proc_shape(proc_slots)
+            .worst_case_bytes(cpus)
+            .saturating_mul(2)
+            > family_budget
     {
         proc_slots /= 2;
     }
-    if 2 * proc_shape(proc_slots.max(ABSOLUTE_FLOOR)).worst_case_bytes(cpus) > family_budget {
+    if proc_shape(proc_slots.max(ABSOLUTE_FLOOR))
+        .worst_case_bytes(cpus)
+        .saturating_mul(2)
+        > family_budget
+    {
         return Err(Error::runtime(format!(
             "attach refused: even one proc-map slot per CPU needs {} bytes for {cpus} CPUs, over the {} MiB budget. this machine cannot host the oqs_zadc",
-            2 * proc_shape(ABSOLUTE_FLOOR).worst_case_bytes(cpus),
-            BUDGET_BYTES / (1024 * 1024)
+            proc_shape(ABSOLUTE_FLOOR)
+                .worst_case_bytes(cpus)
+                .saturating_mul(2),
+            budget / (1024 * 1024)
         )));
     }
 
-    let total = 2 * proc_shape(proc_slots).worst_case_bytes(cpus)
-        + 2 * cg_shape(cg_slots).worst_case_bytes(cpus);
-    debug_assert!(total <= BUDGET_BYTES, "the ladder must land under budget");
+    let total = proc_shape(proc_slots)
+        .worst_case_bytes(cpus)
+        .saturating_mul(2)
+        + cg_shape(cg_slots).worst_case_bytes(cpus).saturating_mul(2);
+    debug_assert!(total <= budget, "the ladder must land under budget");
     Ok(Resolution {
         cpus,
         proc_slots,
         cg_slots,
         worst_case_bytes: total,
+        budget_bytes: budget,
     })
 }
 
@@ -328,6 +410,106 @@ mod tests {
             value_bytes: 8,
         };
         assert_eq!(m.worst_case_bytes(2), 10 * 2 * (4 + 8 + 32));
+    }
+
+    /// The budget is the machine's: the floor when meminfo answers
+    /// nothing or less than 16 GiB, MemTotal / 256 above that.
+    #[test]
+    fn the_budget_follows_the_host_memory() {
+        assert_eq!(budget_bytes(None), BUDGET_BYTES, "no meminfo: the floor");
+        assert_eq!(
+            budget_bytes(Some(8 << 30)),
+            BUDGET_BYTES,
+            "8 GiB: the floor wins"
+        );
+        assert_eq!(
+            budget_bytes(Some(16 << 30)),
+            BUDGET_BYTES,
+            "16 GiB: exactly the floor"
+        );
+        assert_eq!(budget_bytes(Some(64 << 30)), 256 * 1024 * 1024);
+        assert_eq!(budget_bytes(Some(1 << 50)), 1 << 42, "1 PiB funds 4 TiB");
+        assert_eq!(
+            parse_mem_total(
+                "MemTotal:       16384000 kB
+MemFree: 1 kB
+"
+            ),
+            Some(16_384_000 * 1024)
+        );
+        assert_eq!(
+            parse_mem_total(
+                "MemFree: 1 kB
+"
+            ),
+            None
+        );
+        assert_eq!(parse_mem_total(""), None);
+        // A host at the floor resolves exactly as the pure core.
+        assert_eq!(
+            resolve_for_host(100_000, None).unwrap(),
+            resolve(100_000).unwrap()
+        );
+        assert_eq!(
+            resolve_for_host(4, Some(8 << 30)).unwrap(),
+            resolve(4).unwrap()
+        );
+    }
+
+    /// The owner's scale law: 100 million CPUs RESOLVE on a host
+    /// whose memory funds them (1 PiB simulated: a 4 TiB budget),
+    /// never below one slot per CPU, under budget, the report
+    /// naming the count and the budget.
+    #[test]
+    fn a_hundred_million_cpus_resolve_when_the_memory_funds_them() {
+        let host = Some(1_u64 << 50);
+        let budget = budget_bytes(host);
+        let r = resolve_for_host(100_000_000, host).unwrap();
+        assert!(
+            r.proc_slots >= ABSOLUTE_FLOOR,
+            "never below one slot per CPU"
+        );
+        assert!(r.cg_slots >= ABSOLUTE_FLOOR);
+        assert!(r.worst_case_bytes <= budget, "under the machine's budget");
+        assert_eq!(r.budget_bytes, budget);
+        let line = r.report_line();
+        assert!(line.contains("sized for 100000000 CPUs"), "{line}");
+        assert!(
+            line.contains(&format!("of the {} MiB budget", budget / (1024 * 1024))),
+            "{line}"
+        );
+        // The aim (cpus x 64) busts even that budget, so the ladder
+        // stepped below the comfort floor and the report says so.
+        assert!(r.proc_slots < MIN_SLOTS, "{}", r.proc_slots);
+        assert!(line.contains("tracking top"), "{line}");
+    }
+
+    /// The same hundred million CPUs on an 8 GiB host are REFUSED:
+    /// the budget (the floor) cannot fund one slot per CPU per
+    /// map, and the refusal names the budget - the limit is the
+    /// kernel's memory, never a silent under-allocation.
+    #[test]
+    fn a_hundred_million_cpus_are_refused_when_the_memory_cannot_fund_them() {
+        let err = resolve_for_host(100_000_000, Some(8 << 30)).unwrap_err();
+        let msg = format!("{err}");
+        assert!(msg.contains("attach refused"), "{msg}");
+        assert!(msg.contains("for 100000000 CPUs"), "{msg}");
+        assert!(msg.contains("MiB budget"), "{msg}");
+    }
+
+    /// The closed form saturates: the ladder's first rung on a
+    /// hundred-million-CPU host multiplies past u64, and a wrapped
+    /// product would read as a fit.
+    #[test]
+    fn worst_case_saturates_instead_of_wrapping() {
+        let m = MapShape {
+            name: "runtime_ns",
+            slots: u32::MAX,
+            key_bytes: 4,
+            value_bytes: 8,
+        };
+        assert_eq!(m.worst_case_bytes(100_000_000), u64::MAX);
+        assert_eq!(m.worst_case_bytes(u32::MAX), u64::MAX);
     }
 
     /// The env override is the test seam: a floor smaller than

@@ -165,21 +165,32 @@ also a pass - the certificate is exact either way).
 a budget, and the resolution is reported on every surface. the
 law lives in src/ebpf/sizing.rs:
 
-- the budget: 64 MiB total, worst case, across the four rate
-  maps (runtime_ns, wait_ns, page_alloc, block_bytes). the
-  worst-case form is conservative: entries x possible_cpus x
-  (key + value + 32 bytes of kernel overhead).
+- the budget is the machine's (night-cybermaster-1): the floor
+  is 64 MiB total, worst case, across the four rate maps
+  (runtime_ns, wait_ns, page_alloc, block_bytes); a host with
+  more memory funds MemTotal / 256 (under half a percent of the
+  machine's memory), so the engine scales to any core count the
+  host's memory can carry - 100 million CPUs resolve on a host
+  whose memory funds them, and the same count on an 8 GiB host
+  is refused with the budget named. the limit is the kernel's
+  memory, never a constant of zyclanium's. the worst-case form
+  is conservative: entries x possible_cpus x (key + value + 32
+  bytes of kernel overhead), saturating - a product past u64
+  reads as the refusal it is, never a wrapped fit.
 - the aim: cpus x 64 proc-keyed slots (floor 1024 on normal
   machines), 1024 cgroup-keyed slots.
 - the ladder: if the aim busts the budget, halves until it fits.
   the budget law WINS over the comfort floor: a 100k-CPU machine
-  gets "proc-keyed 3 slots - tracking top 3 procs/CPU" (43 MiB),
-  and the report line says exactly that. the hard refusal fires
-  only when even one slot per CPU per map busts the budget
-  (u32::MAX CPUs: attach refuses with the numbers).
+  at the floor budget gets "proc-keyed 3 slots - tracking top 3
+  procs/CPU" (43 MiB), and the report line says exactly that.
+  the hard refusal fires only when even one slot per CPU per map
+  busts the budget (u32::MAX CPUs: attach refuses with the
+  numbers).
 - the seam: ZYCLANIUM_PROC_FLOOR overrides the CPU count for
   tests and simulations (a production machine never sets it);
-  non-numeric or zero values refuse loudly.
+  non-numeric or zero values refuse loudly. the memory side of
+  the law is unit-pinned through resolve_for_host over a supplied
+  MemTotal (1 PiB funds 4 TiB; 8 GiB stays at the floor).
 
 attach resolves BEFORE the load (aya's map_max_entries replaces
 the maps' compile-time capacities before the kernel allocates
@@ -211,9 +222,12 @@ processes held concurrently against the oQs-ZADC, the certificate
 rendered, a reader tick inside the 5s budget, RSS under 512 MiB,
 all 10k fork+execs offered. what is ALSO proven honestly: a
 100k-CPU machine (simulated through the ZYCLANIUM_PROC_FLOOR
-seam) sizes down to top-3 procs/CPU under the 64 MiB budget -
-the engine bounds itself and says so; the design target beyond
-that is untested and labeled as such.
+seam) sizes down to top-3 procs/CPU under the 64 MiB floor
+budget - the engine bounds itself and says so; 100 million CPUs
+are proven by the pure sizing core as math (they resolve when
+the host's memory funds them and are refused when it cannot),
+not on hardware - the design target beyond the witnessed scale
+is untested and labeled as such.
 
 ## the theme axes (the renderers and the interactive loop)
 

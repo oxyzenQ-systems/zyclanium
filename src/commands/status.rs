@@ -85,7 +85,9 @@ pub fn status(cli: &Cli) -> Result<i32> {
         // sized to. Re-resolved live (pure math, no kernel state);
         // a machine whose nproc cannot fit the budget is named
         // here too - status never hides a sizing refusal.
-        match crate::ebpf::sizing::effective_cpus().and_then(crate::ebpf::sizing::resolve) {
+        match crate::ebpf::sizing::effective_cpus().and_then(|c| {
+            crate::ebpf::sizing::resolve_for_host(c, crate::ebpf::sizing::read_mem_total())
+        }) {
             Ok(r) => println!("{}", r.report_line()),
             Err(e) => println!("maps: sizing refuses on this machine: {e}"),
         }

@@ -130,7 +130,7 @@ fi
 # checked later, so read it from a fresh attach on the detached
 # estate... the oQs-ZADC is attached now; the resolution line rides
 # STATUS instead (the same resolver, re-run live).
-if "$BIN" status | grep -qE 'maps: proc-keyed [0-9]+ slots, cgroup-keyed [0-9]+ slots, worst-case [0-9]+ MiB of the 64 MiB budget \(sized for [0-9]+ CPUs\)'; then
+if "$BIN" status | grep -qE 'maps: proc-keyed [0-9]+ slots, cgroup-keyed [0-9]+ slots, worst-case [0-9]+ MiB of the [0-9]+ MiB budget \(sized for [0-9]+ CPUs\)'; then
 	row "the ZX11 sizing resolution rides status (slots + budget + CPUs)" PASS \
 		"$("$BIN" status | grep -m1 'maps:')" 
 else

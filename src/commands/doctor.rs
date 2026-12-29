@@ -93,15 +93,17 @@ pub(crate) fn report_from(facts: &Facts) -> Report {
     let mut verdicts = Vec::new();
     let mut warnings = Vec::new();
     // The ZX11 sizing row: the machine's CPU count must resolve
-    // the four rate maps under the 64 MiB budget; the evidence is
+    // the four rate maps under the machine's budget (MemTotal / 256,
+    // the 64 MiB floor); the evidence is
     // the resolution line (or the refusal text).
-    let sizing_evidence =
-        match crate::ebpf::sizing::effective_cpus().and_then(crate::ebpf::sizing::resolve) {
-            Ok(r) => r.report_line(),
-            Err(e) => format!("{e}"),
-        };
+    let sizing_evidence = match crate::ebpf::sizing::effective_cpus().and_then(|c| {
+        crate::ebpf::sizing::resolve_for_host(c, crate::ebpf::sizing::read_mem_total())
+    }) {
+        Ok(r) => r.report_line(),
+        Err(e) => format!("{e}"),
+    };
     verdicts.push(Verdict {
-        check: "map sizing (the 64 MiB budget)",
+        check: "map sizing (the memory-scaled budget)",
         evidence: sizing_evidence,
         pass: facts.sizing_ok,
     });

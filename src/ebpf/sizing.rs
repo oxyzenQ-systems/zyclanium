@@ -20,14 +20,15 @@
 //!                (page_alloc, block_bytes share one size)
 //!   bytes_per_entry_per_cpu = key_size + value_size + 32 (the
 //!                kernel's hlist node + bucket share, rounded up)
-//!   budget     = 64 MiB total, fixed by the budget law below
+//!   budget     = 67108864 bytes (67.1 MB) total, fixed by the budget law below
 //!
-//! THE BUDGET IS THE MACHINE'S (night-cybermaster-1): the 64 MiB
-//! below is the FLOOR, and a host with more memory funds a larger
+//! THE BUDGET IS THE MACHINE'S (night-cybermaster-1): the 67.1 MB
+//! (67108864 bytes) below is the FLOOR, and a host with more memory funds a larger
 //! one - MemTotal / BUDGET_MEM_SHARE - so the engine scales to
 //! any core count the host's memory can carry (100 million CPUs
 //! resolve on a host whose memory funds them; the same count on
-//! an 8 GiB host is refused, the budget named). the limit is the
+//! an 8.6 GB (2^33 bytes) host is refused, the budget named). the
+//! limit is the
 //! kernel's memory, never a constant of zyclanium's.
 //!
 //! Resolution ladder (the honesty surface):
@@ -48,7 +49,8 @@
 use crate::error::{Error, Result};
 
 /// The budget FLOOR: the least the four rate maps may consume at
-/// worst case, 64 MiB (the ZX11 law's original constant). A host
+/// worst case, 67108864 bytes (67.1 MB; the ZX11 law's original
+/// constant). A host
 /// with more memory funds a larger budget through
 /// [`budget_bytes`]; every surface (attach's refusal, status's
 /// report, doctor's row, the tests) reads the same function.
@@ -93,7 +95,7 @@ pub fn read_mem_total() -> Option<u64> {
 /// The comfortable capacity floor per map on a NORMAL machine:
 /// below this a small host's LRU tracks too small a working set.
 /// NOT a hard floor: the budget law wins - a huge machine
-/// (100k+ CPUs) cannot afford 1024 slots/CPU under 64 MiB and the
+/// (100k+ CPUs) cannot afford 1024 slots/CPU under 67.1 MB and the
 /// sizing honestly steps below it (the report line says what was
 /// planted); the hard refusal fires only when even ONE slot per
 /// CPU per map busts the budget.
@@ -171,11 +173,11 @@ impl Resolution {
     /// misconfiguration.
     pub fn report_line(&self) -> String {
         let base = format!(
-            "maps: proc-keyed {} slots, cgroup-keyed {} slots, worst-case {} MiB of the {} MiB budget (sized for {} CPUs)",
+            "maps: proc-keyed {} slots, cgroup-keyed {} slots, worst-case {} of the {} budget (sized for {} CPUs)",
             self.proc_slots,
             self.cg_slots,
-            self.worst_case_bytes / (1024 * 1024),
-            self.budget_bytes / (1024 * 1024),
+            crate::util::fmt_si_bytes(self.worst_case_bytes),
+            crate::util::fmt_si_bytes(self.budget_bytes),
             self.cpus
         );
         if self.proc_slots < MIN_SLOTS {
@@ -217,7 +219,8 @@ pub fn effective_cpus() -> Result<u32> {
 
 /// The sizing core at the budget floor (pure; unit-pinned): the
 /// resolution a host whose meminfo answers nothing, or less than
-/// 16 GiB, receives. See [`resolve_with_budget`] for the ladder.
+/// 16 GiB (2^34 bytes, 17.2 GB), receives. See [`resolve_with_budget`] for the
+/// ladder.
 pub fn resolve(cpus: u32) -> Result<Resolution> {
     resolve_with_budget(cpus, BUDGET_BYTES)
 }
@@ -276,11 +279,11 @@ pub fn resolve_with_budget(cpus: u32, budget: u64) -> Result<Resolution> {
         > family_budget
     {
         return Err(Error::runtime(format!(
-            "attach refused: even one cgroup-map slot per CPU needs {} bytes for {cpus} CPUs, over the {} MiB budget. this machine cannot host the oqs_zadc",
+            "attach refused: even one cgroup-map slot per CPU needs {} bytes for {cpus} CPUs, over the {} budget. this machine cannot host the oqs_zadc",
             cg_shape(ABSOLUTE_FLOOR)
                 .worst_case_bytes(cpus)
                 .saturating_mul(2),
-            budget / (1024 * 1024)
+            crate::util::fmt_si_bytes(budget)
         )));
     }
 
@@ -305,11 +308,11 @@ pub fn resolve_with_budget(cpus: u32, budget: u64) -> Result<Resolution> {
         > family_budget
     {
         return Err(Error::runtime(format!(
-            "attach refused: even one proc-map slot per CPU needs {} bytes for {cpus} CPUs, over the {} MiB budget. this machine cannot host the oqs_zadc",
+            "attach refused: even one proc-map slot per CPU needs {} bytes for {cpus} CPUs, over the {} budget. this machine cannot host the oqs_zadc",
             proc_shape(ABSOLUTE_FLOOR)
                 .worst_case_bytes(cpus)
                 .saturating_mul(2),
-            budget / (1024 * 1024)
+            crate::util::fmt_si_bytes(budget)
         )));
     }
 
@@ -371,7 +374,7 @@ mod tests {
             "never below one slot per CPU"
         );
         // With 100k CPUs the budget cannot hold the comfortable
-        // 1024 floor (that alone is ~16 GiB): the ladder MUST have
+        // 1024 floor (that alone is ~17.2 GB): the ladder MUST have
         // stepped below it - and the report still names what was
         // planted.
         assert!(
@@ -388,7 +391,7 @@ mod tests {
     /// never a silent fit.
     #[test]
     fn impossible_machine_is_refused() {
-        // 2^32 CPUs x 1 slot x 44 bytes x 2 maps is ~378 GiB: far
+        // 2^32 CPUs x 1 slot x 44 bytes x 2 maps is ~406 GB: far
         // over any budget; resolve must refuse with the numbers.
         let err = resolve(u32::MAX).unwrap_err();
         let msg = format!("{err}");
@@ -419,22 +422,26 @@ mod tests {
     }
 
     /// The budget is the machine's: the floor when meminfo answers
-    /// nothing or less than 16 GiB, MemTotal / 256 above that.
+    /// nothing or less than 16 GiB (17.2 GB), MemTotal / 256 above that.
     #[test]
     fn the_budget_follows_the_host_memory() {
         assert_eq!(budget_bytes(None), BUDGET_BYTES, "no meminfo: the floor");
         assert_eq!(
             budget_bytes(Some(8 << 30)),
             BUDGET_BYTES,
-            "8 GiB: the floor wins"
+            "8 GiB (8.6 GB): the floor wins"
         );
         assert_eq!(
             budget_bytes(Some(16 << 30)),
             BUDGET_BYTES,
-            "16 GiB: exactly the floor"
+            "16 GiB (17.2 GB): exactly the floor"
         );
         assert_eq!(budget_bytes(Some(64 << 30)), 256 * 1024 * 1024);
-        assert_eq!(budget_bytes(Some(1 << 50)), 1 << 42, "1 PiB funds 4 TiB");
+        assert_eq!(
+            budget_bytes(Some(1 << 50)),
+            1 << 42,
+            "1.13 PB funds 4.40 TB"
+        );
         assert_eq!(
             parse_mem_total(
                 "MemTotal:       16384000 kB
@@ -463,7 +470,7 @@ MemFree: 1 kB
     }
 
     /// The owner's scale law: 100 million CPUs RESOLVE on a host
-    /// whose memory funds them (1 PiB simulated: a 4 TiB budget),
+    /// whose memory funds them (1.13 PB simulated: a 4.40 TB budget),
     /// never below one slot per CPU, under budget, the report
     /// naming the count and the budget.
     #[test]
@@ -481,7 +488,10 @@ MemFree: 1 kB
         let line = r.report_line();
         assert!(line.contains("sized for 100000000 CPUs"), "{line}");
         assert!(
-            line.contains(&format!("of the {} MiB budget", budget / (1024 * 1024))),
+            line.contains(&format!(
+                "of the {} budget",
+                crate::util::fmt_si_bytes(budget)
+            )),
             "{line}"
         );
         // The aim (cpus x 64) busts even that budget, so the ladder
@@ -490,7 +500,7 @@ MemFree: 1 kB
         assert!(line.contains("tracking top"), "{line}");
     }
 
-    /// The same hundred million CPUs on an 8 GiB host are REFUSED:
+    /// The same hundred million CPUs on an 8.6 GB host are REFUSED:
     /// the budget (the floor) cannot fund one slot per CPU per
     /// map, and the refusal names the budget - the limit is the
     /// kernel's memory, never a silent under-allocation.
@@ -500,7 +510,7 @@ MemFree: 1 kB
         let msg = format!("{err}");
         assert!(msg.contains("attach refused"), "{msg}");
         assert!(msg.contains("for 100000000 CPUs"), "{msg}");
-        assert!(msg.contains("MiB budget"), "{msg}");
+        assert!(msg.contains("MB budget"), "{msg}");
     }
 
     /// The closed form saturates: the ladder's first rung on a

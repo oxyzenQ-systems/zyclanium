@@ -137,7 +137,7 @@ itself makes no network call. `zyclanium --check-update` is the one
 outbound surface, and it runs only when that command is typed: one
 plain-HTTP request to the GitHub release record of this project
 (a GET with a `zyclanium/<version>` user agent, a 5s connect and
-read ceiling, a 64 KiB body cap), nothing else. It refuses to run
+read ceiling, a 65536-byte (65.5 KB) body cap), nothing else. It refuses to run
 as root. GitHub answers plain HTTP with a redirect to https; the
 build carries no TLS stack, so today the command exits 1 and says
 so rather than report a version it could not read. The read-only

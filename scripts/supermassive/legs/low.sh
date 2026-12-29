@@ -130,7 +130,7 @@ fi
 # checked later, so read it from a fresh attach on the detached
 # estate... the oQs-ZADC is attached now; the resolution line rides
 # STATUS instead (the same resolver, re-run live).
-if "$BIN" status | grep -qE 'maps: proc-keyed [0-9]+ slots, cgroup-keyed [0-9]+ slots, worst-case [0-9]+ MiB of the [0-9]+ MiB budget \(sized for [0-9]+ CPUs\)'; then
+if "$BIN" status | grep -qE 'maps: proc-keyed [0-9]+ slots, cgroup-keyed [0-9]+ slots, worst-case [0-9.]+ [KMGT]B of the [0-9.]+ [KMGT]B budget \(sized for [0-9]+ CPUs\)'; then
 	row "the ZX11 sizing resolution rides status (slots + budget + CPUs)" PASS \
 		"$("$BIN" status | grep -m1 'maps:')" 
 else
@@ -155,7 +155,7 @@ else
 	row "the page-alloc tracepoint fired on this kernel (mm_page_alloc offers > 0)" FAIL "offers stayed zero"
 fi
 
-# ZX9 block evidence: a dd write of 8MiB (direct where possible)
+# ZX9 block evidence: a dd write of 8.4 MB (8 x 1 MiB blocks, direct where possible)
 # must move the block offers counter and show non-zero write bytes
 # in the block_io line; the negative control (no I/O) shows none.
 rm -f /tmp/witness-block.log
@@ -182,7 +182,7 @@ else
 	row "the block tracepoint fired on this kernel (block_bio_queue offers > 0)" FAIL \
 		"offers stayed zero although $BLOCK_DEV_COUNT block device(s) exist"
 fi
-if grep -qE 'block_io: cgroup [0-9]+: r[0-9]+/s w[1-9][0-9]*/s' /tmp/witness-block.log; then
+if grep -qE 'block_io: cgroup [0-9]+: r[0-9.]+[KMG]?B/s w[1-9][0-9.]*[KMG]?B/s' /tmp/witness-block.log; then
 	row "the block line shows non-zero write bytes under a dd workload" PASS \
 		"$(grep -m1 'block_io:' /tmp/witness-block.log | head -c 120)"
 elif [ "${BLOCK_DEV_COUNT:-0}" -eq 0 ]; then
@@ -195,7 +195,7 @@ fi
 
 # ZX10 loss-certificate evidence: the ring overload. A fork bomb
 # of 4000 short-lived execs (each an exec event) in one second
-# outpaces any 1MiB-ring reader window under load; the DROPPED
+# outpaces any 1.05 MB-ring reader window under load; the DROPPED
 # counter must then be non-zero AND reported by status (the point
 # is the REPORTING, not the drop: a monitor that hides its own
 # blindness is the gimmick this project refuses). The row accepts

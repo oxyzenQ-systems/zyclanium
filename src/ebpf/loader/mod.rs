@@ -92,7 +92,7 @@ pub fn attach(verbose: bool) -> Result<String> {
 
     // The ZX11 sizing gate: resolve the map capacities from the
     // machine (or the ZYCLANIUM_PROC_FLOOR test override) under
-    // the machine's budget (MemTotal / 256, the 64 MiB floor),
+    // the machine's budget (MemTotal / 256, the 67.1 MB floor),
     // BEFORE the load - a sizing refusal plants nothing. The resolution is returned to the caller so
     // status/doctor can report what was planted, not what the
     // object's defaults were.

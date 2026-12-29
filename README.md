@@ -50,7 +50,7 @@ every `--realtime` seconds:
 
 ```text
 $ sudo zyclanium attach
-attached: sched+kmem+block oQs-ZADC (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under /sys/fs/bpf/zyclanium (7 programs, 7 links, 6 maps); maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2 MiB of the 64 MiB budget (sized for 8 CPUs; the budget is the machine's - MemTotal / 256 with a 64 MiB floor)
+attached: sched+kmem+block oQs-ZADC (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under /sys/fs/bpf/zyclanium (7 programs, 7 links, 6 maps); maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2.1 MB of the 67.1 MB budget (sized for 8 CPUs; the budget is the machine's - MemTotal / 256 with a 67108864-byte floor)
 
 $ zyclanium | cat
 PID       CPU%   RUNTIME(ms)  WAIT(ms)  COMM
@@ -62,11 +62,11 @@ page: 403 events counted, 0 lost
 block: 12 events counted, 0 lost
 loss: drop=0 evict=0 overflow=0 (evict is a lower bound - an evicted-then-reinserted key looks alive)
 page_alloc: cgroup 4521: 128/s
-block_io: cgroup 4521: r12/s w4/s
+block_io: cgroup 4521: r12.3KB/s w4.1KB/s
 
 $ zyclanium status
 oQs-ZADC: attached (pins under /sys/fs/bpf/zyclanium)
-maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2 MiB of the 64 MiB budget (sized for 8 CPUs; the budget is the machine's - MemTotal / 256 with a 64 MiB floor)
+maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2.1 MB of the 67.1 MB budget (sized for 8 CPUs; the budget is the machine's - MemTotal / 256 with a 67108864-byte floor)
 events: offered=1024 submitted=1024 dropped=0
 runtime: offers=812 overflow=0
 wait: offers=798 overflow=0

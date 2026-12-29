@@ -121,7 +121,9 @@ pub(crate) fn read_block_map() -> Result<Vec<(u64, u64)>> {
 }
 
 /// The block-rate line the table appends: the cgroups that queued
-/// I/O this interval, read/write KiB/s against the tick length.
+/// I/O this interval, read/write bytes per second in SI (the
+/// owner's SI law: no binary unit is rendered), against the tick
+/// length.
 pub fn render_block(rows: &[(u64, BlockBytes)], interval_ms: u64) -> String {
     if rows.is_empty() {
         return "block_io: none this interval".to_string();
@@ -133,8 +135,8 @@ pub fn render_block(rows: &[(u64, BlockBytes)], interval_ms: u64) -> String {
         .map(|(cg, b)| {
             format!(
                 "cgroup {cg}: r{}/s w{}/s",
-                b.read / 1024 / secs,
-                b.write / 1024 / secs
+                crate::util::fmt_si_bytes(b.read / secs),
+                crate::util::fmt_si_bytes(b.write / secs)
             )
         })
         .collect();
@@ -206,7 +208,10 @@ mod tests {
                 write: 4096,
             },
         )];
-        assert!(render_block(&rows, 1000).contains("cgroup 9: r2/s w4/s"));
+        assert!(
+            render_block(&rows, 1000).contains("cgroup 9: r2.0KB/s w4.1KB/s"),
+            "sizes in SI, one decimal past the base"
+        );
         assert!(render_block(&[], 1000).contains("none this interval"));
     }
 }

@@ -25,7 +25,7 @@ both.
                       v
    [kernel] exec event -> ExecEvent{ts,cgroup,tgid,pid,comm}
               |                        |
-   exec_events ring (1 MiB)    loss_stats array
+   exec_events ring (1.05 MB)  loss_stats array
               |                 offered/dropped/submitted
               v
    zyclanium (default run): drain ring, print lines
@@ -126,7 +126,7 @@ hash keyed by cgroup id, the value one packed u64 (low 32 bits
 read bytes - rwbs[0] 'R'/'A' - high 32 write bytes). the halves
 are u32-bounded at the source, so the packed wrapping diff the
 userspace aggregator runs is exact. the default run prints the
-block_io line (top 5 cgroups, r/w KiB/s); status + --print-json
+block_io line (top 5 cgroups, r/w bytes per second in SI); status + --print-json
 carry the honesty pair and the per-cgroup rows.
 
 ## the complete loss certificate (ZX10, shipped)
@@ -166,13 +166,13 @@ a budget, and the resolution is reported on every surface. the
 law lives in src/ebpf/sizing.rs:
 
 - the budget is the machine's (night-cybermaster-1): the floor
-  is 64 MiB total, worst case, across the four rate maps
+  is 67108864 bytes (67.1 MB) total, worst case, across the four rate maps
   (runtime_ns, wait_ns, page_alloc, block_bytes); a host with
   more memory funds MemTotal / 256 (under half a percent of the
   machine's memory), so the engine scales to any core count the
   host's memory can carry - 100 million CPUs resolve on a host
-  whose memory funds them, and the same count on an 8 GiB host
-  is refused with the budget named. the limit is the kernel's
+  whose memory funds them, and the same count on an 8.6 GB
+  (2^33 bytes) host is refused with the budget named. the limit is the kernel's
   memory, never a constant of zyclanium's. the worst-case form
   is conservative: entries x possible_cpus x (key + value + 32
   bytes of kernel overhead), saturating - a product past u64
@@ -182,7 +182,7 @@ law lives in src/ebpf/sizing.rs:
 - the ladder: if the aim busts the budget, halves until it fits.
   the budget law WINS over the comfort floor: a 100k-CPU machine
   at the floor budget gets "proc-keyed 3 slots - tracking top 3
-  procs/CPU" (43 MiB), and the report line says exactly that.
+  procs/CPU" (45.1 MB), and the report line says exactly that.
   the hard refusal fires only when even one slot per CPU per map
   busts the budget (u32::MAX CPUs: attach refuses with the
   numbers).
@@ -190,7 +190,8 @@ law lives in src/ebpf/sizing.rs:
   tests and simulations (a production machine never sets it);
   non-numeric or zero values refuse loudly. the memory side of
   the law is unit-pinned through resolve_for_host over a supplied
-  MemTotal (1 PiB funds 4 TiB; 8 GiB stays at the floor).
+  MemTotal (1.13 PB funds 4.40 TB - 2^50 and 2^42 bytes; 8.6 GB
+  stays at the floor).
 
 attach resolves BEFORE the load (aya's map_max_entries replaces
 the maps' compile-time capacities before the kernel allocates
@@ -219,10 +220,10 @@ wait under load (the wait totals physically exact on 5.15/6.8),
 page-alloc offers moving, the loss certificate rendering with
 its invariant holding - and the ZX12 scale stress: 10,000 live
 processes held concurrently against the oQs-ZADC, the certificate
-rendered, a reader tick inside the 5s budget, RSS under 512 MiB,
+rendered, a reader tick inside the 5s budget, RSS under 537 MB,
 all 10k fork+execs offered. what is ALSO proven honestly: a
 100k-CPU machine (simulated through the ZYCLANIUM_PROC_FLOOR
-seam) sizes down to top-3 procs/CPU under the 64 MiB floor
+seam) sizes down to top-3 procs/CPU under the 67.1 MB floor
 budget - the engine bounds itself and says so; 100 million CPUs
 are proven by the pure sizing core as math (they resolve when
 the host's memory funds them and are refused when it cannot),

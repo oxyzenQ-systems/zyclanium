@@ -140,6 +140,13 @@ mod tests {
         assert_eq!(palette(DEFAULT_PALETTE).unwrap().name, "oQs");
         assert_eq!(palette("oQs").unwrap().accent, "#a855f7");
         assert_eq!(framework(DEFAULT_FRAMEWORK).unwrap().name, "oQs-cosmic");
+        // The CLI's default is the theme constant's twin (the fuzz
+        // targets compile the CLI without this module, so the CLI
+        // carries a literal): the two never drift.
+        assert_eq!(
+            crate::cli::Cli::default().theme_framework,
+            DEFAULT_FRAMEWORK
+        );
         // The palette set and the framework set are independent: the
         // name "spaceship" rides only the framework axis now.
         assert!(palette("spaceship").is_none());

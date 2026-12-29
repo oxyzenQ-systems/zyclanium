@@ -136,7 +136,10 @@ impl Default for Cli {
             precision: false,
             expect_b3: None,
             theme_colors: "oQs".to_string(),
-            theme_framework: crate::theme::DEFAULT_FRAMEWORK.to_string(),
+            // The theme constant's twin (fuzz targets include this file
+            // without the theme module); theme::tests::defaults_resolve
+            // pins the two together.
+            theme_framework: "oQs-cosmic".to_string(),
             help_requested: false,
             help_topic: None,
             version_requested: false,

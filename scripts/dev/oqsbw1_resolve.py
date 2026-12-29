@@ -3,10 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # PLATFORM: UNIX-only (Linux). zyclanium is a Linux-only tool.
 #
-# ZYLAXION AXP1-ZnQ RESOLVER - the repos-for-ci failover pick
-# (Architect's eXecution Protocol 1)
+# ZYCLANIUM oQs-BW1 RESOLVER - the repos-for-ci failover pick
+# (oxyzenQ-systems Bot Work 1)
 #
-"""The failover half of AXP1-ZnQ (Architect's eXecution Protocol 1,
+"""The failover half of oQs-BW1 (oxyzenQ-systems Bot Work 1,
 night-learning-into-darkness-1): read a repos-for-ci catalog top to
 bottom and use the first address that actually answers, so no CI lane
 ever marries one hardcoded server again.
@@ -14,14 +14,14 @@ ever marries one hardcoded server again.
 The owner's scenario, verbatim: line 1 is down, the lane moves on, and
 line 5 answering is the one the lane uses. This command walks the
 catalog in authored order, probes each address with the shared probe
-core (scripts/dev/axp1znq_probe.py), narrates every verdict to stderr
+core (scripts/dev/oqsbw1_probe.py), narrates every verdict to stderr
 (the CI log keeps the audit trail: which line, which reason, how many
 milliseconds), and hands the winner to stdout for a $(...) capture.
 
 Verdict law: the failover pick is ALIVE (a real answer on the probe
 path) - freshness is reported but never blocks the pick, because a
 minutes-old index still serves the lane while a catalog curation is
-the refresher's job (scripts/dev/axp1znq_refresh.py, the Sunday pass
+the refresher's job (scripts/dev/oqsbw1_refresh.py, the Sunday pass
 that enforces the age policy). A catalog with no live address at all
 is exit 1 - a lane must never silently fall back to a dead default.
 """
@@ -32,7 +32,7 @@ import argparse
 import json
 import sys
 
-from axp1znq_probe import (
+from oqsbw1_probe import (
     VERDICT_DOWN,
     parse_catalog,
     probe_entry,
@@ -42,7 +42,7 @@ from axp1znq_probe import (
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "AXP1-ZnQ (Architect's eXecution Protocol 1) resolver: pick the "
+            "oQs-BW1 (oxyzenQ-systems Bot Work 1) resolver: pick the "
             "first live address from a repos-for-ci catalog."
         )
     )
@@ -78,15 +78,15 @@ def main() -> int:
         with open(args.file, "r", encoding="utf-8") as handle:
             text = handle.read()
     except OSError as why:
-        print(f"AXP1-ZnQ resolver: cannot read {args.file}: {why}", file=sys.stderr)
+        print(f"oQs-BW1 resolver: cannot read {args.file}: {why}", file=sys.stderr)
         return 2
 
     entries: list = parse_catalog(text)
     if not entries:
-        print(f"AXP1-ZnQ resolver: {args.file} carries no active address", file=sys.stderr)
+        print(f"oQs-BW1 resolver: {args.file} carries no active address", file=sys.stderr)
         return 2
 
-    banner = "AXP1-ZnQ (Architect's eXecution Protocol 1) resolver"
+    banner = "oQs-BW1 (oxyzenQ-systems Bot Work 1) resolver"
     print(f"{banner}: {args.file}, {len(entries)} candidate(s)", file=sys.stderr)
 
     results = []

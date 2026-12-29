@@ -182,8 +182,8 @@ scripts/
     version-to.sh      — the version manager (census sibling scan,
                          two-speed lock heal, changelog ledger carry)
     update-deps.sh     — refreshes EVERY committed Cargo.lock
-    security-sweep.py  — the AXP1-ZnQ sentinel (pre/post/verdict)
-    axp1znq_resolve.py — the apt-mirror failover resolver
+    security-sweep.py  — the oQs-BW1 sentinel (pre/post/verdict)
+    oqsbw1_resolve.py — the apt-mirror failover resolver
   package/
     install-on-my-machine.sh — the owner's one-click install (CPU
                          level detect, parity alias build, /usr/bin,
@@ -202,7 +202,7 @@ fuzz/                  — the fuzz workspace (separate Cargo.lock on
                          bytes the binary ships; seeds/ are the
                          committed anchors, the grown corpus stays
                          untracked
-repos-for-ci/          — the tested apt mirror pool (AXP1-ZnQ)
+repos-for-ci/          — the tested apt mirror pool (oQs-BW1)
 
 docs/                  — the documentation tree (RULES, ARCHITECTURE,
                          USAGE, KERNEL_COMPATIBILITY, SAFETY_ANALYSIS,

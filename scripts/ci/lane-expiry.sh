@@ -23,7 +23,7 @@
 #   - the lane-family guard: only the exact dated shape
 #     chore/deps-weekly-YYYY-MM-DD is judged - a full match against
 #     the family regex, never a bare prefix, so a human branch can
-#     never collide with the family by prefix luck (the AXP1 lane
+#     never collide with the family by prefix luck (the oQs-BW1 lane
 #     family is one-shot: born by the Sunday sweep,
 #     resolved by the ship, superseded by the next sweep);
 #   - the draft guard: a draft is the owner's parking brake - the

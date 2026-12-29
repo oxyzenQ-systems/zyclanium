@@ -129,8 +129,8 @@ jobs:
       # writer needs no cpio); apt's retry knob rides the transaction.
       # Layer 1 is the Harden DNS step above; Layer 2 is the fallback
       # here: a degraded default mirror (hung or erroring) re-points at
-      # the first LIVE address of the AXP1-ZnQ catalog
-      # (scripts/dev/axp1znq_resolve.py walking repos-for-ci/
+      # the first LIVE address of the oQs-BW1 catalog
+      # (scripts/dev/oqsbw1_resolve.py walking repos-for-ci/
       # apt-mirrors.txt top to bottom). No live address is exit 1 - a
       # lane must never silently fall back to a dead default.
       - name: Install qemu
@@ -140,11 +140,11 @@ jobs:
             && timeout 70 sudo apt-get -o Acquire::Retries=1 install -y --no-install-recommends qemu-system-x86; then
             exit 0
           fi
-          echo "default mirror degraded (hung or erroring) - re-pointing at the first live AXP1-ZnQ catalog address"
+          echo "default mirror degraded (hung or erroring) - re-pointing at the first live oQs-BW1 catalog address"
           sudo dpkg --configure -a > /dev/null 2>&1 || true
           SRC=/etc/apt/sources.list.d/ubuntu.sources
           [ -f "$SRC" ] || SRC=/etc/apt/sources.list
-          MIRROR="$(python3 scripts/dev/axp1znq_resolve.py \
+          MIRROR="$(python3 scripts/dev/oqsbw1_resolve.py \
             --file repos-for-ci/apt-mirrors.txt \
             --probe-path dists/noble/InRelease \
             --first)"

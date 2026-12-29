@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # PLATFORM: UNIX-only (Linux). zyclanium is a Linux-only tool.
 #
-# ZYLAXION SECURITY SWEEP - AXP1-ZnQ (Architect's eXecution Protocol 1),
+# ZYCLANIUM SECURITY SWEEP - oQs-BW1 (oxyzenQ-systems Bot Work 1),
 # the owner's supply-chain sentinel
 #
 """The maintenance lane's security classification pass (Dragon Guard
@@ -27,9 +27,9 @@ that matter to a high-value tree whose owner is asleep at run time:
      at all (watch upstream, or remove/replace the dependency).
 
 Identity (night-solid-defense-1): the verdict speaks under the
-owner's sentinel name - AXP1-ZnQ (Architect's eXecution Protocol 1).
+owner's sentinel name - oQs-BW1 (oxyzenQ-systems Bot Work 1).
 The banners, the annotations, and the step summary all sign as
-AXP1-ZnQ (Architect's eXecution Protocol 1), so a red Sunday names its
+oQs-BW1 (oxyzenQ-systems Bot Work 1), so a red Sunday names its
 watcher and the run list reads like a sentinel on watch (the zejtron
 night-solid-defense-1 shape, ported whole). One deliberate divergence
 from the zejtron reference: their verdict gates the commit lane and
@@ -79,7 +79,7 @@ VERDICT_FILE = SWEEP_DIR / "verdict"
 COMMIT_NOTE_FILE = SWEEP_DIR / "commit-note.txt"
 AUDIT_TIMEOUT_SECONDS = 180
 
-ECHO = "AXP1-ZnQ:"
+ECHO = "oQs-BW1:"
 
 
 @dataclass(frozen=True)
@@ -483,7 +483,7 @@ def cmd_post() -> int:
     VERDICT_FILE.write_text("red" if red else "green", encoding="utf-8")
 
     if fixed:
-        note_lines = [f"AXP1-ZnQ: {len(fixed)} urgent dependency fix(es) landed:"]
+        note_lines = [f"oQs-BW1: {len(fixed)} urgent dependency fix(es) landed:"]
         note_lines += [
             f"- {f.lockfile}: {f.package} {f.old_version} -> {f.new_version} cleared {f.advisory_id}"
             for f in fixed
@@ -497,7 +497,7 @@ def cmd_post() -> int:
     # summary page and the workflow graph name the watcher inline.
     for finding in fixed:
         print(
-            f"::warning title=AXP1-ZnQ notice::{finding.lockfile} "
+            f"::warning title=oQs-BW1 notice::{finding.lockfile} "
             f"{advisory_label(finding.advisory_id, finding.aliases)} "
             f"({finding.package} {finding.old_version}) was present and the sweep "
             "cleared it - the fix ships in this run; without the weekly lane the "
@@ -505,14 +505,14 @@ def cmd_post() -> int:
         )
     for vuln in post_vulns:
         print(
-            f"::error::AXP1-ZnQ: {vuln.lockfile} "
+            f"::error::oQs-BW1: {vuln.lockfile} "
             f"{advisory_label(vuln.advisory_id, vuln.aliases)} "
             f"({vuln.package} {vuln.version}) survives the sweep "
             f"({stuck_reason(vuln)}) - dangerous dep, cannot be auto-updated; CALL OWNER"
         )
     for sweep in post_errors:
         print(
-            f"::error::AXP1-ZnQ: {sweep.lockfile} - {sweep.error} - "
+            f"::error::oQs-BW1: {sweep.lockfile} - {sweep.error} - "
             "a scanner that cannot run fails the lane, never passes it"
         )
     print(
@@ -533,7 +533,7 @@ def build_report(
 ) -> str:
     lines: list[str] = []
     lines.append(
-        "## AXP1-ZnQ (Architect's eXecution Protocol 1) - the Sunday supply-chain sentinel (night-solid-defense-1)"
+        "## oQs-BW1 (oxyzenQ-systems Bot Work 1) - the Sunday supply-chain sentinel (night-solid-defense-1)"
     )
     lines.append("")
     lines.append(
@@ -636,7 +636,7 @@ def build_report(
         )
         lines.append("")
         lines.append(
-            "AXP1-ZNQ HOLDS THE LANE: the dependencies above are dangerous and "
+            "oQs-BW1 HOLDS THE LANE: the dependencies above are dangerous and "
             "cannot be auto-updated. CALL THE OWNER - the fixable bumps shipped "
             "in this run's commit; what remains wants a deliberate hand."
         )

@@ -80,14 +80,14 @@ jobs:
           [ "$code" = "200" ] || { echo "job token cannot read the repo (HTTP $code)" >&2; exit 1; }
           echo "ship lane: gh present, job token answers 200"
 
-      - name: AXP1-ZnQ pre-pass (snapshot the committed tree)
+      - name: oQs-BW1 pre-pass (snapshot the committed tree)
         run: python3 scripts/dev/security-sweep.py pre
 
       - name: Refresh every committed Cargo.lock (skipped on scan_only)
         if: ${{ !inputs.scan_only }}
         run: ./scripts/dev/update-deps.sh
 
-      - name: AXP1-ZnQ post-pass (classify cleared vs surviving)
+      - name: oQs-BW1 post-pass (classify cleared vs surviving)
         run: python3 scripts/dev/security-sweep.py post
 
       - name: Quality gates (the same surface ci.yml holds)
@@ -131,7 +131,7 @@ jobs:
           # shellcheck disable=SC2046 # word splitting is the path list
           git diff --cached --name-only | grep -q . || git add $(git diff --name-only)
           DG_NOTE="Dragon Guard sweep: every committed Cargo.lock refreshed"
-          DG_NOTE="${DG_NOTE} via scripts/dev/update-deps.sh; the AXP1-ZnQ"
+          DG_NOTE="${DG_NOTE} via scripts/dev/update-deps.sh; the oQs-BW1"
           DG_NOTE="${DG_NOTE} sentinel arbitrated pre/post and the scope"
           DG_NOTE="${DG_NOTE} lock held the diff to lockfiles."
           git commit -m "chore: weekly dependency update" -m "${DG_NOTE}"
@@ -139,7 +139,7 @@ jobs:
           git push origin "${BRANCH}"
           DG_BODY="The Dragon Guard weekly sweep (scheduled or dispatched)."
           DG_BODY="${DG_BODY} Lockfiles only - the scope lock enforced it at"
-          DG_BODY="${DG_BODY} the diff. The AXP1-ZnQ verdict rides the run"
+          DG_BODY="${DG_BODY} the diff. The oQs-BW1 verdict rides the run"
           DG_BODY="${DG_BODY} summary."
           gh pr create --head "${BRANCH}" --base main \
             --title "chore: weekly dependency update" \
@@ -156,7 +156,7 @@ jobs:
           gh pr merge --auto --rebase "${pr_number}" 2>/dev/null \
             || echo "::warning::auto-merge not armed (repo settings may block it) - the lane-watchdog owns the merge"
 
-      - name: AXP1-ZnQ verdict (the only exit-1 point)
+      - name: oQs-BW1 verdict (the only exit-1 point)
         if: always()
         run: python3 scripts/dev/security-sweep.py verdict
 

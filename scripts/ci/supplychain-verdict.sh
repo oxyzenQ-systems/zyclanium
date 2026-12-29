@@ -27,9 +27,9 @@
 # verdict failure, never a silent pass.
 #
 # Identity (night-solid-defense-1): the verdict speaks under the
-# owner's sentinel name - AXP1-ZnQ (Architect's eXecution Protocol 1).
+# owner's sentinel name - oQs-BW1 (oxyzenQ-systems Bot Work 1).
 # The banners, the annotations,
-# and the step summary all sign as AXP1-ZnQ, so a red Sunday names
+# and the step summary all sign as oQs-BW1, so a red Sunday names
 # its watcher and the run list reads like a sentinel on watch.
 #
 # Modes:
@@ -52,7 +52,7 @@ esac
 
 for tool in cargo jq awk; do
 	if ! command -v "$tool" >/dev/null 2>&1; then
-		echo "error: $tool is missing - AXP1-ZnQ cannot scan (fail-closed)" >&2
+		echo "error: $tool is missing - oQs-BW1 cannot scan (fail-closed)" >&2
 		exit 1
 	fi
 done
@@ -76,7 +76,7 @@ summary_file="${GITHUB_STEP_SUMMARY:-/dev/null}"
 # the same tree, the same order).
 lockfiles="$(find . -name Cargo.lock -not -path '*/target/*' | sort)"
 if [[ -z "$lockfiles" ]]; then
-	echo "error: no Cargo.lock found under $repo_root - AXP1-ZnQ cannot scan (fail-closed)" >&2
+	echo "error: no Cargo.lock found under $repo_root - oQs-BW1 cannot scan (fail-closed)" >&2
 	exit 1
 fi
 
@@ -108,7 +108,7 @@ findings_for() {
 	case "$rc" in
 	0 | 1) ;;
 	*)
-		echo "::error::AXP1-ZnQ: cargo audit failed (exit $rc) on $workspace ($lock) - a scanner that cannot run fails the lane, never passes it" >&2
+		echo "::error::oQs-BW1: cargo audit failed (exit $rc) on $workspace ($lock) - a scanner that cannot run fails the lane, never passes it" >&2
 		exit 1
 		;;
 	esac
@@ -116,7 +116,7 @@ findings_for() {
 	# scanner failure: type == "object" demands exactly the report
 	# shape, jq -e exits 4 when it never produced a result.
 	if ! jq -e 'type == "object"' "$json" >/dev/null 2>&1; then
-		echo "::error::AXP1-ZnQ: cargo audit output is not valid JSON for $workspace ($lock)" >&2
+		echo "::error::oQs-BW1: cargo audit output is not valid JSON for $workspace ($lock)" >&2
 		exit 1
 	fi
 	# warnings.notice rides as kind "informational" (the soft layer),
@@ -155,7 +155,7 @@ if [[ "$mode" == "--pre" ]]; then
 		findings_for "$lock" "$dir" "$pre_dir/$dir" "$pre_tsv"
 	done <<<"$lockfiles"
 	pre_count="$(grep -c . "$pre_tsv" || true)"
-	echo "AXP1-ZnQ pre-pass: ${pre_count:-0} finding(s) stored across $(printf '%s\n' "$lockfiles" | wc -l) workspace(s)"
+	echo "oQs-BW1 pre-pass: ${pre_count:-0} finding(s) stored across $(printf '%s\n' "$lockfiles" | wc -l) workspace(s)"
 	exit 0
 fi
 
@@ -205,7 +205,7 @@ summarize() {
 	local title="$1" rows="$2" verdict="$3"
 	{
 		echo ""
-		echo "### AXP1-ZnQ verdict: $title"
+		echo "### oQs-BW1 verdict: $title"
 		echo ""
 		echo "| workspace | kind | id | package | version | severity | patched | verdict |"
 		echo "| --- | --- | --- | --- | --- | --- | --- | --- |"
@@ -221,7 +221,7 @@ printf '%s\n' "$still_info" >"$state_dir/still-info.tsv"
 
 if [[ "$summary_file" != "/dev/null" ]] && [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
 	{
-		echo "### AXP1-ZnQ supply-chain verdict (night-solid-defense-1)"
+		echo "### oQs-BW1 supply-chain verdict (night-solid-defense-1)"
 		echo ""
 		echo "workspaces scanned: $ws_count | pre-sweep findings: $(grep -c . "$pre_tsv" 2>/dev/null || true) | cleared by the sweep: $cleared_count | still present (hard): $bad_count | informational: $info_count"
 	} >>"$GITHUB_STEP_SUMMARY"
@@ -232,21 +232,21 @@ fi
 
 if [[ "$cleared_count" -gt 0 ]]; then
 	echo "=================================================================="
-	echo "  AXP1-ZnQ: vulnerable dependency cleared by this run"
+	echo "  oQs-BW1: vulnerable dependency cleared by this run"
 	echo "=================================================================="
 	while IFS="$tab" read -r ws kind id pkg ver sev patched; do
 		[[ -n "$ws" ]] || continue
 		echo "  - $ws | $kind $id | $pkg $ver | severity $sev | now patched: ${patched:-yes}"
 		echo "    the Sunday sweep took the fix; without this lane the tree"
 		echo "    would have carried the advisory for a week"
-		echo "::warning title=AXP1-ZnQ notice::$ws $kind $id ($pkg $ver) was present and the sweep cleared it - the fix ships in this run; without the weekly lane the tree would have carried it"
+		echo "::warning title=oQs-BW1 notice::$ws $kind $id ($pkg $ver) was present and the sweep cleared it - the fix ships in this run; without the weekly lane the tree would have carried it"
 	done <"$cleared_tsv"
 	echo "=================================================================="
 fi
 
 if [[ "$bad_count" -gt 0 ]]; then
 	echo "=================================================================="
-	echo "  AXP1-ZnQ SUPPLY-CHAIN VERDICT: FAIL - CALL OWNER"
+	echo "  oQs-BW1 SUPPLY-CHAIN VERDICT: FAIL - CALL OWNER"
 	echo "=================================================================="
 	while IFS="$tab" read -r ws kind id pkg ver sev patched; do
 		[[ -n "$ws" ]] || continue
@@ -257,10 +257,10 @@ if [[ "$bad_count" -gt 0 ]]; then
 		fi
 		echo "  - $ws | $kind $id | $pkg $ver | severity $sev"
 		echo "    $fix"
-		echo "::error::AXP1-ZnQ: $ws $kind $id ($pkg $ver, severity $sev) survives the sweep ($fix) - dangerous dep, cannot be auto-updated; CALL OWNER"
+		echo "::error::oQs-BW1: $ws $kind $id ($pkg $ver, severity $sev) survives the sweep ($fix) - dangerous dep, cannot be auto-updated; CALL OWNER"
 	done <<<"$still_bad"
 	echo "=================================================================="
-	echo "  AXP1-ZNQ HOLDS THE LANE: the deps above are dangerous and"
+	echo "  oQs-BW1 HOLDS THE LANE: the deps above are dangerous and"
 	echo "  cannot be auto-updated. CALL THE OWNER - the commit lane is"
 	echo "  gated on this verdict, nothing ships while the advisory"
 	echo "  survives the sweep."
@@ -273,5 +273,5 @@ if [[ "$info_count" -gt 0 ]]; then
 	awk -F "$tab" '{ printf "  notice: %s | %s | %s %s (informational)\n", $1, $3, $4, $5 }' "$state_dir/still-info.tsv"
 fi
 
-echo "AXP1-ZnQ verdict: PASS - $ws_count workspace(s) scanned, $bad_count hard finding(s), $cleared_count cleared by the sweep, $info_count informational"
+echo "oQs-BW1 verdict: PASS - $ws_count workspace(s) scanned, $bad_count hard finding(s), $cleared_count cleared by the sweep, $info_count informational"
 exit 0

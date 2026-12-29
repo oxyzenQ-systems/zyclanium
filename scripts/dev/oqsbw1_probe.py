@@ -3,13 +3,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # PLATFORM: UNIX-only (Linux). zyclanium is a Linux-only tool.
 #
-# ZYCLANIUM AXP1-ZnQ PROBE CORE - the shared reachability probe behind
-# the repos-for-ci catalog (Architect's eXecution Protocol 1)
+# ZYCLANIUM oQs-BW1 PROBE CORE - the shared reachability probe behind
+# the repos-for-ci catalog (oxyzenQ-systems Bot Work 1)
 #
-"""The one probe the AXP1-ZnQ (Architect's eXecution Protocol 1)
+"""The one probe the oQs-BW1 (oxyzenQ-systems Bot Work 1)
 resolver rides (night-learning-into-darkness-1, the zejtron probe
 core ported whole): the failover resolver
-(scripts/dev/axp1znq_resolve.py) walks a catalog serially and stops
+(scripts/dev/oqsbw1_resolve.py) walks a catalog serially and stops
 at the first live address. One probe shape keeps the verdicts
 comparable across the estate - a mirror one sibling's resolver picks
 is measured the same way here.
@@ -130,7 +130,7 @@ def probe_http(
         started = time.perf_counter()
         try:
             request = urllib.request.Request(
-                url, method="GET", headers={"User-Agent": "AXP1-ZnQ-probe/1"}
+                url, method="GET", headers={"User-Agent": "oQs-BW1-probe/1"}
             )
             with urllib.request.urlopen(request, timeout=total_timeout) as response:
                 latency_ms = int((time.perf_counter() - started) * 1000)

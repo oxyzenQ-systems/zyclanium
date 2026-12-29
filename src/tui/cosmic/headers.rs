@@ -24,10 +24,11 @@
 //!   cyberblade (spire) - one line: the title, then the metrics
 //!                     (the split body paints through the spire
 //!                     panel);
-//!   oQs-2 (tubruk)  - the htop-style gauge stack (oqs2.rs): the
-//!                     per-core pipe gauges in columns, the
-//!                     mem/swap bars with the tasks/load/uptime
-//!                     band, the rates row.
+//!   oQs-cosmic      - the luxury deck (cosmic.rs): the title with
+//!                     the uptime, the memory and swap decks in SI
+//!                     (used / total, free, the share, the swap
+//!                     kinds), the cpu line with the thread count,
+//!                     the per-thread pipe grid, the rates row.
 //!
 //! Every builder owns its own budget and writes through the one
 //! segment law (parts::Pen): a label, its gauge and its value
@@ -50,10 +51,10 @@ use super::super::stats::{HostStats, TickStats};
 use super::Styles;
 use crate::theme::colors::{HEAT_HOT_CPU, HEAT_HOT_MEM, heat};
 
-mod oqs2;
+mod cosmic;
 mod parts;
 
-use oqs2::tubruk;
+use cosmic::cosmic;
 use parts::{
     Pen, Piece, bar_runs, core_ribbon, gauge_text, heat_style, micro_bar_runs, push_metric_line,
     rate_pieces,
@@ -75,7 +76,7 @@ pub fn header_lines(
         "oQs" => hadal(title, host, ticks, interval_secs, cols, st, precision),
         "spaceship" => orrery(host, ticks, interval_secs, cols, st, precision),
         "focus" => vellum(title, host, ticks, interval_secs, cols, st, precision),
-        "oQs-2" => tubruk(host, ticks, interval_secs, cols, st, precision),
+        "oQs-cosmic" => cosmic(title, host, ticks, interval_secs, cols, st, precision),
         _ => spire(title, host, ticks, interval_secs, cols, st, precision),
     }
 }

@@ -60,7 +60,7 @@ from pathlib import Path
 
 PROBE = "ZYCLANIUM_PTY_PROBE"
 ROWS, COLS = 24, 80
-FRAMEWORKS = ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"]
+FRAMEWORKS = ["oQs", "spaceship", "focus", "cyberblade", "oQs-cosmic"]
 
 
 def find_test_binary() -> Path:

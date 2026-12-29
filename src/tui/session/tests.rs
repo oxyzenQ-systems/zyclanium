@@ -22,6 +22,8 @@ static HOST: HostStats = HostStats {
     runqueue: None,
     per_core: Vec::new(),
     uptime_secs: None,
+    cores: 0,
+    swap_kinds: Vec::new(),
     knob: crate::tui::stats::Knob::Absent,
 };
 static TICKS: TickStats = TickStats {
@@ -218,7 +220,7 @@ fn the_five_frameworks_paint_pairwise_distinct_frames() {
     let tree = TreeNode::leaf(1, "p", 1.0);
     for (rows, cols) in [(24usize, 80usize), (40, 120)] {
         let mut sigs = Vec::new();
-        for framework in ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"] {
+        for framework in ["oQs", "spaceship", "focus", "cyberblade", "oQs-cosmic"] {
             let mut grid = DiffGrid::new(rows, cols);
             let s = state(rows);
             let (out, _) = render_tick(

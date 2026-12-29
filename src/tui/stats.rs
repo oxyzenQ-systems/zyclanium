@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
 //! The header's host metrics (the TUI's first lines): a small
-//! sampler over /proc/stat, /proc/meminfo and /proc/loadavg, plus
-//! the oQs-ZADC's own counters for one tick. The parsers are pure
+//! sampler over /proc/stat, /proc/meminfo, /proc/swaps and
+//! /proc/loadavg, plus the oQs-ZADC's own counters for one tick. The parsers are pure
 //! (unit-pinned on injected text); the sampler keeps the previous
 //! /proc/stat sample so the CPU gauge is a real interval delta.
 //! The schedstats knob's state rides here too - the footer's WAIT
@@ -85,6 +85,67 @@ impl TickStats {
     }
 }
 
+/// The backing kind of one active swap device (/proc/swaps's
+/// Type column, with the zram devices named for what they are).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwapKind {
+    /// A compressed RAM device (`/dev/zramN`).
+    Zram,
+    /// A disk or partition.
+    Partition,
+    /// A swap file.
+    File,
+    /// A type the file names but this sampler does not know.
+    Unknown,
+}
+
+impl SwapKind {
+    /// The label the header renders.
+    pub fn label(self) -> &'static str {
+        match self {
+            SwapKind::Zram => "zram",
+            SwapKind::Partition => "partition",
+            SwapKind::File => "file",
+            SwapKind::Unknown => "unknown",
+        }
+    }
+}
+
+/// Parse /proc/swaps: one (kind, total bytes, used bytes) per
+/// active device, in file order. The header line ("Filename ...")
+/// and a malformed line are skipped - the devices before a torn
+/// line still ride (the renderer owns the honesty).
+pub fn parse_swaps(text: &str) -> Vec<(SwapKind, u64, u64)> {
+    let mut out = Vec::new();
+    for line in text.lines().skip(1) {
+        let mut parts = line.split_whitespace();
+        let path = parts.next().unwrap_or("");
+        let kind = match parts.next() {
+            Some("partition") => SwapKind::Partition,
+            Some("file") => SwapKind::File,
+            _ => continue,
+        };
+        let (Some(total), Some(used)) = (
+            parts.next().and_then(|v| v.parse::<u64>().ok()),
+            parts.next().and_then(|v| v.parse::<u64>().ok()),
+        ) else {
+            continue;
+        };
+        // The kernel reports swap sizes in kB (1024 bytes).
+        let kind = if path
+            .rsplit('/')
+            .next()
+            .is_some_and(|p| p.starts_with("zram"))
+        {
+            SwapKind::Zram
+        } else {
+            kind
+        };
+        out.push((kind, total * 1024, used * 1024));
+    }
+    out
+}
+
 /// One host sample (the header's gauges).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct HostStats {
@@ -112,6 +173,16 @@ pub struct HostStats {
     /// The host's uptime, whole seconds (None: /proc/uptime would
     /// not answer - the honest dash, never a guess).
     pub uptime_secs: Option<u64>,
+    /// The thread count the kernel reports (the `cpuN` lines of
+    /// /proc/stat: the logical CPUs a scheduler can run on), known
+    /// from the first sample on (0: the stat read never answered).
+    pub cores: usize,
+    /// The backing kinds of the host's active swap devices
+    /// (/proc/swaps, re-read every sample: a zram device added or
+    /// swapped out mid-session shows up on the next tick), unique,
+    /// in file order. Empty on a host without swap or when the
+    /// file would not answer.
+    pub swap_kinds: Vec<SwapKind>,
     pub knob: Knob,
 }
 
@@ -276,6 +347,9 @@ impl Sampler {
             (prev, Some(now)) if !prev.is_empty() => core_pcts(prev, now),
             _ => Vec::new(),
         };
+        // The thread count the kernel reports: known from the
+        // first sample on (no interval needed).
+        let core_count = cores.as_ref().map_or(0, Vec::len);
         if let Some(c) = cpu {
             self.prev = Some(c);
         }
@@ -317,6 +391,17 @@ impl Sampler {
         let uptime_secs = std::fs::read_to_string("/proc/uptime")
             .ok()
             .and_then(|t| parse_uptime(&t));
+        // The swap backing kinds: re-read every sample (the zram
+        // device a session swaps in mid-run is named on the next
+        // tick, never cached from the first).
+        let mut swap_kinds: Vec<SwapKind> = Vec::new();
+        if let Ok(text) = std::fs::read_to_string("/proc/swaps") {
+            for (kind, _, _) in parse_swaps(&text) {
+                if !swap_kinds.contains(&kind) {
+                    swap_kinds.push(kind);
+                }
+            }
+        }
         HostStats {
             cpu_pct,
             mem_pct,
@@ -329,6 +414,8 @@ impl Sampler {
             runqueue: load.map(|l| l.3),
             per_core,
             uptime_secs,
+            cores: core_count,
+            swap_kinds,
             knob: read_knob(),
         }
     }
@@ -406,6 +493,30 @@ mod tests {
         // A malformed core line ends the walk, the prefix rides.
         let torn = "cpu 1 2 3 4 5 6 7 8\ncpu0 10 0 10 70 10 1 1 1\ncpu1 junk\n";
         assert_eq!(parse_stat_cores(torn).len(), 1);
+    }
+
+    /// /proc/swaps parses device by device: zram is named for what
+    /// it is whatever the kernel's Type column says, a partition and
+    /// a file keep their types, sizes ride as bytes, and a torn line
+    /// is skipped while the devices before it still ride.
+    #[test]
+    fn swaps_parse_device_by_device() {
+        let text = "Filename\t\t\t\tType\t\tSize\tUsed\tPriority\n\
+                    /dev/zram0                              partition\t8388604\t123456\t-2\n\
+                    /swapfile                               file\t2097148\t0\t-3\n\
+                    /dev/sda2                               partition\t4194300\t100\t-4\n\
+                    /dev/nvme0n1p2                          torn line\n";
+        let devs = parse_swaps(text);
+        assert_eq!(devs.len(), 3, "the torn line is skipped, the rest ride");
+        assert_eq!(devs[0], (SwapKind::Zram, 8_388_604 * 1024, 123_456 * 1024));
+        assert_eq!(devs[1], (SwapKind::File, 2_097_148 * 1024, 0));
+        assert_eq!(devs[2], (SwapKind::Partition, 4_194_300 * 1024, 100 * 1024));
+        assert_eq!(SwapKind::Zram.label(), "zram");
+        assert_eq!(SwapKind::Partition.label(), "partition");
+        assert_eq!(SwapKind::File.label(), "file");
+        // The header alone, or an unreadable shape, answers nothing.
+        assert!(parse_swaps("Filename\t\t\t\tType\t\tSize\tUsed\tPriority\n").is_empty());
+        assert!(parse_swaps("").is_empty());
     }
 
     /// The per-core percent is each core's own interval delta;

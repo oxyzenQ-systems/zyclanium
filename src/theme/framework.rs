@@ -70,12 +70,13 @@ pub fn frame_for(name: &str) -> Option<Frame> {
             rule: None,
             footer: true,
         }),
-        "oQs-2" => Some(Frame {
-            // The tubruk gauge stack: the row count adapts to the
-            // core grid the data brings (2 cores ride 5 rows: two
-            // core rows + the three-row info band; 16 cores ride
-            // seven). The field names the shape, not a promise.
-            header_rows: 5,
+        "oQs-cosmic" => Some(Frame {
+            // The cosmic deck: the row count adapts to the thread
+            // grid the data brings (the title, two decks, the cpu
+            // line, one to eight grid rows, the rates: seven to
+            // fourteen rows). The field names the shape, not a
+            // promise.
+            header_rows: 7,
             rule: Some('─'),
             footer: true,
         }),
@@ -185,9 +186,13 @@ mod tests {
     /// names do not.
     #[test]
     fn the_five_resolve_and_the_rest_refuse() {
-        for name in ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"] {
+        for name in ["oQs", "spaceship", "focus", "cyberblade", "oQs-cosmic"] {
             assert!(frame_for(name).is_some(), "{name} must resolve");
         }
+        assert!(
+            frame_for("oQs-2").is_none(),
+            "the replaced gauge stack refuses"
+        );
         assert!(frame_for("deepsea").is_none(), "the retired set refuses");
         assert!(frame_for("sci-fi").is_none());
         assert!(frame_for("pro").is_none());
@@ -214,11 +219,13 @@ mod tests {
             runqueue: Some((2, 8)),
             per_core: Vec::new(),
             uptime_secs: Some(200_000),
+            cores: 0,
+            swap_kinds: Vec::new(),
             knob: stats::Knob::On,
         };
         let ticks = stats::TickStats::default();
         let mut firsts = Vec::new();
-        for name in ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"] {
+        for name in ["oQs", "spaceship", "focus", "cyberblade", "oQs-cosmic"] {
             let mut grid = DiffGrid::new(24, 80);
             let header =
                 cosmic::header_lines(name, "zyclanium", &host, &ticks, 1.0, 80, &mono(), false);
@@ -313,14 +320,14 @@ mod tests {
         );
     }
 
-    /// oQs-2: the tubruk gauge stack closes with the same hairline
-    /// stratum oQs wears (htop's thin box line), the footer below.
+    /// oQs-cosmic: the cosmic deck closes with the same hairline
+    /// stratum oQs wears, the footer below.
     #[test]
-    fn oqs2_closes_with_the_hairline_rule() {
+    fn cosmic_closes_with_the_hairline_rule() {
         let mut grid = DiffGrid::new(24, 80);
         let (top, budget) = paint_frame(
             &mut grid,
-            "oQs-2",
+            "oQs-cosmic",
             &bare_lines(5, "zyclanium"),
             Some(&bare_lines(1, "footer")[0]),
             &mono(),

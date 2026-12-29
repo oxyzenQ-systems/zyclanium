@@ -144,6 +144,8 @@ mod tests {
             runqueue: Some((2, 8)),
             per_core: Vec::new(),
             uptime_secs: None,
+            cores: 0,
+            swap_kinds: Vec::new(),
             knob: crate::tui::stats::Knob::On,
         }
     }

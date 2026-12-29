@@ -259,9 +259,10 @@ the render stack, all in-tree, no crossterm/ratatui:
   rates, the loss line - every segment lands whole behind its
   separator or not at all: a label, its gauge and its value
   ride together, a narrow terminal drops the tail segments
-  whole, nothing overflows), spaceship's bar gauges, oQs-2's
-  htop-style gauge stack (per-core pipes, the tasks/load/uptime
-  band), the
+  whole, nothing overflows), spaceship's bar gauges, oQs-cosmic's
+  luxury deck (the SI memory and swap decks with the swap kinds
+  from /proc/swaps, the cpu line with the thread count, the
+  per-thread pipe grid), the
   footer (the loss certificate, the schedstats verdict with the
   loud WAIT-unavailable truth, the theme, the keys), and the
   palette ramp registered as styles (mono registers none;
@@ -276,8 +277,8 @@ the render stack, all in-tree, no crossterm/ratatui:
   kernel.sched_schedstats knob's state (the WAIT verdict's
   source);
 - src/theme/framework.rs - the five frames: oQs (hadal), spaceship
-  (orrery), focus (vellum), cyberblade (spire), and oQs-2 (tubruk,
-  the htop-style gauge stack over the same hadal tree); pairwise-distinct
+  (orrery), focus (vellum), cyberblade (spire), and oQs-cosmic
+  (the luxury deck over the same hadal tree); pairwise-distinct
   by test, and the CLI refusal names the legal set;
 - src/terminal/ - the TUI's terminal lifecycle, no TUI framework:
   lifecycle.rs enters in a fixed order (the terminal's writer

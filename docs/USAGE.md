@@ -55,7 +55,7 @@ print the same block.
 | --force-color | - | live: promises the one paint (24-bit oklab color) over NO_COLOR or a non-terminal stream; the flag takes no value - there is no 256-color or 16-color rung to name |
 | --reset-terminal | - | live: the emergency 5-layer recovery |
 | --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup, list-available-cgroups) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
-| --precision | off | live: the interactive viewport renders the tick's exact counts on the rates row - the unit names its window: pages/s at the 1 s cadence, pages/Ns at --realtime N (a three-second total is never labelled per-second) - and the one-decimal gauges (SI byte pairs on the mem/swap gauges, one-decimal CPU), in every framework's head: oQs's bar strata, spaceship's labels, focus's hairline gauges, cyberblade's compact line, oQs-2's bars; a host with no swap dashes the swap gauge, never a 0B/0B; pty-proven live by the capture battery at both cadences and across the five heads |
+| --precision | off | live: the interactive viewport renders the tick's exact counts on the rates row - the unit names its window: pages/s at the 1 s cadence, pages/Ns at --realtime N (a three-second total is never labelled per-second) - and the one-decimal gauges (SI byte pairs on the mem/swap gauges, one-decimal CPU), in every framework's head: oQs's bar strata, spaceship's labels, focus's hairline gauges, cyberblade's compact line, oQs-cosmic's decks; a host with no swap dashes the swap gauge (the cosmic swap deck reads `Swap -`), never a 0B/0B; pty-proven live by the capture battery at both cadences and across the five heads |
 | --theme-colors NAME | 8 names, oQs default | parsed + validated |
 | --theme-framework NAME | 5 names, oQs default | parsed + validated |
 
@@ -179,9 +179,11 @@ frames back):
   on frame 0, only the delta gauges (cpu, the cores) dash until
   the first tick. the cosmic: a header of host gauges (cpu, mem, load,
   runqueue, the page-alloc and block-io rates, the loss line;
-  spaceship wears bar gauges, oQs-2 wears the htop-style gauge
-  stack - per-core pipe gauges in columns, mem/swap bars with
-  the tasks/load/uptime band) and a footer (the loss certificate,
+  spaceship wears bar gauges, oQs-cosmic wears the luxury deck -
+  the memory and swap decks in SI with the swap kinds zram /
+  partition / file the kernel reports, the cpu line with the
+  thread count, the per-thread pipe gauges in columns, the
+  uptime) and a footer (the loss certificate,
   the schedstats verdict - "schedstats off - WAIT unavailable"
   when the kernel does not offer the events - the theme and the
   keys). the header's and the footer's segments land whole

@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod cosmic_deck;
+
 fn st() -> Styles {
     Styles::mono()
 }
@@ -23,6 +25,8 @@ fn host() -> HostStats {
         runqueue: Some((2, 8)),
         per_core: Vec::new(),
         uptime_secs: Some(200_194),
+        cores: 0,
+        swap_kinds: Vec::new(),
         knob: crate::tui::stats::Knob::On,
     }
 }
@@ -94,7 +98,7 @@ fn hadal_precision_carries_the_exact_counters() {
 /// A longer cadence names its window: a three-second tick prints
 /// its exact count as "pages/3s" (a three-second total is not a
 /// per-second rate), while the default lane keeps the true
-/// per-second division. Both heads carry the law (hadal, tubruk).
+/// per-second division. Both heads carry the law (hadal, cosmic).
 #[test]
 fn precision_rates_name_the_tick_window() {
     let lines = hadal("zyclanium", &host(), &ticks(), 3.0, 160, &st(), true);
@@ -106,10 +110,9 @@ fn precision_rates_name_the_tick_window() {
     assert!(two.contains("pg 1/s"), "the default lane divides: {two:?}");
     assert!(two.contains("io 1.1MB/s"), "{two:?}");
 
-    let mut h = host();
-    h.per_core = vec![50.0, 0.0];
-    let lines = tubruk(&h, &ticks(), 3.0, 160, &st(), true);
-    let rates = lines[4].text();
+    let h = host();
+    let lines = cosmic("zyclanium", &h, &ticks(), 3.0, 160, &st(), true);
+    let rates = lines[5].text();
     assert!(rates.contains("pg 3 pages/3s"), "{rates:?}");
     assert!(rates.contains("io 3400000B/3s"), "{rates:?}");
 }
@@ -261,7 +264,7 @@ fn every_builder_respects_the_width() {
                 orrery(&host(), &ticks(), 1.0, cols, &st(), precision),
                 vellum("zyclanium", &host(), &ticks(), 1.0, cols, &st(), precision),
                 spire("zyclanium", &host(), &ticks(), 1.0, cols, &st(), precision),
-                tubruk(&host(), &ticks(), 1.0, cols, &st(), precision),
+                cosmic("zyclanium", &host(), &ticks(), 1.0, cols, &st(), precision),
             ];
             for lines in &frames {
                 for line in lines {
@@ -316,7 +319,7 @@ fn no_builder_ever_orphans_a_separator() {
                 orrery(&h, &ticks(), 1.0, cols, &st(), precision),
                 vellum("zyclanium", &h, &ticks(), 1.0, cols, &st(), precision),
                 spire("zyclanium", &h, &ticks(), 1.0, cols, &st(), precision),
-                tubruk(&h, &ticks(), 1.0, cols, &st(), precision),
+                cosmic("zyclanium", &h, &ticks(), 1.0, cols, &st(), precision),
             ];
             for lines in &frames {
                 for line in lines {
@@ -349,74 +352,6 @@ fn the_spire_title_and_the_ribbon_keep_their_separators() {
         "the ribbon behind its separator: {:?}",
         lines[1].text()
     );
-}
-
-/// oQs-2 (tubruk): the htop-style gauge stack - the per-core
-/// pipe gauges in columns (column-major, htop's shape), the
-/// mem/swap bars with the tasks/load/uptime band beside, the
-/// rates row with the uptime right-anchored.
-#[test]
-fn tubruk_wears_the_gauge_stack() {
-    let mut h = host();
-    h.per_core = vec![50.0, 0.0, 25.0, 75.0, 100.0, 12.5];
-    let lines = tubruk(&h, &ticks(), 1.0, 120, &st(), false);
-    // Six cores, two columns of three (htop's column-of-four law).
-    assert_eq!(lines.len(), 6, "3 core rows + the 3-row band");
-    let zero = lines[0].text();
-    assert!(zero.contains("  0[|||···]    50%"), "{zero:?}");
-    assert!(zero.contains("  3[|||||·]    75%"), "{zero:?}");
-    let one = lines[1].text();
-    assert!(one.contains("  1[······]     0%"), "{one:?}");
-    assert!(one.contains("  4[||||||]   100%"), "{one:?}");
-    let two = lines[2].text();
-    assert!(two.contains("  2[||····]    25%"), "{two:?}");
-    assert!(two.contains("  5[|·····]    12%"), "{two:?}");
-    // The band: bars left, info right-anchored on the edge.
-    let mem = lines[3].text();
-    assert!(mem.starts_with("Mem["), "{mem:?}");
-    assert!(mem.contains("41%"), "{mem:?}");
-    assert!(mem.ends_with("Tasks: 8, 2 running"), "{mem:?}");
-    let swp = lines[4].text();
-    assert!(swp.starts_with("Swp["), "{swp:?}");
-    assert!(swp.ends_with("Load average: 0.42 0.31 0.28"), "{swp:?}");
-    let rates = lines[5].text();
-    assert!(rates.contains("pg 3/s"), "{rates:?}");
-    assert!(rates.contains("io 3.4MB/s"), "{rates:?}");
-    assert!(rates.ends_with("Uptime: 2 days, 07:36:34"), "{rates:?}");
-}
-
-/// The tubruk precision law: the byte pairs on the bars, the
-/// exact rates, the one-decimal core percents.
-#[test]
-fn tubruk_precision_carries_the_exact_counters() {
-    let mut h = host();
-    h.per_core = vec![50.0, 0.0];
-    let lines = tubruk(&h, &ticks(), 1.0, 160, &st(), true);
-    let zero = lines[0].text();
-    assert!(zero.contains("  0[|||···]  50.0%"), "{zero:?}");
-    let mem = lines[2].text();
-    assert!(mem.contains("2.3GB/4.0GB"), "{mem:?}");
-    let swp = lines[3].text();
-    assert!(swp.contains("500.0MB/4.0GB"), "{swp:?}");
-    let rates = lines[4].text();
-    assert!(rates.contains("pg 3 pages/s"), "{rates:?}");
-    assert!(rates.contains("io 3400000B/s"), "{rates:?}");
-}
-
-/// A host with no swap dashes the swap bar under --precision too
-/// (the sampler answers swap_pct None, swap_bytes (0, 0) there):
-/// never a fabricated 0B/0B - the same dash the plain lane and
-/// hadal wear.
-#[test]
-fn tubruk_precision_dashes_a_host_without_swap() {
-    let mut h = host();
-    h.per_core = vec![50.0, 0.0];
-    h.swap_pct = None;
-    h.swap_bytes = Some((0, 0));
-    let lines = tubruk(&h, &ticks(), 1.0, 160, &st(), true);
-    let swp = lines[3].text();
-    assert!(swp.contains("] -"), "the honest dash: {swp:?}");
-    assert!(!swp.contains("0B"), "no fabricated 0B/0B: {swp:?}");
 }
 
 /// The hadal stratum and the vellum hairline wear the same dash on a
@@ -456,79 +391,4 @@ fn gauge_text_falls_back_to_the_share_without_a_byte_read() {
         "41%"
     );
     assert_eq!(gauge_text(7.0, Some((0, 0)), true), "7.0%");
-}
-
-/// The first sample (no interval yet) dashes the grid; the bars
-/// and the band still ride under it.
-#[test]
-fn tubruk_first_sample_dashes_the_grid() {
-    let lines = tubruk(&host(), &ticks(), 1.0, 120, &st(), false);
-    assert_eq!(lines[0].text(), "cores -", "the honest dash");
-    assert!(lines[1].text().starts_with("Mem["), "the band rides");
-    assert_eq!(lines.len(), 4);
-}
-
-/// Past the row cap (32+ cores at 80 columns) the grid collapses
-/// to the count, the hottest, the average micro-bar.
-#[test]
-fn tubruk_collapses_the_huge_core_counts() {
-    let mut h = host();
-    h.per_core = vec![50.0; 33];
-    let lines = tubruk(&h, &ticks(), 1.0, 80, &st(), false);
-    assert_eq!(lines.len(), 4, "the summary + the 3-row band");
-    let summary = lines[0].text();
-    assert!(summary.starts_with("cores 33 hot 50% "), "{summary:?}");
-    assert!(summary.contains('\u{25b0}'), "the micro-bar rides");
-    assert!(summary.contains('\u{25b1}'));
-}
-
-/// Under 24 columns the stack degrades to the compact metric
-/// line (the resize law); a mid-width terminal stacks the band
-/// under the bars instead of anchoring it beside them.
-#[test]
-fn tubruk_degrades_and_stacks_by_width() {
-    let narrow = tubruk(&host(), &ticks(), 1.0, 20, &st(), false);
-    assert_eq!(narrow.len(), 1, "the compact line");
-    assert!(
-        narrow[0].text().contains("cpu 23%"),
-        "{:?}",
-        narrow[0].text()
-    );
-
-    let mut h = host();
-    h.per_core = vec![50.0, 25.0];
-    let stacked = tubruk(&h, &ticks(), 1.0, 40, &st(), false);
-    // 2 core rows + bars + rates + the three info rows, stacked.
-    assert_eq!(stacked.len(), 8, "{:?}", stacked.len());
-    assert!(stacked[2].text().starts_with("Mem["));
-    assert!(stacked[3].text().starts_with("Swp["));
-    assert!(stacked[4].text().contains("pg 3/s"), "the rates row");
-    assert!(
-        stacked[5].text().contains("Tasks: 8, 2 running"),
-        "{:?}",
-        stacked[5].text()
-    );
-    assert!(stacked[6].text().contains("Load average:"), "the load row");
-    assert!(stacked[7].text().contains("Uptime: 2 days, 07:36:34"));
-}
-
-/// The uptime clock: whole days and the clock over a day, the plain clock
-/// under it, the singular day.
-#[test]
-fn tubruks_uptime_clock_writes_the_days_and_clock_shape() {
-    let mut h = host();
-    h.uptime_secs = Some(86_401);
-    let lines = tubruk(&h, &ticks(), 1.0, 120, &st(), false);
-    assert!(
-        lines
-            .iter()
-            .any(|l| l.text().contains("Uptime: 1 day, 00:00:01")),
-        "the singular day"
-    );
-    h.uptime_secs = Some(27_394);
-    let lines = tubruk(&h, &ticks(), 1.0, 120, &st(), false);
-    assert!(
-        lines.iter().any(|l| l.text().contains("Uptime: 07:36:34")),
-        "under a day: the clock alone"
-    );
 }

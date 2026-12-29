@@ -20,7 +20,7 @@ use super::harness::{Pty, opened, quit, the_first_frame};
 /// label, both halves byte units - "MB/s" is a rate, never a pair.
 fn mem_pair_line(text: &str) -> bool {
     text.lines().any(|line| {
-        ["MEM ", "mem ", "Mem["].iter().any(|label| {
+        ["MEM ", "mem ", "Mem  "].iter().any(|label| {
             line.split_once(label).is_some_and(|(_, tail)| {
                 tail.split_whitespace()
                     .find_map(|token| token.split_once('/'))
@@ -129,7 +129,7 @@ fn head_landed(framework: &str, lines: &[&str]) -> bool {
         "spaceship" => row(4).starts_with('\u{2550}'),
         "focus" => row(0).starts_with("zyclanium - oQs") && row(1).starts_with("cpu "),
         "cyberblade" => row(0).contains("cpu ") && row(1).contains("PIDONE-ROOT"),
-        _ => lines.iter().any(|line| line.starts_with("Mem[")),
+        _ => lines.iter().any(|line| line.starts_with("Mem  ")),
     }
 }
 
@@ -146,7 +146,7 @@ fn the_precision_lane_rides_every_framework_live() {
     let (mut pty, runtime) = opened("precision-tour");
     let mut child = pty.spawn("tui_precision", &runtime);
     the_first_frame(&mut pty);
-    for framework in ["oQs", "spaceship", "focus", "cyberblade", "oQs-2"] {
+    for framework in ["oQs", "spaceship", "focus", "cyberblade", "oQs-cosmic"] {
         let landed = pty.wait_until(&|p: &Pty| {
             let text = p.screen.text();
             let lines: Vec<&str> = text.lines().collect();
@@ -171,44 +171,44 @@ fn the_precision_lane_rides_every_framework_live() {
     let _ = std::fs::remove_dir_all(runtime);
 }
 
-/// The fifth framework (tubruk, night-kafe-1), live on the pty: f
-/// cycled four times wears oQs-2 - the htop-style head (the
-/// per-core pipe gauges, the mem/swap bars, the tasks/load/uptime
-/// band) over the SAME hadal tree (only the head differs, the
-/// owner's law). The core gauges need the sampler's interval, so
+/// The fifth framework (cosmic, night-cybermaster-1), live on the
+/// pty: f cycled four times wears oQs-cosmic - the luxury deck (the
+/// memory and swap decks in SI, the cpu line with the thread count,
+/// the uptime) over the SAME hadal tree (only the head differs, the
+/// owner's law). The thread gauges need the sampler's interval, so
 /// the grid assertion rides the second tick's frame.
 #[test]
-fn the_fifth_framework_wears_the_tubruk_gauge_stack() {
+fn the_fifth_framework_wears_the_cosmic_deck() {
     if cfg!(miri) {
         return;
     }
-    let (mut pty, runtime) = opened("tubruk");
+    let (mut pty, runtime) = opened("cosmic");
     let mut child = pty.spawn("tui", &runtime);
     the_first_frame(&mut pty);
-    // oQs -> spaceship -> focus -> cyberblade -> oQs-2 (the f law).
+    // oQs -> spaceship -> focus -> cyberblade -> oQs-cosmic (the f law).
     for _ in 0..4 {
         pty.send(b"f");
     }
     let swapped = pty.wait_until(&|p: &Pty| {
         let text = p.screen.text();
-        text.contains("Mem[")
-            && text.contains("Swp[")
-            && text.contains("Tasks:")
-            && text.contains("Load average:")
-            && text.contains("Uptime:")
+        text.contains("Mem  [")
+            && text.contains("Swap ")
+            && text.contains("threads ")
+            && text.contains("cpu ")
+            && text.contains("up ")
     });
     pty.checked(
         swapped,
-        "f x4 wears the tubruk stack: bars + the tasks/load/uptime band",
+        "f x4 wears the cosmic deck: the SI decks + the cpu line + the uptime",
     );
     pty.checked(
         pty.screen.text().contains("PIDONE-ROOT"),
-        "the oQs tree rides under the gauge stack, unchanged",
+        "the oQs tree rides under the cosmic deck, unchanged",
     );
     let gauged = pty.wait_until(&|p: &Pty| p.screen.text().contains("0["));
     pty.checked(
         gauged,
-        "the live per-core gauges paint once the sampler has an interval",
+        "the live per-thread gauges paint once the sampler has an interval",
     );
     pty.checked(
         !pty.screen.out_of_bounds,

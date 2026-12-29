@@ -419,11 +419,11 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> (String, usize) {
         View::Tree => {
             // The hadal dressing: the oQs tree wears the depth
             // ladder (registered from the ramp when color rides);
-            // oQs-2 keeps the same tree below its gauge-stack
-            // head (only the head differs, the owner's law); the
+            // oQs-cosmic keeps the same tree below its deck head
+            // (only the head differs, the owner's law); the
             // other frameworks run plain, the accent parked
             // at 0 (the styles' own slot).
-            let depth_styles: Vec<u8> = if matches!(t.framework, "oQs" | "oQs-2") {
+            let depth_styles: Vec<u8> = if matches!(t.framework, "oQs" | "oQs-cosmic") {
                 match t.color {
                     true => match crate::theme::colors::depth_ramp(t.palette) {
                         Some(ramp) => ramp.iter().map(|sgr| grid.register_style(sgr)).collect(),

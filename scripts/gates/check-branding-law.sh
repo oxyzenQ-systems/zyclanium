@@ -113,8 +113,8 @@ assert default_palette, "DEFAULT_PALETTE not found"
 if f"`{default_palette.group(1)}` (default)" not in text:
     fail(f"the default palette {default_palette.group(1)} is not marked in the doc")
 
-# 3. the 5 locked frameworks (oQs-2 carries the digit; the class
-#    widens with it)
+# 3. the 5 locked frameworks (oQs-cosmic carries the hyphen; the
+#    class admits it)
 frameworks = re.findall(r'Framework \{\s*name: "([a-z][a-z0-9Q-]+)",\s*layout: "', theme)
 assert frameworks, "no frameworks parsed from src/theme/mod.rs"
 for name in frameworks:

@@ -80,8 +80,9 @@ pub struct Framework {
 
 /// The 5 locked frameworks (oQs default; the night-zyclanium-tui-2
 /// set: the old deepsea/sci-fi/pro/boring layouts retired; oQs-2
-/// joined with night-kafe-1 - the owner's htop-style gauge stack
-/// over the same hadal tree).
+/// joined with night-kafe-1 and was replaced by oQs-cosmic with
+/// night-cybermaster-1 - the owner's luxury deck over the same
+/// hadal tree).
 pub const FRAMEWORKS: [Framework; 5] = [
     Framework {
         name: "oQs",
@@ -100,8 +101,8 @@ pub const FRAMEWORKS: [Framework; 5] = [
         layout: "spire: twin-spire split, the tree left (~62%), a vertical telemetry spire right with per-metric micro-strips; collapses below 100 columns",
     },
     Framework {
-        name: "oQs-2",
-        layout: "tubruk: htop-style gauge stack - per-core pipe gauges in columns, mem/swap bars with the tasks/load/uptime band beside, the oQs tree below",
+        name: "oQs-cosmic",
+        layout: "cosmic: the luxury deck - the title with the uptime, the memory and swap decks in SI (used / total, free, the share, the swap kinds), the cpu line with the thread count, the per-thread pipe grid, the rates row, the oQs tree below",
     },
 ];
 
@@ -141,11 +142,21 @@ mod tests {
         // name "spaceship" rides only the framework axis now.
         assert!(palette("spaceship").is_none());
         assert!(framework("oQs").is_some());
-        assert!(framework("oQs-2").is_some(), "the fifth framework resolves");
-        // The successor keeps its own name: neither the brand mark
-        // nor the lowercase form resolves to the other.
+        assert!(
+            framework("oQs-cosmic").is_some(),
+            "the fifth framework resolves"
+        );
+        // The retired oQs-2 and the near misses resolve to nothing:
+        // neither the lowercase form nor a digit successor exists.
+        assert!(
+            framework("oQs-2").is_none(),
+            "oQs-2 was replaced by oQs-cosmic"
+        );
+        assert!(
+            framework("oqs-cosmic").is_none(),
+            "the brand mark keeps its Q"
+        );
         assert!(framework("oQs-3").is_none());
-        assert!(framework("oqs-2").is_none(), "the brand mark keeps its Q");
     }
 
     #[test]

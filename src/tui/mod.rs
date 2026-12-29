@@ -151,7 +151,10 @@ mod tests {
         }
         assert_eq!(seen.len(), 5, "one lap names each framework once");
         assert_eq!(seen[0], "spaceship", "first press leaves oQs");
-        assert_eq!(seen[3], "oQs-2", "the gauge stack rides the lap's last leg");
+        assert_eq!(
+            seen[3], "oQs-cosmic",
+            "the cosmic deck rides the lap's last leg"
+        );
         let names: Vec<&str> = crate::theme::FRAMEWORKS.iter().map(|f| f.name).collect();
         assert!(seen.iter().all(|n| names.contains(n)));
         assert_eq!(s.framework(), "oQs", "the lap wraps home");

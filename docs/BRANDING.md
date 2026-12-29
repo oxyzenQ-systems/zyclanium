@@ -131,8 +131,8 @@ the lowercase law's brand exception):
 | 8 | `mono` | `#d4d4d8` | greyscale |
 
 The 5 locked frameworks (source of truth `src/theme/mod.rs`,
-`FRAMEWORKS`; default `oQs`; the night-zyclanium-tui-2 set, oQs-2
-joined with night-kafe-1):
+`FRAMEWORKS`; default `oQs`; the night-zyclanium-tui-2 set, the
+oQs-2 gauge stack replaced by oQs-cosmic with night-cybermaster-1):
 
 | # | Framework | Layout metaphor |
 |---|---|---|
@@ -140,7 +140,7 @@ joined with night-kafe-1):
 | 2 | `spaceship` | orrery: radial arc gauges for CPU/MEM, satellites for load/runqueue/page/block/loss, per-core orbit segments, table below |
 | 3 | `focus` | vellum: editorial ledger, double-rule masthead, hairline gauges over baselines, right-aligned numbers, no block bars |
 | 4 | `cyberblade` | spire: twin-spire split, the tree left (~62%), a vertical telemetry spire right; collapses below 100 columns |
-| 5 | `oQs-2` | tubruk: htop-style gauge stack - per-core pipe gauges in columns, mem/swap bars with the tasks/load/uptime band beside, the oQs tree below |
+| 5 | `oQs-cosmic` | cosmic: the luxury deck - the title with the uptime, the memory and swap decks in SI (used/total, the free remainder, the share, the swap kinds zram/partition/file the kernel reports), the cpu line with the thread count, the per-thread pipe grid in each thread's own heat, the rates row, the oQs tree below |
 
 An unknown name on either axis is a usage error (exit 2) that names
 the token and the near-miss.

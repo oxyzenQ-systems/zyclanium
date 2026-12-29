@@ -75,7 +75,8 @@ Pass history: 2026-12-24 (night-masterzen-2, the first sandbox PIL
 equivalent), 2026-12-27 (the owner supplied the rounded logo and
 its detached signature, anchor commit `eedaf92`), 2026-12-30
 (night-cafe-1, the LTS peak masterclass master over the sandbox
-recipe above; the owner's re-cut signature follows). The
+recipe above; the owner re-cut the detached signature over the new
+bytes the same day). The
 superseded revisions stay provable in
 [IP-EVIDENCE/logo-lineage.md](../IP-EVIDENCE/logo-lineage.md).
 

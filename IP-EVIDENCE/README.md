@@ -28,9 +28,9 @@ the provenance scaffolding. what exists today, honestly:
 
 - the official logo is the 2026-12-30 LTS peak masterclass revision
   (owner-supplied master, the rounded-square treatment applied in
-  the sandbox). The owner's detached signature over these bytes is
-  pending re-cut; until it lands the tracked `.asc` is the
-  2026-12-27 signature. The superseded 2026-12-27 revision stays
+  the sandbox) and the owner re-cut its detached signature over
+  those bytes on 2026-12-30; the signature verifies Good against
+  the pinned armored key. The superseded 2026-12-27 revision stays
   provable in `logo-lineage.md`. The design lineage directories
   `00-original-master/` through `05-source-files/` remain pending
   until the owner supplies those source materials.

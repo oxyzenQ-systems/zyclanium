@@ -10,3 +10,4 @@
 | 2026-12-24 | GENESIS.md stamped with opentimestamps (pending Bitcoin confirmation at commit time) |
 | 2026-12-27 | the official logo refreshed: the owner-supplied rounded logo and the owner-cut detached signature landed in `assets/` (commit `eedaf92`); the revision is recorded as superseded in `logo-lineage.md` |
 | 2026-12-30 | the official logo upgraded to the LTS peak masterclass revision: owner-supplied master, the rounded-square treatment of `assets/tools.md` applied in the sandbox; the superseded 2026-12-27 bytes stay provable in `logo-lineage.md`; the owner's re-cut detached signature over the new bytes follows |
+| 2026-12-30 | the owner re-cut the detached signature over the 2026-12-30 logo bytes (commit `e4dd987`); the checksum records, the evidence manifest and the signature-status docs refreshed to the verified state |

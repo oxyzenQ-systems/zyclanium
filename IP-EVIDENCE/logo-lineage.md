@@ -46,6 +46,10 @@ in the tree (1411015 bytes, 1254x1254 RGBA, sha256
 `59930870c186c6eb8c248ed0f35f6e062e5137b3f037f71355211747fb81ec71`),
 so the live checksum records describe them; running the documented
 recipe over the master reproduces the tracked file byte for byte
-(verified at the pass). the owner's detached signature over these
-bytes is pending re-cut; until it lands, the tracked `.asc` is the
-2026-12-27 signature recorded above.
+(verified at the pass). the owner re-cut the detached signature
+over these bytes on 2026-12-30 (commit `e4dd987`); it verifies Good
+against the pinned armored key, signing subkey
+`825D1B98FC8233A21FDF33266CB3A1E31A796990`, and the logo and its
+signature are both described by the live checksum records - the
+2026-12-27 signature file recorded above is superseded with the
+logo it was cut over.

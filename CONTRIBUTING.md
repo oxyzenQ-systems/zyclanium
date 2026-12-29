@@ -210,7 +210,9 @@ docs/                  — the documentation tree (RULES, ARCHITECTURE,
 assets/gpg/            — the maintainer's public signing key + pinned
                          fingerprint (no secrets, ever)
 IP-EVIDENCE/           — provenance manifests (hashes only of files
-                         that exist; the owner-supplied logo and
+                         that exist; the logo lineage ledger keeps the
+                         superseded logo revisions provable at their
+                         anchor commits; the owner-supplied logo and
                          signature are tracked, design lineage stays
                          pending until its source material is supplied)
 .github/workflows/     — ci, gate-keepers, release, reproducible,

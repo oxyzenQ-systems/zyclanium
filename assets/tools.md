@@ -15,31 +15,69 @@ The final logo tracks as `assets/zyclanium-original-logo-2026.png`
 and ships 1254x1254 (RGBA; the corners carry the rounding, the
 alpha channel IS the mask); the README renders it at width 260
 from the raw github asset URL, never a direct repo path. The raw
-un-rounded master is no longer tracked. For the rounded-square
-variant (68 px corner radius on the master size) - write the
-composited result to a temporary name, then rename it over
+un-rounded master is not tracked. For the rounded-square variant
+(68 px corner radius on the master size) - write the composited
+result to a temporary name, then rename it over
 `assets/zyclanium-original-logo-2026.png`, so the raw un-rounded
-master never lingers as a second file. The recipe the sibling
-estate executes (executed verbatim at zyntralium's 2026-11-28
-logo pass):
+master never lingers as a second file.
+
+The owner's local recipe (ImageMagick; executed verbatim at
+zyntralium's 2026-11-28 logo pass):
 
 ```sh
 magick raw-master.png \( -size 1254x1254 xc:none -fill white -draw 'roundrectangle 0,0 1253,1253 68,68' \) -alpha off -compose CopyOpacity -composite assets/zyclanium-logo-rounded.png
 mv assets/zyclanium-logo-rounded.png assets/zyclanium-original-logo-2026.png
 ```
 
-The 2026-12-24 pass (night-masterzen-2) ran the sandbox's PIL
-equivalent of that composite (a rounded-rectangle alpha mask over
-the owner-supplied master) because magick is not present there;
-the recipe above stays the owner's local re-derivation tool. A
-re-derivation with a different tool produces different bytes - the
+The sandbox recipe (magick is not present there; Pillow is). It is
+the PIL equivalent of the composite above: the master's RGB
+channels ride untouched, the alpha channel is replaced by a binary
+rounded-rectangle mask (no partial alpha, the same shape as the
+owner's). A pixel is opaque when its center lies within 68.5
+pixels of its corner's arc center; the half pixel beyond the
+geometric radius is the closest match to the owner's ImageMagick
+mask (measured against the 2026-12-27 logo: all but 40 of 1,572,516
+pixels agree). Run from the repo root:
+
+```sh
+python3 - raw-master.png assets/zyclanium-logo-rounded.png <<'PY'
+import math
+import sys
+
+from PIL import Image
+
+master = Image.open(sys.argv[1]).convert("RGB")
+w, h = master.size
+r = 68  # the recipe's corner radius on the master size
+mask = Image.new("L", (w, h), 0)
+px = mask.load()
+for y in range(h):
+    dy = y + 0.5 - min(max(y + 0.5, r), h - r)
+    half = math.sqrt((r + 0.5) ** 2 - dy * dy)
+    x0 = max(0, math.ceil(r - half - 0.5))
+    x1 = min(w - 1, math.floor(w - r + half - 0.5))
+    for x in range(x0, x1 + 1):
+        px[x, y] = 255
+out = master.copy()
+out.putalpha(mask)
+out.save(sys.argv[2], optimize=True)
+PY
+mv assets/zyclanium-logo-rounded.png assets/zyclanium-original-logo-2026.png
+```
+
+A re-derivation with a different tool produces different bytes - the
 signature records in [signature-assets.md](signature-assets.md)
 must be refreshed after any re-derivation, and the logo's `.asc`
 detached signature must be re-cut by the owner over the new bytes
-(the previous 2026-12-24 signature - subkey
-`825D1B98FC8233A21FDF33266CB3A1E31A796990` - covers the current
-ones only). The owner supplied the rounded replacement and its new
-detached signature on 2026-12-27; verify it before refreshing hashes.
+(signing subkey `825D1B98FC8233A21FDF33266CB3A1E31A796990` of the
+pinned key); verify the signature before recording it as verified.
+Pass history: 2026-12-24 (night-masterzen-2, the first sandbox PIL
+equivalent), 2026-12-27 (the owner supplied the rounded logo and
+its detached signature, anchor commit `eedaf92`), 2026-12-30
+(night-cafe-1, the LTS peak masterclass master over the sandbox
+recipe above; the owner's re-cut signature follows). The
+superseded revisions stay provable in
+[IP-EVIDENCE/logo-lineage.md](../IP-EVIDENCE/logo-lineage.md).
 
 ## checksum refresh after any asset change
 

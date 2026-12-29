@@ -20,13 +20,20 @@ the provenance scaffolding. what exists today, honestly:
 - `manifests/SHA256SUMS` - hashes of every file that exists at
   the M0a provenance commit (regenerated per provenance commit;
   only real files are hashed, never planned ones)
+- `logo-lineage.md` - the logo lineage ledger: the hashes of every
+  superseded official-logo revision and of its detached signature,
+  each anchored to the commit that carries the bytes
 
 ## pending (named, not fabricated)
 
-- the refreshed official logo and detached signature are present in
-  `assets/` (owner supplied and signed 2026-12-27). The design lineage
-  directories `00-original-master/` through `05-source-files/` remain
-  pending until the owner supplies those source materials.
+- the official logo is the 2026-12-30 LTS peak masterclass revision
+  (owner-supplied master, the rounded-square treatment applied in
+  the sandbox). The owner's detached signature over these bytes is
+  pending re-cut; until it lands the tracked `.asc` is the
+  2026-12-27 signature. The superseded 2026-12-27 revision stays
+  provable in `logo-lineage.md`. The design lineage directories
+  `00-original-master/` through `05-source-files/` remain pending
+  until the owner supplies those source materials.
 - `01-design-iterations/`, `02-selected-master/`,
   `03-human-design-contributions/`, `04-prompts-and-decisions/`,
   `05-source-files/` - the design-history lanes, created when
@@ -38,4 +45,6 @@ the provenance scaffolding. what exists today, honestly:
 
 only hash files that exist. never fabricate a checksum, a logo, a
 receipt, or an audit. a pending marker is honest; an invented
-artifact is not.
+artifact is not. the lineage ledger extends the law to superseded
+bytes: a hash rides it only for bytes retrievable from git at a
+named anchor commit.

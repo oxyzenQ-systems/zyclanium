@@ -12,12 +12,12 @@ directory - `signature.sha512sum`, `signature.shake256` (SHAKE256,
 64-byte output), and `signature.b3sum` - one line per file, the
 same `hash  path` shape the checksum tools emit.
 
-## the estate (as of the 2026-12-27 logo pass)
+## the estate (as of the 2026-12-30 logo pass)
 
 | asset | what it is | how it was produced |
 |---|---|---|
-| `zyclanium-original-logo-2026.png` | the LTS-locked official logo, 1254x1254 RGBA, rounded-square treatment baked in | refreshed rounded logo supplied by the owner (nightpc, 2026-12-27); the raw un-rounded master is NOT tracked |
-| `zyclanium-original-logo-2026.png.asc` | the detached GPG signature over the refreshed logo, cut by the owner on nightpc (2026-12-27) | signing subkey `825D1B98FC8233A21FDF33266CB3A1E31A796990` of the pinned key; verified Good against the pinned armored key (`gpg --verify assets/zyclanium-original-logo-2026.png.asc assets/zyclanium-original-logo-2026.png`) |
+| `zyclanium-original-logo-2026.png` | the LTS-locked official logo, 1254x1254 RGBA, rounded-square treatment baked in | the owner-supplied LTS peak masterclass master (2026-12-30, 1254x1254 RGB, sha256 `4820d6d9e98658cc56dc92eb666b7148ad3f970410808180773f51333fb0e995`, not tracked) with the sandbox recipe of [tools.md](tools.md) applied: RGB channels untouched, a binary 68 px rounded-rectangle alpha mask; verified at the pass - RGB identical to the master on every pixel, 3784 transparent corner pixels carrying no artwork, and the documented recipe reproduces the tracked bytes byte for byte |
+| `zyclanium-original-logo-2026.png.asc` | the detached GPG signature over the logo | pending re-cut by the owner over the 2026-12-30 bytes; the tracked file is still the 2026-12-27 signature (sha256 `3cf62ab97d959504b8c80f572c28401f5b26c633405857b75418fb12b6d955dc`), verified Good against the pinned armored key (`gpg --verify assets/zyclanium-original-logo-2026.png.asc assets/zyclanium-original-logo-2026.png`) over the superseded 2026-12-27 logo only; that logo's record is [IP-EVIDENCE/logo-lineage.md](../IP-EVIDENCE/logo-lineage.md) |
 | `gpg/maintainer-9877FF11433117A3.asc` | the maintainer's armored public key (the release-verification key) | owner-supplied; pinned by `gpg/pinned-maintainer-fpr.txt` and enforced by `scripts/gates/check-signature-assets.sh` |
 | `gpg/pinned-maintainer-fpr.txt` | the 40-uppercase-hex primary fingerprint pin | owner-supplied |
 
@@ -42,6 +42,8 @@ python3 -c "import blake3"                     # the b3sum records verify with t
   such art has been supplied. A missing asset is a named row here,
   never a fabricated file.
 
-The 2026-12-27 owner-signed logo revision is recorded in the estate
-table above. Historical design lineage materials remain pending where
-they have not been supplied; no files or provenance are fabricated.
+The 2026-12-30 logo revision is recorded in the estate table above;
+its owner re-cut signature is pending. The superseded 2026-12-27
+revision is recorded in [IP-EVIDENCE/logo-lineage.md](../IP-EVIDENCE/logo-lineage.md).
+Historical design lineage materials remain pending where they have
+not been supplied; no files or provenance are fabricated.

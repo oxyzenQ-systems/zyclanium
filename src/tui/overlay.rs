@@ -268,7 +268,14 @@ mod tests {
     /// either side the notice rides; at or above it never does.
     #[test]
     fn the_floor_is_the_owners_window_sizes() {
-        assert!(!too_small(36, 98), "the medium reference stands");
+        assert!(
+            !too_small(MEDIUM_ROWS, MEDIUM_COLS),
+            "the medium reference stands"
+        );
+        assert!(
+            too_small(MEDIUM_ROWS - 1, MEDIUM_COLS),
+            "a row under it rides"
+        );
         assert!(!too_small(8, 45), "the floor itself stands");
         assert!(too_small(7, 45), "one row under");
         assert!(too_small(8, 44), "one column under");

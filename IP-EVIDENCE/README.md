@@ -10,7 +10,13 @@ the provenance scaffolding. what exists today, honestly:
 - `GENESIS.md` - the provenance declaration (origin, authorship,
   lineage relationships, the M0a authorship statement)
 - `GENESIS.md.sha256sum` - the SHA-256 sidecar, stamped in the
-  same commit as the file it hashes
+  same commit as the file it hashes. STALE as of 2026-12-30: the
+  file changed after the 2026-12-24 stamp (the architecture
+  rename among the later edits), so the sidecar and the
+  opentimestamps receipt cover the stamped bytes, not the current
+  file (`sha256sum -c GENESIS.md.sha256sum` fails by design until
+  the owner re-stamps the current file and refreshes the sidecar
+  in the same commit - a pending item, never a fabricated match)
 - `GENESIS.md.ots` - the opentimestamps receipt: submitted to the
   public calendars on 2026-12-24, PENDING Bitcoin confirmation at
   commit time (a confirmation typically lands within hours; the

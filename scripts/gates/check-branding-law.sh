@@ -16,8 +16,13 @@
 #      law's brand exception)
 #   3. the 5 locked frameworks: every framework name in
 #      src/theme/mod.rs appears in the doc, and the default is named
-#   4. the semantic tiers: every RGB triple and 256 index the output
-#      layer carries appears in the doc's semantic table
+#   4. the semantic tiers: every RGB triple the output layer carries
+#      appears in the doc's semantic table
+#   4b. the one-paint law (the owner's one-default-forever decision):
+#      the shipped output layer and color engine carry no 256-color
+#      cube index and no 16-color classic slot literal (the test
+#      fixtures that prove the refusal live inside the test module
+#      and are not shipped code), and the doc states the law
 #   5. the lowercase law: the doc names the gate that holds it
 #
 # A drift in either direction (the code gains a palette, the doc
@@ -54,7 +59,7 @@ hex_form = "#{:02x}{:02x}{:02x}".format(*rgb).upper()
 if f"`{hex_form}`" not in text:
     fail(f"the brand color {hex_form} (BRAND_RGB {rgb}) is not in the doc")
 
-# 4. the semantic tiers (RGB triple + 256 index per tier)
+# 4. the semantic tiers (the RGB triple per tier)
 tier_names = {
     "BRAND": "brand purple",
     "OK": "status green",
@@ -68,16 +73,24 @@ for const, label in tier_names.items():
     )
     assert m, f"{const}_RGB not found"
     triple = "{},{},{}".format(*m.groups())
-    n = re.search(rf"const {const}_256: u8 = (\d+);", output)
-    assert n, f"{const}_256 not found"
     row = next((line for line in text.splitlines() if f"| {label} |" in line), "")
     if not row:
         fail(f"the semantic tier row '{label}' is missing")
         continue
     if triple not in row:
         fail(f"{label}: the doc row carries '{row.split('|')[2].strip()}', the code carries {triple}")
-    if f"| {n.group(1)} |" not in row:
-        fail(f"{label}: the doc's 256 index does not match the code's {n.group(1)}")
+# 4b. the one-paint law: no shallower rung in the shipped code
+for source in (Path("src/output/mod.rs"), Path("src/theme/colors.rs")):
+    # The shipped code is everything before the test module (the
+    # cfg(test) constants at the top of the output layer are the
+    # consistency test's own source-of-truth reads, not a cut point).
+    shipped = source.read_text(encoding="utf-8").split("#[cfg(test)]\nmod tests")[0]
+    if "38;5;" in shipped:
+        fail(f"{source} carries a 256-color cube index literal (the one-paint law)")
+    if re.search(r'"\\x1b\[(1;)?[39]\dm"', shipped):
+        fail(f"{source} carries a 16-color classic slot literal (the one-paint law)")
+if "ONE PAINT, FOREVER" not in text:
+    fail("the doc does not state the one-paint law (ONE PAINT, FOREVER)")
 
 # 2. the 8 locked palettes (the brand mark oQs carries its capital
 #    Q - the name-case law's brand exception, so the row regex

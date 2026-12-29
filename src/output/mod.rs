@@ -31,47 +31,31 @@ pub(crate) use capability::{
 };
 
 /// Error red RGB: #FF5A5A (255,90,90) - the owner's error tier.
-/// 256-color fallback: index 203.
 #[cfg(test)]
 const ERROR_RGB: (u8, u8, u8) = (255, 90, 90);
-#[cfg(test)]
-const ERROR_256: u8 = 203;
 
 /// Status green RGB: #50FA7B (80,250,123) - affirmative verdicts.
-/// 256-color fallback: index 84.
 #[cfg(test)]
 const OK_RGB: (u8, u8, u8) = (80, 250, 123);
-#[cfg(test)]
-const OK_256: u8 = 84;
 
 /// Brand purple RGB: #A855F7 (168,85,247) - the report frame tier
-/// (the banner, the -V header). 256-color fallback: index 135.
+/// (the banner, the -V header).
 #[cfg(test)]
 const BRAND_RGB: (u8, u8, u8) = (168, 85, 247);
-#[cfg(test)]
-const BRAND_256: u8 = 135;
 
 /// Calm grey RGB: #8B8B8B (139,139,139) - the grammar tier (the
-/// help's synopses, flag spellings, and placeholder tokens). 256-color
-/// fallback: index 245 (the neutral ramp); the 16-color floor is
-/// bright black (90).
+/// help's synopses, flag spellings, and placeholder tokens).
 #[cfg(test)]
 const GREY_RGB: (u8, u8, u8) = (139, 139, 139);
-#[cfg(test)]
-const GREY_256: u8 = 245;
 
 /// Warning yellow RGB: #FFEB3C (255,235,60) - the advisory tier (the
-/// doctor's "Root: NO" posture, the warning mark). 256-color fallback:
-/// index 220; the 16-color floor is yellow (33).
+/// doctor's "Root: NO" posture, the warning mark).
 #[cfg(test)]
 const WARN_RGB: (u8, u8, u8) = (255, 235, 60);
-#[cfg(test)]
-const WARN_256: u8 = 220;
 
 /// The owner's color tiers on the runtime lane. Each tier carries its
-/// RGB constant (the source of truth), its nearest 256-cube index, and
-/// the static escape strings per capability - the consistency test
-/// below pins them together. Grey and Warn arrived with the zyntralium
+/// RGB constant (the source of truth) and its static 24-bit escape
+/// strings - the consistency test below pins them together. Grey and Warn arrived with the zyntralium
 /// help/doctor parity (the grammar tier and the advisory tier the
 /// reference's reports ride).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,17 +82,6 @@ impl Tier {
         }
     }
 
-    #[cfg(test)]
-    fn index_256(self) -> u8 {
-        match self {
-            Tier::Error => ERROR_256,
-            Tier::Ok => OK_256,
-            Tier::Warn => WARN_256,
-            Tier::Brand => BRAND_256,
-            Tier::Grey => GREY_256,
-        }
-    }
-
     /// The foreground escape prefix for this tier at this capability,
     /// bold or regular. Enumerated as static strings - no runtime
     /// formatting, no allocation, and the RGB/256 constants above
@@ -125,30 +98,6 @@ impl Tier {
             (ColorCapability::TrueColor, Tier::Warn, true) => "\x1b[1;38;2;255;235;60m",
             (ColorCapability::TrueColor, Tier::Grey, false) => "\x1b[38;2;139;139;139m",
             (ColorCapability::TrueColor, Tier::Grey, true) => "\x1b[1;38;2;139;139;139m",
-            (ColorCapability::Color256, Tier::Error, false) => "\x1b[38;5;203m",
-            (ColorCapability::Color256, Tier::Error, true) => "\x1b[1;38;5;203m",
-            (ColorCapability::Color256, Tier::Ok, false) => "\x1b[38;5;84m",
-            (ColorCapability::Color256, Tier::Ok, true) => "\x1b[1;38;5;84m",
-            (ColorCapability::Color256, Tier::Brand, false) => "\x1b[38;5;135m",
-            (ColorCapability::Color256, Tier::Brand, true) => "\x1b[1;38;5;135m",
-            (ColorCapability::Color256, Tier::Warn, false) => "\x1b[38;5;220m",
-            (ColorCapability::Color256, Tier::Warn, true) => "\x1b[1;38;5;220m",
-            (ColorCapability::Color256, Tier::Grey, false) => "\x1b[38;5;245m",
-            (ColorCapability::Color256, Tier::Grey, true) => "\x1b[1;38;5;245m",
-            // The forced lane's floor (the estate's exact SGR slots):
-            // brand rides magenta (35), ok green (32), error red (31),
-            // warn yellow (33), grey bright black (90) - regular
-            // weight, the encoding that renders back to VT100.
-            (ColorCapability::Color16, Tier::Error, false) => "\x1b[31m",
-            (ColorCapability::Color16, Tier::Error, true) => "\x1b[1;31m",
-            (ColorCapability::Color16, Tier::Ok, false) => "\x1b[32m",
-            (ColorCapability::Color16, Tier::Ok, true) => "\x1b[1;32m",
-            (ColorCapability::Color16, Tier::Brand, false) => "\x1b[35m",
-            (ColorCapability::Color16, Tier::Brand, true) => "\x1b[1;35m",
-            (ColorCapability::Color16, Tier::Warn, false) => "\x1b[33m",
-            (ColorCapability::Color16, Tier::Warn, true) => "\x1b[1;33m",
-            (ColorCapability::Color16, Tier::Grey, false) => "\x1b[90m",
-            (ColorCapability::Color16, Tier::Grey, true) => "\x1b[1;90m",
             (ColorCapability::Mono, _, _) => "",
         }
     }
@@ -315,9 +264,9 @@ mod tests {
     }
 
     /// The tier table's pins: every static escape is the documented
-    /// encoding of its tier's RGB constant and 256-cube index - the
-    /// consistency test that keeps the literals and the constants
-    /// from drifting apart.
+    /// encoding of its tier's RGB constant - the consistency test that
+    /// keeps the literals and the constants from drifting apart - and
+    /// the ONE-PAINT law: no tier ever opens a shallower rung.
     #[test]
     fn the_tier_literals_match_the_constants() {
         let build = |rgb: (u8, u8, u8)| format!("\x1b[38;2;{};{};{}m", rgb.0, rgb.1, rgb.2);
@@ -333,40 +282,10 @@ mod tests {
                 build_bold(tier.rgb()),
                 "truecolor bold: {tier:?}"
             );
-            assert_eq!(
-                tier.open(ColorCapability::Color256, false),
-                format!("\x1b[38;5;{}m", tier.index_256()),
-                "256 regular: {tier:?}"
-            );
-            assert_eq!(
-                tier.open(ColorCapability::Color256, true),
-                format!("\x1b[1;38;5;{}m", tier.index_256()),
-                "256 bold: {tier:?}"
-            );
+            // Mono paints nothing: a pipe never carries an escape.
             assert_eq!(tier.open(ColorCapability::Mono, false), "");
             assert_eq!(tier.open(ColorCapability::Mono, true), "");
         }
-        // The Color16 floor: the classic slots.
-        assert_eq!(
-            Tier::Error.open(ColorCapability::Color16, false),
-            "\x1b[31m"
-        );
-        assert_eq!(Tier::Ok.open(ColorCapability::Color16, false), "\x1b[32m");
-        assert_eq!(
-            Tier::Brand.open(ColorCapability::Color16, false),
-            "\x1b[35m"
-        );
-        assert_eq!(
-            Tier::Brand.open(ColorCapability::Color16, true),
-            "\x1b[1;35m"
-        );
-        // The zyntralium tier twins: warn rides yellow, grey bright black.
-        assert_eq!(Tier::Warn.open(ColorCapability::Color16, false), "\x1b[33m");
-        assert_eq!(Tier::Grey.open(ColorCapability::Color16, false), "\x1b[90m");
-        assert_eq!(
-            Tier::Grey.open(ColorCapability::Color16, true),
-            "\x1b[1;90m"
-        );
     }
 
     /// The banner shape: the exact family frame.

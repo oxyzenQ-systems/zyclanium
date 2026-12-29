@@ -18,7 +18,6 @@ pub use headers::header_lines;
 use super::line::{Line, text_width};
 use super::render::DiffGrid;
 use super::stats::{HostStats, TickStats};
-use crate::cli::ColorMode;
 
 /// The style indexes cosmic registers (0 stays the grid's plain).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,12 +42,12 @@ impl Styles {
 }
 
 /// Register the palette ramp on the grid. Mono when `color` is
-/// None (NO_COLOR, --no-color, or a dumb pipe).
-pub fn apply(grid: &mut DiffGrid, palette: &str, color: Option<ColorMode>) -> Styles {
-    let Some(mode) = color else {
+/// false (NO_COLOR, --no-color, or a dumb pipe).
+pub fn apply(grid: &mut DiffGrid, palette: &str, color: bool) -> Styles {
+    if !color {
         return Styles::mono();
-    };
-    let Some(ramp) = crate::theme::colors::ramp(palette, mode) else {
+    }
+    let Some(ramp) = crate::theme::colors::ramp(palette) else {
         return Styles::mono();
     };
     Styles {

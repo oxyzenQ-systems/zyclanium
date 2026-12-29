@@ -142,7 +142,7 @@ The current build has an end-to-end seven-program eBPF oQs-ZADC:
   extraction. one recipe, two entry points (local and CI).
 
 The vision-tree renderer, table view, diff renderer (zero
-I/O on idle frames), the color engine (oklab/rgb256/legacy),
+I/O on idle frames), the color engine (oklab, one 24-bit paint),
 and all five framework layouts render and are unit-pinned;
 `show-process <PID>` and `show-cgroup <ID>` run their focused
 passes (dead targets refuse loudly), `list-available-cgroups`
@@ -557,8 +557,8 @@ self-verification):
 
 ## The adaptive dragon arc - the engine of zyclanium
 
-The architecture names it: `oQs-ZADC` (Adaptive Dynamic
-Curiosity) - the identifier lives here in the design docs, while
+The architecture names it: `oQs-ZADC` (Zenlysium Adaptive
+Dynamic Curiosity) - the identifier lives here in the design docs, while
 `-V` carries the estate's provenance lines (the Signature claim and
 the Depth-matrix status; the retired Architecture line moved its
 story into the Signature line, the sibling contract). The dragon

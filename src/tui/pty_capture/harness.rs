@@ -438,7 +438,7 @@ fn run_probe(
         precision,
         framework: "oQs".to_string(),
         palette: "oQs".to_string(),
-        color: None, // mono: the byte assertions stay deterministic
+        color: false, // mono: the byte assertions stay deterministic
         tick: cadence,
     };
     let mut number = 0;

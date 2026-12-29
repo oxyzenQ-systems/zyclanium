@@ -247,11 +247,13 @@ the render stack, all in-tree, no crossterm/ratatui:
   columns right-aligned at one fixed cell for every row whatever
   the indentation; the ZX18 sibling law: CPU% desc, tie runtime
   desc, tie PID asc, stable);
-- src/theme/colors.rs - the color engine: oklab (the default,
-  Ottosson both ways, the emphasis ladder dims lightness with
-  the hue anchored), the rgb256 cube, the legacy 8; the
-  capability ladder picks the rung (NO_COLOR/--no-color plain;
-  --force-color wins over NO_COLOR);
+- src/theme/colors.rs - the color engine: ONE pipeline, oklab
+  (Ottosson both ways, the emphasis ladder dims lightness with
+  the hue anchored), emitted as 24-bit SGR - no 256-color cube
+  rung, no 16-color classic rung (the owner's one-default-forever
+  law); the capability ladder decides only whether a stream may
+  carry escapes (NO_COLOR/--no-color plain; --force-color wins
+  over NO_COLOR);
 - src/tui/cosmic/mod.rs - the frame's flesh: the header's metric
   lines (cpu, mem, load, runqueue, the page-alloc and block-io
   rates, the loss line - every segment lands whole behind its

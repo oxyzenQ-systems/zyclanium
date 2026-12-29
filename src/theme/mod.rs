@@ -15,7 +15,7 @@
 #![allow(dead_code)]
 
 /// One color palette: the accent hex + the vibe line. The hex is
-/// the anchor the oklab/rgb256/legacy pipelines blend from.
+/// the anchor the oklab pipeline blends from.
 pub mod colors;
 pub mod framework;
 

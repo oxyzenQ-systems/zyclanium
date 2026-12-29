@@ -333,11 +333,12 @@ fn the_cgroup_listing_needs_no_ebpf_lane() {
 
 /// The capability ladder in the BUILT binary (ZX23): `--help` is
 /// the inked surface, so the bytes a pipe receives under each
-/// environment name the rung the binary picked. Without a force
-/// promise a piped stdout carries zero escape bytes whatever TERM
-/// and COLORTERM say; NO_COLOR and CLICOLOR=0 silence even the
-/// promise; the promise then renders the rung the environment
-/// names - 24-bit RGB, the 256 cube, or the classic 16 slots.
+/// environment name the ladder's verdict. Without a force promise
+/// a piped stdout carries zero escape bytes whatever TERM and
+/// COLORTERM say; NO_COLOR and CLICOLOR=0 silence even the
+/// promise; the promise then renders the ONE paint - 24-bit RGB -
+/// whatever the environment names (a 256-color TERM, a dumb TERM:
+/// there is no cube rung and no classic rung to fall back to).
 #[test]
 fn the_color_ladder_in_the_built_binary() {
     let esc = "\x1b";
@@ -399,12 +400,17 @@ fn the_color_ladder_in_the_built_binary() {
         Row {
             envs: &[("TERM", "xterm-256color"), ("CLICOLOR_FORCE", "1")],
             label: "256color + CLICOLOR_FORCE=1",
-            rung: "256",
+            rung: "truecolor",
         },
         Row {
             envs: &[("TERM", "dumb"), ("CLICOLOR_FORCE", "1")],
             label: "dumb + CLICOLOR_FORCE=1",
-            rung: "16",
+            rung: "truecolor",
+        },
+        Row {
+            envs: &[("TERM", "xterm"), ("CLICOLOR_FORCE", "1")],
+            label: "xterm + CLICOLOR_FORCE=1",
+            rung: "truecolor",
         },
     ];
     for case in cases {
@@ -433,20 +439,36 @@ fn the_color_ladder_in_the_built_binary() {
             continue;
         }
         assert!(text.contains(esc), "the promise paints ({label})");
-        match case.rung {
-            "truecolor" => assert!(text.contains(&format!("{esc}[38;2;")), "{label}"),
-            "256" => assert!(text.contains(&format!("{esc}[38;5;")), "{label}"),
-            "16" => {
-                assert!(
-                    !text.contains(&format!("{esc}[38;")),
-                    "no cube on the 16 rung: {label}"
-                );
-                assert!(
-                    text.contains(&format!("{esc}[3")) || text.contains(&format!("{esc}[9")),
-                    "the classic slots: {label}"
-                );
-            }
-            other => panic!("unknown rung {other}"),
-        }
+        assert!(
+            text.contains(&format!("{esc}[38;2;")),
+            "the one paint: {label}"
+        );
+        // The no-fallback law, on the bytes: no cube index and no
+        // classic slot ever rides the output.
+        assert!(
+            !text.contains(&format!("{esc}[38;5;")),
+            "no cube index on any rung: {label}"
+        );
+        assert!(
+            !has_classic_slot(&text),
+            "no classic slot on any rung: {label}"
+        );
     }
+}
+
+/// The classic 16-color slots in their exact SGR shapes: `ESC[3Xm`,
+/// `ESC[9Xm` and their bold forms `ESC[1;3Xm`, `ESC[1;9Xm` (X a
+/// digit). A bare `ESC[3` prefix would also match the one paint's
+/// `ESC[38;2;`, so the shapes are spelled out whole.
+fn has_classic_slot(text: &str) -> bool {
+    (0..=9u8).any(|x| {
+        [
+            format!("\x1b[3{x}m"),
+            format!("\x1b[9{x}m"),
+            format!("\x1b[1;3{x}m"),
+            format!("\x1b[1;9{x}m"),
+        ]
+        .iter()
+        .any(|slot| text.contains(slot.as_str()))
+    })
 }

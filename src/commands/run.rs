@@ -30,14 +30,13 @@ pub fn run(cli: &crate::cli::Cli) -> Result<i32> {
 }
 
 /// The header's (accent, reset) pair, resolved through the
-/// capability ladder: NO_COLOR or --no-color -> ("", ""); the
-/// terminal's truecolor -> the oklab/forced pipeline; 256-color
-/// -> the cube; a dumb pipe -> plain. --force-color WINS over
+/// capability ladder: NO_COLOR or --no-color -> ("", ""); a stream
+/// that may carry escapes -> the one paint (the oklab pipeline's
+/// 24-bit SGR); a dumb pipe -> plain. --force-color WINS over
 /// NO_COLOR when set explicitly (forced-explicit-beats-implicit).
 /// Full-lane only: the dormant run never renders a table.
 #[cfg(feature = "ebpf")]
 pub(crate) fn header_style(cli: &crate::cli::Cli) -> (String, &'static str) {
-    use crate::cli::ColorMode;
     // The forced ladder: --no-color is the explicit off.
     if cli.no_color {
         return (String::new(), "");
@@ -48,21 +47,13 @@ pub(crate) fn header_style(cli: &crate::cli::Cli) -> (String, &'static str) {
     if no_color_env && !cli.color_forced {
         return (String::new(), "");
     }
-    // The pipeline: the forced mode when given; else the
-    // terminal's own rung (truecolor -> oklab; 256 -> cube;
-    // else legacy).
-    let mode = if cli.color_forced {
-        cli.color_mode
-    } else {
-        match crate::output::stdout_capability() {
-            crate::output::ColorCapability::TrueColor => ColorMode::Oklab,
-            crate::output::ColorCapability::Color256 => ColorMode::Rgb256,
-            _ => ColorMode::Legacy,
-        }
-    };
+    // The one paint when the stream may carry escapes: the forced
+    // flag promises it, else the terminal's own verdict decides.
+    let paint = cli.color_forced
+        || crate::output::stdout_capability() == crate::output::ColorCapability::TrueColor;
     match crate::theme::colors::resolve(&cli.theme_colors, 0) {
-        Some(c) => (c.sgr(mode), "\x1b[0m"),
-        None => (String::new(), ""),
+        Some(sgr) if paint => (sgr, "\x1b[0m"),
+        _ => (String::new(), ""),
     }
 }
 

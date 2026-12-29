@@ -34,7 +34,7 @@ use super::TuiState;
 use super::render::DiffGrid;
 use super::stats::{HostStats, Sampler, TickStats};
 use super::view_tree::{TreeCol, TreeNode, paint_tree, tree_row_total};
-use crate::cli::{Cli, ColorMode};
+use crate::cli::Cli;
 use crate::error::Result;
 use crate::terminal::{self, Key, KeyReader, Ready};
 use crate::tui::view_table::{TableRow, paint_table};
@@ -101,9 +101,10 @@ pub struct TuiOptions {
     pub framework: String,
     /// The palette the session OPENS on (--theme-colors, honored).
     pub palette: String,
-    /// The color pipeline the ladder chose (None = mono: NO_COLOR,
-    /// --no-color, or a dumb pipe - the ramp registers nothing).
-    pub color: Option<ColorMode>,
+    /// Whether the ladder chose the one paint (false = mono:
+    /// NO_COLOR, --no-color, or a dumb pipe - the ramp registers
+    /// nothing).
+    pub color: bool,
     /// --precision: the exact-counter header (SI byte pairs; the
     /// tick's exact rates, their window named) instead of the
     /// default percentages.
@@ -126,26 +127,19 @@ impl TuiOptions {
 
 /// The color ladder the session renders with: --no-color is the
 /// explicit off; NO_COLOR wins over any capability unless
-/// --force-color names its pipeline explicitly (the owner's
-/// forced-explicit-beats-implicit law); the terminal's own rung
-/// decides otherwise (truecolor -> oklab, 256 -> the cube, else
-/// legacy).
-fn color_of(cli: &Cli) -> Option<ColorMode> {
+/// --force-color promises the paint explicitly (the owner's
+/// forced-explicit-beats-implicit law); else the stream's own
+/// verdict decides. One paint when on: the oklab pipeline's
+/// 24-bit SGR (there is no shallower rung).
+fn color_of(cli: &Cli) -> bool {
     if cli.no_color {
-        return None;
+        return false;
     }
     if std::env::var_os("NO_COLOR").is_some() && !cli.color_forced {
-        return None;
+        return false;
     }
-    Some(if cli.color_forced {
-        cli.color_mode
-    } else {
-        match crate::output::stdout_capability() {
-            crate::output::ColorCapability::TrueColor => ColorMode::Oklab,
-            crate::output::ColorCapability::Color256 => ColorMode::Rgb256,
-            _ => ColorMode::Legacy,
-        }
-    })
+    cli.color_forced
+        || crate::output::stdout_capability() == crate::output::ColorCapability::TrueColor
 }
 
 /// One tick's data from the engine (the tick closure's answer).
@@ -360,8 +354,8 @@ pub struct TickRender<'a> {
     pub depth: u8,
     pub framework: &'a str,
     pub palette: &'a str,
-    /// The color pipeline the ladder chose (None = mono).
-    pub color: Option<ColorMode>,
+    /// Whether the ladder chose the one paint (false = mono).
+    pub color: bool,
     /// The host's gauges (the header's metrics).
     pub host: &'a HostStats,
     /// The oQs-ZADC's counters (the footer's certificate, the rates).
@@ -431,14 +425,11 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> (String, usize) {
             // at 0 (the styles' own slot).
             let depth_styles: Vec<u8> = if matches!(t.framework, "oQs" | "oQs-2") {
                 match t.color {
-                    Some(mode) => {
-                        let ramp = crate::theme::colors::depth_ramp(t.palette, mode);
-                        match ramp {
-                            Some(ramp) => ramp.iter().map(|sgr| grid.register_style(sgr)).collect(),
-                            None => Vec::new(),
-                        }
-                    }
-                    None => Vec::new(),
+                    true => match crate::theme::colors::depth_ramp(t.palette) {
+                        Some(ramp) => ramp.iter().map(|sgr| grid.register_style(sgr)).collect(),
+                        None => Vec::new(),
+                    },
+                    false => Vec::new(),
                 }
             } else {
                 Vec::new()

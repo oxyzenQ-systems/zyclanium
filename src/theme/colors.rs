@@ -1,24 +1,24 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The ZX20 color engine: the palette anchor -> the ramp the
-//! terminal can carry. THREE pipelines, one ladder:
+//! The ZX20 color engine: the palette anchor -> the ramp. ONE
+//! pipeline, hardcoded forever (the owner's decision): perceptual
+//! blending in OkLab space, emitted as 24-bit SGR.
 //!
-//!   oklab (default)  - perceptual blending in OkLab space: the
-//!                      anchor hue stays ANCHORED (the owner's
-//!                      brand color does not drift brown when
-//!                      dimmed, the classic HSL disease);
-//!   rgb256 (fallback) - the 6x6x6 cube's nearest slot;
-//!   legacy (last)     - the 16-color ANSI set's nearest of 8.
+//!   oklab - the anchor hue stays ANCHORED (the owner's brand
+//!           color does not drift brown when dimmed, the classic
+//!           HSL disease); only lightness moves.
 //!
-//! The capability ladder decides the rung (truecolor terminal ->
-//! oklab direct SGR; 256-color -> the cube; anything else ->
-//! legacy; NO_COLOR or --no-color -> nothing, ever). --force-color
-//! names its pipeline EXPLICITLY and wins over NO_COLOR (the
-//! owner's forced-explicit-beats-implicit law).
+//! There is no 256-color cube rung and no 16-color classic rung:
+//! a terminal that cannot render 24-bit SGR shows its own nearest
+//! color, and the engine never guesses a shallower encoding for
+//! it. The capability ladder (src/output/capability.rs) decides
+//! only whether a stream may carry escapes at all (NO_COLOR or
+//! --no-color -> nothing, ever). --force-color promises the paint
+//! explicitly and wins over NO_COLOR (the owner's
+//! forced-explicit-beats-implicit law).
 
 use super::PALETTES;
-use crate::cli::ColorMode;
 
 /// One RGB color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -152,25 +152,14 @@ fn oklab_at_lightness(anchor: Rgb, target_l: f64) -> Rgb {
 pub const DEPTH_LIGHTNESS: [f64; 6] = [1.0, 0.84, 0.70, 0.60, 0.54, 0.50];
 
 /// The depth-dim styles of a palette, one per depth 0..=5: the
-/// anchor hue carried at the depth's lightness, resolved through
-/// the same three-rung ladder as the emphasis ramp.
-pub fn depth_ramp(palette_name: &str, mode: ColorMode) -> Option<Vec<String>> {
+/// anchor hue carried at the depth's lightness, emitted as the one
+/// paint (24-bit SGR).
+pub fn depth_ramp(palette_name: &str) -> Option<Vec<String>> {
     let p = PALETTES.iter().find(|p| p.name == palette_name)?;
     let anchor = parse_hex(p.accent)?;
     let mut out = Vec::with_capacity(DEPTH_LIGHTNESS.len());
     for target in DEPTH_LIGHTNESS {
-        let blended = oklab_at_lightness(anchor, target);
-        out.push(
-            ResolvedColor {
-                truecolor: Some(format!(
-                    "\x1b[38;2;{};{};{}m",
-                    blended.0, blended.1, blended.2
-                )),
-                rgb256: rgb256_nearest(blended),
-                legacy: legacy_nearest(blended),
-            }
-            .sgr(mode),
-        );
+        out.push(truecolor_sgr(oklab_at_lightness(anchor, target)));
     }
     Some(out)
 }
@@ -207,107 +196,29 @@ pub fn heat(pct: f64, hot: f64) -> Heat {
     }
 }
 
-/// The rgb256 cube's nearest slot for a color (xterm 16-231).
-fn rgb256_nearest(c: Rgb) -> u8 {
-    let cube = |v: u8| -> u8 {
-        // The cube levels: 0, 95, 135, 175, 215, 255.
-        let levels = [0u8, 95, 135, 175, 215, 255];
-        let mut best = 0;
-        let mut best_d = i32::MAX;
-        for (i, lv) in levels.iter().enumerate() {
-            let d = (v as i32 - *lv as i32).abs();
-            if d < best_d {
-                best_d = d;
-                best = i as u8;
-            }
-        }
-        best
-    };
-    16 + 36 * cube(c.0) + 6 * cube(c.1) + cube(c.2)
-}
-
-/// The legacy 16-color set's nearest of the 8 ANSI colors.
-fn legacy_nearest(c: Rgb) -> u8 {
-    // The ANSI 8 (SGR 30-37): black, red, green, yellow, blue,
-    // magenta, cyan, white - nominal RGBs.
-    let ansi = [
-        (0, 0, 0),
-        (205, 0, 0),
-        (0, 205, 0),
-        (205, 205, 0),
-        (0, 0, 238),
-        (205, 0, 205),
-        (0, 205, 205),
-        (229, 229, 229),
-    ];
-    let mut best = 0;
-    let mut best_d = i64::MAX;
-    for (i, (r, g, b)) in ansi.iter().enumerate() {
-        let d = (c.0 as i64 - *r as i64).pow(2)
-            + (c.1 as i64 - *g as i64).pow(2)
-            + (c.2 as i64 - *b as i64).pow(2);
-        if d < best_d {
-            best_d = d;
-            best = i as u8;
-        }
-    }
-    best
-}
-
-/// The resolved style for one emphasis level of a palette's
-/// anchor: the SGR sequence per pipeline rung.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResolvedColor {
-    /// TrueColor: the direct 24-bit SGR (None when the pipeline
-    /// is a lower rung).
-    pub truecolor: Option<String>,
-    /// The rgb256 cube index.
-    pub rgb256: u8,
-    /// The legacy ANSI index (0-7).
-    pub legacy: u8,
-}
-
-impl ResolvedColor {
-    /// The SGR sequence for the pipeline the caller carries.
-    pub fn sgr(&self, mode: ColorMode) -> String {
-        match mode {
-            ColorMode::Oklab => self
-                .truecolor
-                .clone()
-                .unwrap_or_else(|| format!("\x1b[38;5;{}m", self.rgb256)),
-            ColorMode::Rgb256 => format!("\x1b[38;5;{}m", self.rgb256),
-            ColorMode::Legacy => format!("\x1b[{}m", 30 + self.legacy),
-        }
-    }
+/// The one paint: a color's 24-bit SGR (the only encoding the
+/// engine emits).
+fn truecolor_sgr(c: Rgb) -> String {
+    format!("\x1b[38;2;{};{};{}m", c.0, c.1, c.2)
 }
 
 /// Resolve a palette's accent at an emphasis level (0 = the full
-/// anchor, 1..=3 = progressively dimmer). The oklab pipeline
-/// computes the dim; the fallback rungs cube/quantize the RESULT
-/// (one blend, three rungs - the ladder never re-blends).
-pub fn resolve(palette_name: &str, emphasis: u8) -> Option<ResolvedColor> {
+/// anchor, 1..=3 = progressively dimmer) to the one paint.
+pub fn resolve(palette_name: &str, emphasis: u8) -> Option<String> {
     let p = PALETTES.iter().find(|p| p.name == palette_name)?;
     let anchor = parse_hex(p.accent)?;
     // The emphasis ladder: 0 full, 1 -0.18L, 2 -0.36L, 3 -0.54L
     // (perceptual steps, the deepsea rows' gradient).
     let dim = -0.18 * emphasis as f64;
-    let blended = oklab_dim(anchor, dim);
-    Some(ResolvedColor {
-        truecolor: Some(format!(
-            "\x1b[38;2;{};{};{}m",
-            blended.0, blended.1, blended.2
-        )),
-        rgb256: rgb256_nearest(blended),
-        legacy: legacy_nearest(blended),
-    })
+    Some(truecolor_sgr(oklab_dim(anchor, dim)))
 }
 
-/// The palette's full ramp: emphasis levels 0-3, pipeline-aware
-/// SGRs (the renderers take ramp[emphasis]).
-pub fn ramp(palette_name: &str, mode: ColorMode) -> Option<Vec<String>> {
+/// The palette's full ramp: emphasis levels 0-3 (the renderers take
+/// ramp[emphasis]).
+pub fn ramp(palette_name: &str) -> Option<Vec<String>> {
     let mut out = Vec::with_capacity(4);
     for e in 0..4u8 {
-        out.push(resolve(palette_name, e)?.sgr(mode));
+        out.push(resolve(palette_name, e)?);
     }
     Some(out)
 }
@@ -323,7 +234,7 @@ fn depth_ramp_hits_the_lightness_targets_and_keeps_the_hue() {
         srgb_to_linear(anchor.2),
     );
     for (depth, target) in DEPTH_LIGHTNESS.iter().enumerate() {
-        let ramp = depth_ramp("oQs", ColorMode::Oklab).unwrap();
+        let ramp = depth_ramp("oQs").unwrap();
         let sgr = &ramp[depth];
         // The truecolor SGR names an RGB we can turn back into
         // OKLab: its L sits at the target (within a rounding
@@ -367,16 +278,36 @@ fn depth_ramp_hits_the_lightness_targets_and_keeps_the_hue() {
     assert!(DEPTH_LIGHTNESS.windows(2).all(|w| w[0] > w[1]));
 }
 
-/// Every palette carries a depth ramp on every rung.
+/// Every palette carries a depth ramp, and every style it holds
+/// is the one paint: a 24-bit SGR, never a cube index or a classic
+/// slot (the no-fallback law, pinned on the bytes).
 #[test]
-fn every_palette_carries_a_depth_ramp() {
+fn every_palette_carries_a_depth_ramp_in_the_one_paint() {
     for p in &PALETTES {
-        for mode in [ColorMode::Oklab, ColorMode::Rgb256, ColorMode::Legacy] {
-            let ramp = depth_ramp(p.name, mode).unwrap();
-            assert_eq!(ramp.len(), 6);
+        let ramp = depth_ramp(p.name).unwrap();
+        assert_eq!(ramp.len(), 6);
+        for sgr in &ramp {
+            assert!(is_truecolor_sgr(sgr), "{}: {sgr:?}", p.name);
         }
     }
-    assert!(depth_ramp("coffee", ColorMode::Oklab).is_none());
+    assert!(depth_ramp("coffee").is_none());
+}
+
+/// The one-paint shape: `ESC[38;2;r;g;bm` with three 0..=255
+/// fields - nothing shallower (no cube index, no classic slot).
+fn is_truecolor_sgr(sgr: &str) -> bool {
+    let Some(body) = sgr
+        .strip_prefix("\x1b[38;2;")
+        .and_then(|rest| rest.strip_suffix('m'))
+    else {
+        return false;
+    };
+    let mut parts = body.split(';');
+    (0..3).all(|_| {
+        parts
+            .next()
+            .is_some_and(|v| v.parse::<u8>().is_ok() && !v.is_empty())
+    }) && parts.next().is_none()
 }
 
 /// The heat law's thresholds: hot at the metric's threshold,
@@ -411,8 +342,8 @@ mod tests {
     #[test]
     fn oklab_identity_at_zero_emphasis() {
         let r = resolve("oQs", 0).unwrap();
-        // The truecolor SGR names the anchor #a855f7 exactly.
-        assert!(r.truecolor.as_deref() == Some("\x1b[38;2;168;85;247m"));
+        // The SGR names the anchor #a855f7 exactly.
+        assert_eq!(r, "\x1b[38;2;168;85;247m");
     }
 
     /// The oklab hue law: dimming moves LIGHTNESS, the hue
@@ -450,46 +381,37 @@ mod tests {
     /// differs from the previous (the gradient is real).
     #[test]
     fn the_ramp_descends() {
-        let r = ramp("oQs", ColorMode::Oklab).unwrap();
+        let r = ramp("oQs").unwrap();
         assert_eq!(r.len(), 4);
         assert_ne!(r[0], r[1]);
         assert_ne!(r[1], r[2]);
         assert_ne!(r[2], r[3]);
     }
 
-    /// The three rungs answer for every palette and emphasis.
+    /// The one paint answers for every palette and emphasis, and no
+    /// emphasis of any palette ever emits a shallower encoding.
     #[test]
-    fn every_palette_every_rung_resolves() {
+    fn every_palette_every_emphasis_resolves_in_the_one_paint() {
         for p in &PALETTES {
-            for e in 0..4u8 {
-                let r = resolve(p.name, e).unwrap();
-                assert!(r.truecolor.is_some());
-                assert!(r.rgb256 >= 16 && r.rgb256 <= 231, "the cube's range");
-                assert!(r.legacy < 8, "the ANSI 8");
-                // All three pipelines produce distinct-capable SGRs.
-                assert!(r.sgr(ColorMode::Oklab).starts_with("\x1b[38;2;"));
-                assert!(r.sgr(ColorMode::Rgb256).starts_with("\x1b[38;5;"));
-                assert!(r.sgr(ColorMode::Legacy).starts_with("\x1b[3"));
+            let ramp = ramp(p.name).unwrap();
+            assert_eq!(ramp.len(), 4);
+            for sgr in &ramp {
+                assert!(is_truecolor_sgr(sgr), "{}: {sgr:?}", p.name);
+                assert!(!sgr.contains("38;5;"), "no cube index: {sgr:?}");
             }
         }
     }
 
-    /// The cube's nearest: primary colors land on themselves.
+    /// The one-paint shape check itself: the cube index and the
+    /// classic slot are refused, the 24-bit form is accepted.
     #[test]
-    fn the_cube_snaps_primaries() {
-        assert_eq!(rgb256_nearest(Rgb(0, 0, 0)), 16);
-        assert_eq!(rgb256_nearest(Rgb(255, 255, 255)), 231);
-        assert_eq!(rgb256_nearest(Rgb(255, 0, 0)), 196);
-        assert_eq!(rgb256_nearest(Rgb(0, 255, 0)), 46);
-        assert_eq!(rgb256_nearest(Rgb(0, 0, 255)), 21);
-    }
-
-    /// The legacy nearest: the primary names map to themselves.
-    #[test]
-    fn legacy_snaps_primaries() {
-        assert_eq!(legacy_nearest(Rgb(205, 0, 205)), 5, "magenta");
-        assert_eq!(legacy_nearest(Rgb(0, 0, 0)), 0, "black");
-        assert_eq!(legacy_nearest(Rgb(229, 229, 229)), 7, "white");
+    fn the_one_paint_shape_check_refuses_the_retired_rungs() {
+        assert!(is_truecolor_sgr("\x1b[38;2;168;85;247m"));
+        assert!(!is_truecolor_sgr("\x1b[38;5;135m"), "the cube index");
+        assert!(!is_truecolor_sgr("\x1b[35m"), "the classic slot");
+        assert!(!is_truecolor_sgr("\x1b[38;2;168;85m"), "two fields");
+        assert!(!is_truecolor_sgr("\x1b[38;2;168;85;247;1m"), "four fields");
+        assert!(!is_truecolor_sgr("\x1b[38;2;168;85;256m"), "out of range");
     }
 
     /// A missing palette is None (the caller refuses loudly).

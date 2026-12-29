@@ -14,7 +14,7 @@
 //! Flags are global and ride any position around the command (the
 //! family spelling: `zyclanium status --print-json`):
 //!   -v/--verbose, --realtime <1..30>, --depth <1..6>,
-//!   --no-color, --force-color <rgb256|oklab|legacy>,
+//!   --no-color, --force-color,
 //!   --reset-terminal, --print-json, --expect-b3 <64-hex> (sig only),
 //!   --theme-colors <name>, --theme-framework <name>
 //!
@@ -41,10 +41,9 @@ pub struct Cli {
     pub depth: u8,
     /// --no-color
     pub no_color: bool,
-    /// --force-color was given explicitly (beats NO_COLOR).
+    /// --force-color was given explicitly (beats NO_COLOR): the one
+    /// paint (24-bit OKLab SGR) even over NO_COLOR or a dead probe.
     pub color_forced: bool,
-    /// --force-color mode (default oklab).
-    pub color_mode: ColorMode,
     /// --reset-terminal
     pub reset_terminal: bool,
     /// --print-json
@@ -95,18 +94,6 @@ pub enum Command {
     ListAvailableCgroups,
 }
 
-/// The color pipeline mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ColorMode {
-    /// 256-color palette
-    Rgb256,
-    /// oklab perceptual blending (the default)
-    #[default]
-    Oklab,
-    /// 16-color legacy
-    Legacy,
-}
-
 /// The legal theme-color names (8, the owner's locked set; the
 /// brand mark `oQs` opens it - the lowercase law's capital-Q
 /// exception, by the owner's brand law).
@@ -148,7 +135,6 @@ impl Default for Cli {
             depth: 6,
             no_color: false,
             color_forced: false,
-            color_mode: ColorMode::default(),
             reset_terminal: false,
             print_json: false,
             precision: false,
@@ -239,21 +225,10 @@ impl Cli {
                         .map_err(Error::usage)? as u8;
                     idx = next;
                 }
-                "--force-color" => {
-                    let (value, next) = value_of("--force-color", idx)?;
-                    idx = next;
-                    cli.color_mode = match value.as_str() {
-                        "rgb256" => ColorMode::Rgb256,
-                        "oklab" => ColorMode::Oklab,
-                        "legacy" => ColorMode::Legacy,
-                        other => {
-                            return Err(Error::usage(format!(
-                                "--force-color: '{other}' is not one of rgb256|oklab|legacy"
-                            )));
-                        }
-                    };
-                    cli.color_forced = true;
-                }
+                // The one-paint law: there is no rung to name, so
+                // the flag takes no value (a value after it is a
+                // command word, and an unknown one is a usage error).
+                "--force-color" => cli.color_forced = true,
                 "--theme-colors" => {
                     let (value, next) = value_of("--theme-colors", idx)?;
                     idx = next;
@@ -360,7 +335,7 @@ mod tests {
         assert_eq!(cli.depth, 6);
         assert_eq!(cli.theme_colors, "oQs");
         assert_eq!(cli.theme_framework, "oQs");
-        assert_eq!(cli.color_mode, ColorMode::Oklab);
+        assert!(!cli.color_forced);
         assert!(cli.command.is_none());
     }
 
@@ -400,16 +375,13 @@ mod tests {
     }
 
     #[test]
-    fn force_color_modes() {
-        assert_eq!(
-            Cli::parse(["--force-color", "rgb256"]).unwrap().color_mode,
-            ColorMode::Rgb256
-        );
-        assert_eq!(
-            Cli::parse(["--force-color", "legacy"]).unwrap().color_mode,
-            ColorMode::Legacy
-        );
-        assert!(Cli::parse(["--force-color", "nope"]).is_err());
+    fn force_color_is_a_flag_with_no_rung_to_name() {
+        assert!(Cli::parse(["--force-color"]).unwrap().color_forced);
+        // The retired rung names are not values any more: the word
+        // after the flag is a command word, and these are none.
+        assert!(Cli::parse(["--force-color", "rgb256"]).is_err());
+        assert!(Cli::parse(["--force-color", "legacy"]).is_err());
+        assert!(Cli::parse(["--force-color", "oklab"]).is_err());
     }
 
     #[test]

@@ -147,8 +147,8 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
     ),
     ("--no-color", "Disable color", None),
     (
-        "--force-color M",
-        "Force the color pipeline: rgb256, oklab (default), or legacy",
+        "--force-color",
+        "Force the one paint (24-bit oklab color) over NO_COLOR or a non-terminal stream",
         None,
     ),
     (

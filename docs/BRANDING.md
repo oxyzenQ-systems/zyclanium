@@ -37,37 +37,44 @@ the prose never oversells. The name is always lowercase (section 6).
 **zyclanium brand purple: `#A855F7` (RGB 168, 85, 247)** - the
 owner's estate color, the same value every sibling project carries.
 
-The color renders in whatever depth the terminal actually supports
-(the capability ladder, source of truth `src/output/capability.rs`):
+ONE PAINT, FOREVER: every color the brand renders - the semantic
+tiers below and the theme ramps of section 5 - goes through the
+OKLab pipeline (`src/theme/colors.rs`) and is emitted as 24-bit
+SGR. There is no 256-color cube fallback and no 16-color classic
+fallback (the owner's decision: one default, hardcoded forever); a
+terminal that cannot render 24-bit SGR shows its own nearest color,
+and zyclanium never guesses a shallower encoding for it. The
+capability ladder (source of truth `src/output/capability.rs`)
+therefore answers one question only - may the stream carry escapes
+at all:
 
 | Capability | Detection | Encoding |
 |---|---|---|
-| TrueColor | `COLORTERM=truecolor/24bit`, `TERM` contains `-direct`/`-truecolor`, or truecolor-native terminal names | `ESC[38;2;168;85;247m` |
-| 256-color | `TERM` contains `256color` | `ESC[38;5;135m` (the xterm-256 cube match) |
-| 16-color | the forced lane's floor (`CLICOLOR_FORCE=1` over an unrecognized `TERM`) | `ESC[35m` (magenta) |
-| Mono | `NO_COLOR`, `CLICOLOR=0`, or not a TTY (unless `CLICOLOR_FORCE=1`) | plain text |
+| TrueColor | a TTY over any non-dumb `TERM`, or `CLICOLOR_FORCE=1` | `ESC[38;2;168;85;247m` |
+| Mono | `NO_COLOR`, `CLICOLOR=0`, `TERM=dumb`/unset without a force, or not a TTY (unless `CLICOLOR_FORCE=1`) | plain text |
 
 The env ladder is the only control surface for the CLI reports:
 `NO_COLOR` beats everything, `CLICOLOR=0` beats the TTY probe, a
 pipe renders plain bytes (ANSI codes never leak into scripts or
 logs), and only `CLICOLOR_FORCE=1` promises color over a dead probe.
 
-The CLI also accepts `--no-color` and `--force-color
-<rgb256|oklab|legacy>`. The interactive viewport and report output
-apply these options through the shared color capability layer.
+The CLI also accepts `--no-color` and `--force-color` (a flag: the
+one paint needs no rung to name). The interactive viewport and
+report output apply these options through the shared color
+capability layer.
 
 ## 3. semantic colors
 
 Every user-facing surface speaks the same five semantic tiers
 (source of truth `src/output/mod.rs`):
 
-| Semantic | RGB | 256 | 16 | Used for |
-|---|---|---|---|---|
-| brand purple | `168,85,247` | 135 | 35 | banners, the `-V` header, help section headings, the `sig` banner |
-| status green | `80,250,123` | 84 | 32 | affirmative verdicts (YES, SUPPORTED), runnable help examples, the `-V` Depth-matrix line |
-| error red | `255,90,90` | 203 | 31 | `error:` labels and error bodies |
-| warning yellow | `255,235,60` | 220 | 33 | the doctor warnings block, `HALF-LIFE`, the `!` marks |
-| calm grey | `139,139,139` | 245 | 90 | help synopses, option spellings, the grammar tier, subordinate report prose |
+| Semantic | RGB (24-bit SGR) | Used for |
+|---|---|---|
+| brand purple | `168,85,247` | banners, the `-V` header, help section headings, the `sig` banner |
+| status green | `80,250,123` | affirmative verdicts (YES, SUPPORTED), runnable help examples, the `-V` Depth-matrix line |
+| error red | `255,90,90` | `error:` labels and error bodies |
+| warning yellow | `255,235,60` | the doctor warnings block, `HALF-LIFE`, the `!` marks |
+| calm grey | `139,139,139` | help synopses, option spellings, the grammar tier, subordinate report prose |
 
 All styled output degrades to plain text when piped, and every
 user-facing print rides the broken-pipe-safe `println_safe`

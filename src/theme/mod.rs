@@ -103,7 +103,7 @@ pub const FRAMEWORKS: [Framework; 5] = [
     },
     Framework {
         name: "oQs-cosmic",
-        layout: "cosmic: the luxury deck - the title with the uptime, the memory and swap decks in SI (used / total, free, the share, the swap kinds), the cpu line with the thread count, the per-thread pipe grid, the rates row, the oQs tree below (the default)",
+        layout: "cosmic: the luxury deck - the title with the uptime, the cpu line with the thread count, the per-thread pipe grid (flush with the right edge, folded on a short terminal), the memory and swap decks in SI under it (used / total, free, the share, the swap kinds), the rates row, the oQs tree below (the default)",
     },
 ];
 

@@ -539,4 +539,6 @@ fn body_view(state: &TuiState, body_top: usize, margins: (usize, usize)) -> TuiS
 }
 
 #[cfg(test)]
+mod sort_tests;
+#[cfg(test)]
 mod tests;

@@ -78,7 +78,17 @@ def find_test_binary() -> Path:
             continue
         if msg.get("reason") == "compiler-artifact":
             exe = msg.get("executable")
-            if exe and "zyclanium-" in os.path.basename(exe) and "/deps/" in exe:
+            # cargo's own answer: the unit-test binary of the bin
+            # target itself. Never a path shape - cargo 1.101 moved
+            # the test executables under build/<pkg>/<hash>/out/,
+            # and a "/deps/" guess went blind with the 1.101.0 pin.
+            target = msg.get("target", {})
+            if (
+                exe
+                and target.get("name") == "zyclanium"
+                and "bin" in target.get("kind", [])
+                and msg.get("profile", {}).get("test")
+            ):
                 return Path(exe)
     raise SystemExit("tui-ab: no test binary answered cargo's manifest")
 

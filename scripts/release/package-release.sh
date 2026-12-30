@@ -88,7 +88,7 @@ die() { echo "package: FAIL: $*" >&2; exit 1; }
 step() { echo "package: $*"; }
 
 # ── 1. preflight ──────────────────────────────────────────────────────
-command -v cargo >/dev/null 2>&1 || die "cargo missing (rustup + the pinned 1.98.1 toolchain)"
+command -v cargo >/dev/null 2>&1 || die "cargo missing (rustup + the pinned 1.101.0 toolchain)"
 command -v tar >/dev/null 2>&1 || die "tar missing"
 command -v sha512sum >/dev/null 2>&1 || die "sha512sum missing (coreutils)"
 command -v python3 >/dev/null 2>&1 || die "python3 missing"
@@ -152,7 +152,7 @@ platform_flags = "${PLATFORM_FLAGS}"
 git_sha = "${GIT_SHA}"
 git_short = "${GIT_HASH}"
 source_date_epoch = ${SOURCE_DATE_EPOCH}
-toolchain_user = "1.98.1"
+toolchain_user = "1.101.0"
 toolchain_ebpf = "nightly-2026-09-18"
 bpf_linker = "0.11.1"
 

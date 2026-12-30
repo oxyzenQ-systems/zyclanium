@@ -72,7 +72,7 @@ jobs:
             title: kernel witness - mainline 7.4 GA (the newest kernel, the owner's ask)
             envelope: low
     env:
-      RUSTUP_TOOLCHAIN: "1.98.1"
+      RUSTUP_TOOLCHAIN: "1.101.0"
     steps:
       - name: "Checkout (manual: this repository is sha256 object format)"
         run: |
@@ -106,7 +106,7 @@ jobs:
       - name: Install Rust (MSRV + musl target)
         uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04  # @stable, SHA pin
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.101.0"
           targets: x86_64-unknown-linux-musl
 
       # The kernel can change; /dev/kvm is a GitHub runner guarantee

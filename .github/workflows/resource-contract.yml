@@ -43,7 +43,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@2c76c034f9e32a5d6e2c104dc4df23a22476db04 # @stable, SHA pin
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.101.0"
 
       - name: Install the eBPF prerequisites
         run: ./scripts/dev/bootstrap-ebpf.sh

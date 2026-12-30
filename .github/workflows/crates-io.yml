@@ -62,7 +62,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.98.1"
+          toolchain: "1.101.0"
       - name: "Assert the package inventory (no dist, no scripts, no evidence)"
         run: |
           set -euo pipefail

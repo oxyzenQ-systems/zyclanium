@@ -14,7 +14,7 @@ repository = "https://github.com/oxyzenQ-systems/zyclanium"
 readme = "README.md"
 keywords = ["monitor", "linux", "ebpf", "read-only", "process"]
 categories = ["command-line-utilities", "os::linux-apis"]
-rust-version = "1.98"
+rust-version = "1.101.0"
 # Owner-flipped for the 2.0.0-alpha.1 registry rehearsal (night-focus-6,
 # ZX29): `publish = true` is what lets `cargo publish --dry-run --locked`
 # run at all - the lane never uploads; the upload is the owner's hand.

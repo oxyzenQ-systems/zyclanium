@@ -94,7 +94,7 @@ esac
 
 # ── 3. the bootstrap note (never removed) ─────────────────────────────
 say "bootstrap tools left in place (they serve any future build):"
-say "  bpf-linker in ~/.local/bin, the dated nightly + 1.98.1 toolchains (rustup)"
+say "  bpf-linker in ~/.local/bin, the dated nightly + 1.101.0 toolchains (rustup)"
 say "  remove by hand if wanted: rustup toolchain uninstall nightly-2026-09-18"
 
 if [ "${FAILED}" -ne 0 ]; then

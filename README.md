@@ -210,7 +210,8 @@ tokio, clap, crossterm, ratatui, ...) is enforced by a gate
 - `bpffs` mounted at `/sys/fs/bpf` (systemd distros do by default)
 - root for `attach`/`detach` only; the stream, `status`, `doctor`
   stay rootless
-- Rust 1.98.1 (the pinned stable) + the dated nightly eBPF
+- Rust 1.101.0 (the pinned stable - the minimum and the default) +
+  the dated nightly eBPF
   toolchain to build from source
 - output packages are amd64-v3 native musl (no glibc/GNU); local
   builds may also target x86-64-v4; arm64 is not built (yet)
@@ -341,9 +342,9 @@ there.
   binary and tarball `cmp` clean). Not claimed: identity across
   machines with different toolchain install paths - the binary
   still carries the cargo registry path of the machine that built
-  it (panic-location strings; cargo's `trim-paths` profile is
-  unstable on the pinned 1.98.1). The eBPF object is trimmed and is
-  path-independent.
+  it (panic-location strings; cargo's `trim-paths` profile, stable
+  since 1.101.0, is not enabled by the release profiles yet). The
+  eBPF object is trimmed and is path-independent.
 - **no enforcement, ever** - see the never-be charter. if you need
   a limiter today, that is zyntralium's job, not this tool's.
 
@@ -352,7 +353,7 @@ there.
 The eBPF side builds on a dated nightly (`nightly-2026-09-18`)
 because `bpf-linker` needs `-Z build-std=core` - the same trade
 every pure-Rust eBPF project makes. The user-space binary builds
-on pinned stable 1.98.1 and embeds the pre-validated object, so a
+on pinned stable 1.101.0 and embeds the pre-validated object, so a
 release consumer never touches nightly. `bootstrap-ebpf.sh` sets
 the whole ladder up in one rootless run, and the toolchain pins
 are held in sync by a gate, not by memory.
@@ -605,9 +606,9 @@ object, binary and tarball). What is deliberately NOT claimed: identity across
 machines with different toolchain install paths. The root binary
 still carries the cargo registry path of the machine that built it
 (panic-location strings from the dependency sources); cargo's
-`trim-paths` profile fixes it and is unstable on the pinned stable
-1.98.1 - named here, and absent from every claim surface until it
-is true.
+`trim-paths` profile fixes it and is stable since Rust 1.101.0, but
+the release profiles do not enable it yet - named here, and absent
+from every claim surface until it is true.
 
 ## Support
 

@@ -32,7 +32,7 @@ terms and the acceptance options live in [CLA.md](CLA.md).
 
 ## Prerequisites
 
-- Rust 1.98+ (pinned to a concrete version in `rust-toolchain.toml`)
+- Rust 1.101.0+ (the minimum and the default, pinned in `rust-toolchain.toml`)
 - The eBPF nightly pin + bpf-linker 0.11.1 — one-time, one command:
   `./scripts/dev/bootstrap-ebpf.sh` (idempotent, and it self-repairs a
   damaged toolchain install; `--check` reports status only)

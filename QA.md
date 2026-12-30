@@ -29,7 +29,7 @@ The package is ready, the upload is the owner's hand. The manifest
 carries `publish = true`, an include list (the build and nothing
 else - no scripts, docs or release tarballs ride the crate) and the
 ship-shape metadata (description, repository, keywords, categories,
-MSRV pinned at 1.98). The registry lane (crates-io.yml) is a
+MSRV pinned at 1.101.0). The registry lane (crates-io.yml) is a
 readiness lane: on every `v*` tag it asserts the inventory and runs
 `cargo publish --dry-run --locked` - it never uploads. The manual
 upload steps live in [PUBLISH-CHECKLIST.md](PUBLISH-CHECKLIST.md).

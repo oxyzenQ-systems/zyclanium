@@ -105,7 +105,7 @@ owns the heavy lifting.
 
 ## the rust toolchain pin
 
-one stable (`1.98.1` - rust-toolchain.toml, every CI lane, every
+one stable (`1.101.0` - the minimum and the default: rust-toolchain.toml, every CI lane, every
 doc that names a version) and one dated nightly
 (`nightly-2026-09-18` - ebpf/rust-toolchain.toml, the bpf-linker
 0.11.1 prerequisite). the pins are held in sync by

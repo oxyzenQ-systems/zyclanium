@@ -82,8 +82,9 @@ three tiers, each claimed exactly as far as it is proven:
    install paths. the root binary embeds the cargo registry path of
    the machine that builds it (panic-location strings of the
    dependency sources under CARGO_HOME); cargo's `trim-paths`
-   profile removes it and is unstable on the pinned stable 1.98.1.
-   when it stabilizes and the pin moves, this tier closes.
+   profile removes it and is stable since Rust 1.101.0, but the
+   release profiles do not enable it yet. this tier closes when
+   they do and the two-cargo-home proof rides with them.
 
 to reproduce a release tarball yourself today: build on a machine
 whose cargo home matches the release builder's, with the same

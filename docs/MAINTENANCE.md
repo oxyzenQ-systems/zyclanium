@@ -16,7 +16,7 @@ zyclanium builds two ways, and both must stay green:
 
 - **The full lane** (`cargo build` - the default): the eBPF feature
   compiles the kernel object through the nested `ebpf/` workspace
-  and embeds it. Needs the dated nightly pin, the stable 1.98.1
+  and embeds it. Needs the dated nightly pin, the stable 1.101.0
   toolchain, and bpf-linker 0.11.1 on PATH
   (`scripts/dev/install-bpf-linker.sh`).
 - **The dormant lane** (`cargo build --no-default-features`): the
@@ -73,9 +73,13 @@ writer test is the only pen.
 
 ## 5. toolchain and dependency upkeep
 
-- The stable pin is 1.98.1 (`rust-toolchain.toml`) with the MSRV in
-  Cargo.toml - bump both together and run `./scripts/build.sh
-  check-all` first; the version-sync gate holds the pair.
+- The stable pin is 1.101.0 (`rust-toolchain.toml`) - the minimum
+  and the default in one pin - with the MSRV in Cargo.toml
+  (`rust-version = "1.101.0"`); bump both together and run
+  `./scripts/build.sh check-all` first; the version-sync gate holds
+  the pair. The proof the floor is real: an older rustc refuses
+  the build by name (`cargo +<older> check` names the required
+  version) - the minimum is what every CI lane builds with.
 - The ebpf lane rides the dated nightly
   (`ebpf/rust-toolchain.toml`) and bpf-linker 0.11.1 - three pins
   that move together (the build.rs comment names them).

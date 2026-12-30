@@ -39,5 +39,7 @@ if ! command -v bpf-linker >/dev/null 2>&1; then
 fi
 
 echo "bootstrap-ebpf: prerequisites ready"
-rustup toolchain list | grep -E "^${PIN}|^1\.98" || true
+# the stable pin beside the nightly: read, never hardcoded
+STABLE="$(sed -n 's/^channel = "\(.*\)"$/\1/p' "${SCRIPT_DIR}/../../rust-toolchain.toml" | head -1)"
+rustup toolchain list | grep -E "^${PIN}|^${STABLE}" || true
 bpf-linker --version

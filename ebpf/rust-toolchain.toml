@@ -9,7 +9,7 @@
 # bpf-linker accepts, and a dated pin makes that drift impossible.
 # Any cargo invocation with cwd inside ebpf/ resolves this file
 # automatically, including the nested build the root build.rs
-# drives — the root manifest's rust-toolchain.toml (1.98.1 stable)
+# drives — the root manifest's rust-toolchain.toml (1.101.0 stable)
 # keeps governing every build outside this directory.
 #
 # rust-src is required by build-std; rustfmt gives the crate a

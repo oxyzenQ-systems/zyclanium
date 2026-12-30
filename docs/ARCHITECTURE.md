@@ -355,7 +355,7 @@ with no `cgroup2` mount is refused by name.
 
 ## the build pipeline
 
-- root: stable 1.98.1, edition 2024, musl release lane
+- root: stable 1.101.0, edition 2024, musl release lane
   (x86-64-v3/v4 profiles), the aya 0.16 userspace behind the
   default `ebpf` feature
 - ebpf/: detached workspace, dated nightly-2026-09-18 pin,

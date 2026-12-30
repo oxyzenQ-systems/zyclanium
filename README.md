@@ -41,6 +41,25 @@
 
 ## Demo
 
+<!-- Screenshot assets: the rendered TUI is capture-dependent (terminal
+     geometry, theme, live cgroup population). The text contract -
+     USAGE.md's sample blocks and the pinned test family - is the
+     source of truth; this capture is the 2026-12-30 probe-session
+     pass (night-cybermaster-4): the oQs framework and the oQs
+     palette, the battery's synthetic estate, the real host gauges,
+     rendered at 100x32 cells onto the 1100x736 raster
+     (assets/tools.md owns the recipe; assets/signature-assets.md
+     owns the identity). Superseded the same way by the next capture
+     session. The standing disclaimer rule (docs/README.md) owns the
+     class. -->
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/oxyzenQ-systems/zyclanium/main/assets/zyclanium-theme-oQs.png"
+       alt="zyclanium oQs theme"
+       width="800"
+       style="border-radius:24px; box-shadow:0 4px 20px rgba(0,0,0,0.15);">
+</p>
+
 <!-- The command below is piped, so it shows the line-oriented view.
      On a terminal, the default command opens the interactive viewport. -->
 

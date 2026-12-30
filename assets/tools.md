@@ -105,6 +105,30 @@ alacritty window at 120 columns by 40 lines:
 alacritty -o "window.dimensions.columns=120" -o "window.dimensions.lines=40"
 ```
 
+## the theme capture (assets/zyclanium-theme-oQs.png)
+
+The demo screenshot rides the pty-capture battery, not a window
+screenshot. The probe's real session (the oQs framework, the oQs
+palette) runs on the battery's synthetic estate - one root, 150
+named children, stable between ticks - while the header's gauges
+come from the real /proc sampler. The tracked probe renders mono
+(the byte assertions stay deterministic); the capture pass ran the
+one-line variant with `color: true` in `run_probe`
+(src/tui/pty_capture/harness.rs) and reverted it after the pass -
+the landed tree keeps mono.
+
+The session ran at 100 columns by 32 rows; the raster is 11x23 px
+per cell, exactly 1100x736. The captured byte stream is replayed
+through a color-tracking VT and painted with Pillow: DejaVu Sans
+Mono 18 px per glyph (the bold and oblique faces for the SGR 1 and
+3 cells), the box glyphs the chrome draws (`─`, `├`) stroked
+programmatically so the lines connect cell to cell the way a
+terminal draws them, and the background filled with a neutral #0d0d11
+(the engine paints foreground only, the terminal owns the
+background). The asset's identity rides the three checksum records
+and IP-EVIDENCE/manifests/SHA256SUMS (regenerate the manifest with
+scripts/dev/generate-evidence-manifests.sh after any tree change).
+
 <!-- ZYCLANIUM-DISCLAIMER -->
 <!--
   Documentation Disclaimer — read before relying on any data point.

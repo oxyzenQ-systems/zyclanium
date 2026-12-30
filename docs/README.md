@@ -25,3 +25,19 @@ the dragon's papers. read in this order for the full picture:
 
 the audits/ directory carries real audit records only - empty is
 honest, fabricated is not.
+
+## the standing disclaimer rule - capture assets
+
+A screenshot of the rendered TUI is capture-dependent: terminal
+geometry, theme choices, the live cgroup population, the host's
+own gauges. No capture is the product's proof - the text contract
+(USAGE.md's sample blocks and the pinned test family) is the
+source of truth, and the same rule the ZYCLANIUM-DISCLAIMER
+marker holds over the docs holds over captures. Every capture
+asset under assets/ carries its provenance in two places: the
+comment where it renders (the README's Demo) names the capture
+session and its era, and assets/signature-assets.md names how the
+bytes were produced. A capture is superseded by the next capture
+session; its checksums (the three signature sums and the
+IP-EVIDENCE manifest) move with every refresh. The recipe lives
+in assets/tools.md.

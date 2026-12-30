@@ -12,7 +12,7 @@ directory - `signature.sha512sum`, `signature.shake256` (SHAKE256,
 64-byte output), and `signature.b3sum` - one line per file, the
 same `hash  path` shape the checksum tools emit.
 
-## the estate (as of the 2026-12-30 logo pass)
+## the estate (as of the 2026-12-30 theme-capture pass)
 
 | asset | what it is | how it was produced |
 |---|---|---|
@@ -20,8 +20,9 @@ same `hash  path` shape the checksum tools emit.
 | `zyclanium-original-logo-2026.png.asc` | the detached GPG signature over the refreshed logo, cut by the owner on nightpc (2026-12-30) | signing subkey `825D1B98FC8233A21FDF33266CB3A1E31A796990` of the pinned key; verified Good against the pinned armored key over the 2026-12-30 logo bytes (`gpg --verify assets/zyclanium-original-logo-2026.png.asc assets/zyclanium-original-logo-2026.png`) |
 | `gpg/maintainer-9877FF11433117A3.asc` | the maintainer's armored public key (the release-verification key) | owner-supplied; pinned by `gpg/pinned-maintainer-fpr.txt` and enforced by `scripts/gates/check-signature-assets.sh` |
 | `gpg/pinned-maintainer-fpr.txt` | the 40-uppercase-hex primary fingerprint pin | owner-supplied |
+| `zyclanium-theme-oQs.png` | the oQs theme capture, 1100x736 RGB (the probe session's own screen: the oQs framework header, the depth-rail tree, the footer's `theme oQs` stamp) | rendered from the pty-capture battery's byte stream (night-cybermaster-4, 2026-12-30): the real session loop on the battery's synthetic estate (one root, 150 named children) with the host gauges from the real /proc sampler, the color rung on for the pass (a one-line variant of `run_probe`, reverted after - the tracked probe stays mono for byte determinism), 100x32 cells rasterized at 11x23 px per cell with the cells' own 24-bit SGR, the box glyphs stroked to connect cell to cell, and the neutral #0d0d11 background (the engine paints foreground only - the terminal owns the background). The recipe is [tools.md](tools.md)'s theme-capture section |
 
-The checksum records pin all four binary assets above, one line
+The checksum records pin all five binary assets above, one line
 each, `assets/`-prefixed paths - they verify from the repo root,
 never from inside the directory they live in.
 
@@ -39,8 +40,10 @@ python3 -c "import blake3"                     # the b3sum records verify with t
 
 - the eagle-eyes art variants the sibling estate carries are
   zyntralium-specific; no zyclanium equivalent exists because no
-  such art has been supplied. A missing asset is a named row here,
-  never a fabricated file.
+  such art has been supplied. The closest surface zyclanium carries
+  today is the rendered theme capture above - a capture of the
+  real TUI, a different class from the sibling's artwork. A missing
+  asset is a named row here, never a fabricated file.
 
 The 2026-12-30 logo revision and its owner-cut detached signature
 are recorded in the estate table above. The superseded 2026-12-27

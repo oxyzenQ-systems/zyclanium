@@ -43,8 +43,8 @@ fn cosmic_wears_the_deck() {
     );
     assert_eq!(
         lines.len(),
-        6,
-        "title + cpu + one grid row (six columns) + 2 decks + rates"
+        7,
+        "title + cpu + one grid row (six columns) + the breathing gap + 2 decks + rates"
     );
     let title = lines[0].text();
     assert!(title.starts_with("zyclanium - oQs"), "{title:?}");
@@ -80,21 +80,29 @@ fn cosmic_wears_the_deck() {
         120,
         "the grid ends flush with the right edge"
     );
-    let mem = lines[3].text();
+    // The breathing gap (night-cybermaster-5): one blank row parts
+    // the grid from the decks on a screen with room.
+    assert!(
+        lines[3].text().is_empty(),
+        "the gap row: {:?}",
+        lines[3].text()
+    );
+    assert_eq!(lines[3].width(), 0, "the gap carries no cells");
+    let mem = lines[4].text();
     assert!(mem.starts_with("Mem  ["), "{mem:?}");
     assert!(
         mem.contains("] 2.3GB/4.0GB free 1.7GB  41%"),
         "the SI pair, the free remainder, the share: {mem:?}"
     );
     assert_eq!(text_width(&mem), 120, "the bar takes the row's slack");
-    let swp = lines[4].text();
+    let swp = lines[5].text();
     assert!(swp.starts_with("Swap ["), "{swp:?}");
     assert!(
         swp.contains("500.0MB/4.0GB free 3.5GB  12% zram"),
         "the swap deck names its backing kind: {swp:?}"
     );
     assert_eq!(text_width(&swp), 120, "flush too");
-    let rates = lines[5].text();
+    let rates = lines[6].text();
     assert!(
         rates.contains("pg 3/s · io 3.4MB/s · loss drop=0 evict=0 overflow=0"),
         "{rates:?}"
@@ -115,10 +123,10 @@ fn cosmic_precision_carries_the_exact_counters() {
     let grid = lines[2].text();
     assert!(grid.contains("  0["), "{grid:?}");
     assert!(grid.contains("]  50.0%"), "{grid:?}");
-    let mem = lines[3].text();
+    let mem = lines[4].text();
     assert!(mem.contains("2.3GB/4.0GB"), "{mem:?}");
     assert!(mem.ends_with(" 41.0%"), "the one-decimal share: {mem:?}");
-    let rates = lines[5].text();
+    let rates = lines[6].text();
     assert!(rates.contains("pg 3 pages/s"), "{rates:?}");
     assert!(rates.contains("io 3.4MB/s"), "the SI byte rate: {rates:?}");
 }
@@ -133,7 +141,7 @@ fn cosmic_dashes_a_host_without_swap() {
     h.swap_bytes = Some((0, 0));
     for precision in [false, true] {
         let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 160, TALL, &st(), precision);
-        let swp = lines[4].text();
+        let swp = lines[5].text();
         assert_eq!(swp, "Swap -", "the honest dash: {swp:?}");
         assert!(!swp.contains("0B"), "no fabricated 0B/0B: {swp:?}");
     }
@@ -148,35 +156,35 @@ fn cosmic_deck_drops_kinds_then_free_then_shrinks_by_width() {
     h.swap_kinds = vec![SwapKind::Zram, SwapKind::Partition];
     let wide = cosmic("zyclanium", &h, &ticks(), 1.0, 120, TALL, &st(), false);
     assert!(
-        wide[4].text().contains(" free 3.5GB  12% zram+partition"),
+        wide[5].text().contains(" free 3.5GB  12% zram+partition"),
         "{:?}",
-        wide[4].text()
+        wide[5].text()
     );
     // 60 columns: the bar at its floor still carries both pieces.
     let floored = cosmic("zyclanium", &h, &ticks(), 1.0, 60, TALL, &st(), false);
     assert!(
-        floored[4].text().contains("zram+partition"),
+        floored[5].text().contains("zram+partition"),
         "{:?}",
-        floored[4].text()
+        floored[5].text()
     );
     assert!(
-        floored[4].text().contains(" free 3.5GB"),
+        floored[5].text().contains(" free 3.5GB"),
         "{:?}",
-        floored[4].text()
+        floored[5].text()
     );
     let kinds_dropped = cosmic("zyclanium", &h, &ticks(), 1.0, 50, TALL, &st(), false);
-    let swp = kinds_dropped[4].text();
+    let swp = kinds_dropped[5].text();
     assert!(!swp.contains("zram"), "the kinds drop first: {swp:?}");
     assert!(swp.contains(" free 3.5GB  12%"), "{swp:?}");
     let free_dropped = cosmic("zyclanium", &h, &ticks(), 1.0, 40, TALL, &st(), false);
-    let swp = free_dropped[4].text();
+    let swp = free_dropped[5].text();
     assert!(
         !swp.contains(" free "),
         "the free remainder drops next: {swp:?}"
     );
     assert!(swp.contains("500.0MB/4.0GB  12%"), "{swp:?}");
     let bare = cosmic("zyclanium", &h, &ticks(), 1.0, 30, TALL, &st(), false);
-    let swp = bare[4].text();
+    let swp = bare[5].text();
     assert!(
         !swp.contains('['),
         "the narrowest honest shape: the bare pair: {swp:?}"
@@ -218,6 +226,14 @@ fn cosmic_grid_fills_the_width_at_every_size() {
     // Sixteen cores across the resize matrix: every full grid row
     // ends on the right edge, nothing overflows.
     h.per_core = sixteen();
+    // The same sixteen on a short terminal: the room cannot carry
+    // sixteen rows, the summary answers, honestly.
+    let short = cosmic("zyclanium", &h, &ticks(), 1.0, 24, 20, &st(), false);
+    assert!(
+        short[2].text().starts_with("threads 16 hot 90% "),
+        "{:?}",
+        short[2].text()
+    );
     for cols in [24usize, 36, 54, 72, 80, 100, 120, 160, 200, 300] {
         let lines = cosmic("zyclanium", &h, &ticks(), 1.0, cols, TALL, &st(), false);
         let first = lines[2].text();
@@ -236,9 +252,10 @@ fn cosmic_grid_fills_the_width_at_every_size() {
                 "{cols}: the first grid row is flush right"
             );
         } else {
-            // One column of sixteen rows busts the row cap: the
-            // summary answers, honestly.
-            assert!(first.starts_with("threads 16"), "{cols}: {first:?}");
+            // One column of sixteen rows: on a tall terminal the
+            // adaptive height law affords all sixteen (no hardcoded
+            // cap - night-cybermaster-5); the grid rides.
+            assert!(first.starts_with("  0["), "{cols}: {first:?}");
         }
         for line in &lines {
             assert!(line.width() <= cols, "{cols}: {:?}", line.text());
@@ -257,14 +274,14 @@ fn cosmic_folds_the_grid_on_a_short_terminal() {
     let tall = cosmic("zyclanium", &h, &ticks(), 1.0, 80, TALL, &st(), false);
     assert_eq!(
         tall.len(),
-        9,
-        "title + cpu + four grid rows + 2 decks + rates"
+        10,
+        "title + cpu + four grid rows + the breathing gap + 2 decks + rates"
     );
     let short = cosmic("zyclanium", &h, &ticks(), 1.0, 80, 12, &st(), false);
     assert_eq!(
         short.len(),
-        6,
-        "title + cpu + the summary + 2 decks + rates"
+        7,
+        "title + cpu + the summary + the gap (three spare rows afford it) + 2 decks + rates"
     );
     let summary = short[2].text();
     assert!(summary.starts_with("threads 16 hot 90% "), "{summary:?}");
@@ -285,24 +302,45 @@ fn cosmic_folds_the_grid_on_a_short_terminal() {
 fn cosmic_first_sample_dashes_the_grid() {
     let lines = cosmic("zyclanium", &host(), &ticks(), 1.0, 120, TALL, &st(), false);
     assert_eq!(lines[2].text(), "threads -", "the honest dash");
-    assert!(lines[3].text().starts_with("Mem  ["), "the deck rides");
-    assert_eq!(lines.len(), 6, "title + cpu + the dash + 2 decks + rates");
+    assert!(
+        lines[4].text().starts_with("Mem  ["),
+        "the deck rides past the gap"
+    );
+    assert_eq!(
+        lines.len(),
+        7,
+        "title + cpu + the dash + the gap + 2 decks + rates"
+    );
 }
 
-/// Past the row cap (33 threads at 80 columns) the grid collapses
-/// to the count, the hottest, the average micro-bar.
+/// The grid sizes itself to the terminal (night-cybermaster-5, the
+/// owner's adaptive law - no hardcoded row cap): 33 threads at 80
+/// columns need nine rows; a tall terminal paints all nine, a short
+/// one folds them to the count, the hottest, the average micro-bar.
 #[test]
-fn cosmic_collapses_the_huge_thread_counts() {
+fn cosmic_sizes_the_grid_to_the_terminal() {
     let mut h = host();
     h.cores = 33;
     h.per_core = vec![50.0; 33];
-    let lines = cosmic("zyclanium", &h, &ticks(), 1.0, 80, TALL, &st(), false);
+    let tall = cosmic("zyclanium", &h, &ticks(), 1.0, 80, TALL, &st(), false);
     assert_eq!(
-        lines.len(),
-        6,
-        "title + cpu + the summary + 2 decks + rates"
+        tall.len(),
+        15,
+        "title + cpu + nine grid rows + the breathing gap + 2 decks + rates"
     );
-    let summary = lines[2].text();
+    assert!(tall[2].text().starts_with("  0["), "{:?}", tall[2].text());
+    // Column-major: the last row opens on thread 8; thread 32 (the
+    // last) rides the fourth column of row five.
+    assert!(tall[10].text().starts_with("  8["), "{:?}", tall[10].text());
+    assert!(tall[7].text().contains(" 32["), "{:?}", tall[7].text());
+    assert!(tall[11].text().is_empty(), "the gap: {:?}", tall[11].text());
+    let short = cosmic("zyclanium", &h, &ticks(), 1.0, 80, 14, &st(), false);
+    assert_eq!(
+        short.len(),
+        7,
+        "title + cpu + the summary + the gap + 2 decks + rates"
+    );
+    let summary = short[2].text();
     assert!(summary.starts_with("threads 33 hot 50% "), "{summary:?}");
     assert!(summary.contains('\u{25b0}'), "the micro-bar rides");
     assert!(summary.contains('\u{25b1}'));
@@ -329,18 +367,18 @@ fn cosmic_moves_the_uptime_by_width() {
     let h = host();
     let title_row = cosmic("zyclanium", &h, &ticks(), 1.0, 120, TALL, &st(), false);
     assert!(title_row[0].text().contains("up 2 days, 07:36:34"));
-    assert!(!title_row[5].text().contains("up "));
-    assert_eq!(title_row.len(), 6);
+    assert!(!title_row[6].text().contains("up "));
+    assert_eq!(title_row.len(), 7);
     // 28 columns: the title cannot carry the uptime whole (9 + 19
     // + 2), so it stacks on its own line under the rates.
     let stacked = cosmic("zyclanium", &h, &ticks(), 1.0, 28, TALL, &st(), false);
     assert!(!stacked[0].text().contains("up "));
-    assert!(!stacked[5].text().contains("up "));
-    assert_eq!(stacked.len(), 7);
+    assert!(!stacked[6].text().contains("up "));
+    assert_eq!(stacked.len(), 8);
     assert!(
-        stacked[6].text().contains("up 2 days, 07:36:34"),
+        stacked[7].text().contains("up 2 days, 07:36:34"),
         "{:?}",
-        stacked[6].text()
+        stacked[7].text()
     );
     for line in &stacked {
         assert!(line.width() <= 28, "{:?}", line.text());

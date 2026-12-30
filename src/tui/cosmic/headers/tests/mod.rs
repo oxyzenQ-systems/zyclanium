@@ -114,7 +114,7 @@ fn precision_rates_name_the_tick_window() {
 
     let h = host();
     let lines = cosmic("zyclanium", &h, &ticks(), 3.0, 160, 40, &st(), true);
-    let rates = lines[5].text();
+    let rates = lines[6].text();
     assert!(rates.contains("pg 3 pages/3s"), "{rates:?}");
     assert!(rates.contains("io 3.4MB/3s"), "{rates:?}");
 }

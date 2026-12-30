@@ -31,10 +31,15 @@
 //! never truncated to squeeze beside another. Under 24 columns
 //! the deck degrades to the shared compact metric line.
 //!
-//! The height law: the grid folds to the one-line summary (the
-//! count, the hottest, the average) when the terminal is too
-//! short for its rows or past eight core rows, and drops out
-//! entirely when even that row would starve the tree. The
+//! The height law (adaptive, nothing hardcoded -
+//! night-cybermaster-5): the grid takes every row the terminal
+//! can spare for it and folds to the one-line summary (the count,
+//! the hottest, the average) only when the terminal is too short
+//! for its rows, and drops out entirely when even that row would
+//! starve the tree. A blank breathing row parts the grid from the
+//! decks whenever the height affords one spare row beyond the
+//! tree's reserve - the sections never stand glued together on a
+//! screen that has room (the owner's masterclass gap). The
 //! terminal floor itself (the floating "ups the screen, too
 //! small" notice) is the session's law (tui::overlay).
 
@@ -50,8 +55,6 @@ use crate::util::fmt_si_bytes;
 const CORE_GAUGE: usize = 6;
 /// One thread cell: " 12" + "[" + gauge + "] " + "  10%" = 18 cells.
 const CORE_CELL: usize = 18;
-/// The most thread rows the grid paints before collapsing.
-const CORE_ROWS_MAX: usize = 8;
 /// The most pipes the width law adds to a gauge.
 const GAUGE_EXT_MAX: usize = 24;
 /// The deck bars' width floor.
@@ -103,7 +106,16 @@ pub(super) fn cosmic(
     let (title_row, uptime_anchored) = title_line(title, &uptime, cols, st);
     let mut lines = vec![title_row];
     cpu_line(host, cols, st, precision, &mut lines);
-    lines.extend(thread_grid(host, cols, rows, st, precision));
+    let room = rows.saturating_sub(HEIGHT_FIXED);
+    let grid = thread_grid(host, cols, room, st, precision);
+    // The breathing row: a spare row beyond the grid and the tree's
+    // reserve parts the thread grid from the decks. Absent only on a
+    // screen where that row would starve the tree.
+    let gap = room > grid.len();
+    lines.extend(grid);
+    if gap {
+        lines.push(Line::new());
+    }
     deck_line(
         host.mem_pct,
         host.mem_bytes,
@@ -268,12 +280,13 @@ fn cpu_line(host: &HostStats, cols: usize, st: &Styles, precision: bool, lines: 
 /// The per-thread gauge grid, column-major (thread i at column
 /// i / rows, row i % rows): as many columns as the width carries
 /// (never more than the thread count), so the rows stay few. The
-/// height law folds it to the summary; the honest dash answers
-/// before the first interval.
+/// height law folds it to the summary when `room` (the rows the
+/// terminal spares past the deck's fixed rows) cannot carry it;
+/// the honest dash answers before the first interval.
 fn thread_grid(
     host: &HostStats,
     cols: usize,
-    rows: usize,
+    room: usize,
     st: &Styles,
     precision: bool,
 ) -> Vec<Line> {
@@ -288,8 +301,9 @@ fn thread_grid(
     // No empty trailing column: sixteen threads over five columns
     // need four rows, and four rows need only four columns.
     let columns = cores.len().div_ceil(wanted);
-    let room = rows.saturating_sub(HEIGHT_FIXED);
-    if wanted > CORE_ROWS_MAX || wanted > room {
+    // The height law alone decides: the grid folds only when the
+    // terminal cannot spare its rows (the tree keeps its reserve).
+    if wanted > room {
         return if room >= 1 {
             vec![collapsed_thread_summary(cores, &host.per_core_burst, st).truncate_cells(cols)]
         } else {

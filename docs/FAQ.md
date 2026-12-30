@@ -120,6 +120,16 @@ and page-alloc per cgroup, never per process, and a sort key
 without a per-process truth behind it would be a fabricated
 metric.
 
+**Why is there an empty row between the thread grid and the
+memory deck?**
+It is the breathing gap: the sections of the oQs-cosmic deck never
+stand glued together on a screen that has the row to spare, and
+the gap yields only on a terminal where it would push a process
+row off the tree. The thread grid sizes itself the same way - as
+many rows as the terminal can spare, never a hardcoded cap - so a
+tall screen shows every thread and a short one folds the grid to
+the one-line summary.
+
 ## Verifying a release
 
 ### Q: how do I prove the binary is authentic?

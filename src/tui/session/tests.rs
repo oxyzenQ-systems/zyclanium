@@ -541,19 +541,24 @@ fn the_cosmic_deck_rides_the_loop_in_the_owners_order() {
         "the grid's honest dash"
     );
     assert!(
-        grid.painted_row(3).starts_with("Mem -"),
-        "{}",
+        grid.painted_row(3).trim_end().is_empty(),
+        "the breathing gap parts the grid from the decks: {:?}",
         grid.painted_row(3)
     );
     assert!(
-        grid.painted_row(4).starts_with("Swap -"),
+        grid.painted_row(4).starts_with("Mem -"),
         "{}",
         grid.painted_row(4)
     );
     assert!(
-        grid.painted_row(5).contains("pg "),
+        grid.painted_row(5).starts_with("Swap -"),
         "{}",
         grid.painted_row(5)
+    );
+    assert!(
+        grid.painted_row(6).contains("pg "),
+        "{}",
+        grid.painted_row(6)
     );
 }
 

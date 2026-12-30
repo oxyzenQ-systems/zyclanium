@@ -26,9 +26,9 @@ use crate::error::Result;
 pub fn sig(cli: &Cli) -> Result<i32> {
     let matrix = crate::info::signature::collect_with(cli.expect_b3.as_deref());
     if cli.print_json {
-        println!("{}", crate::info::signature::matrix_json(&matrix));
+        crate::outln!("{}", crate::info::signature::matrix_json(&matrix));
     } else {
-        println!("{}", crate::info::signature::matrix_report(&matrix));
+        crate::outln!("{}", crate::info::signature::matrix_report(&matrix));
     }
     // The exit law rides its named predicate: only the authentic
     // class exits 0, and the report above already named the class.

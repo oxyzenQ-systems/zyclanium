@@ -158,7 +158,7 @@ pub fn list(cli: &Cli) -> Result<i32> {
                 }
             })
             .collect();
-        println!(
+        crate::outln!(
             "{}",
             crate::json::envelope(
                 "cgroups",
@@ -171,9 +171,9 @@ pub fn list(cli: &Cli) -> Result<i32> {
             .render()
         );
     } else {
-        println!("ID                 PROCS  PATH");
+        crate::outln!("ID                 PROCS  PATH");
         for c in &rows {
-            println!("{:<19} {:<6} {}", c.id, c.procs, c.path);
+            crate::outln!("{:<19} {:<6} {}", c.id, c.procs, c.path);
         }
     }
     // The verbose trace rides stderr only: stdout stays the table

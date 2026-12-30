@@ -78,9 +78,11 @@ Every user-facing surface speaks the same five semantic tiers
 | calm grey | `139,139,139` | help synopses, option spellings, the grammar tier, subordinate report prose |
 
 All styled output degrades to plain text when piped, and every
-user-facing print rides the broken-pipe-safe `println_safe`
-primitive (`src/output/mod.rs`), so `zyclanium --help | head -2`
-truncates cleanly instead of panicking with exit 101.
+user-facing print rides the broken-pipe-safe `outln!` macro
+(`src/output/mod.rs`, the `println_safe` write under it), so
+`zyclanium --help | head -2`, `zyclanium status | head -1` or a
+witness row's `grep -q` truncates cleanly instead of panicking
+with exit 101 (the built-binary battery pins it).
 
 Exit-code contract: usage errors exit 2, runtime failures exit 1,
 success exits 0 (USAGE.md holds the full table).

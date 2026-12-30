@@ -18,9 +18,9 @@ pub fn status(cli: &Cli) -> Result<i32> {
     if state == PinState::Empty {
         if cli.print_json {
             let json = crate::json::status_json_detached();
-            println!("{json}");
+            crate::outln!("{json}");
         } else {
-            println!(
+            crate::outln!(
                 "oQs-ZADC: detached (no pins under {})",
                 crate::ebpf::PIN_DIR
             );
@@ -33,9 +33,9 @@ pub fn status(cli: &Cli) -> Result<i32> {
     // filesystem-only and works everywhere).
     if crate::ebpf::lane() == crate::ebpf::Lane::Dormant {
         if cli.print_json {
-            println!("{}", crate::json::status_json_detached());
+            crate::outln!("{}", crate::json::status_json_detached());
         } else {
-            println!(
+            crate::outln!(
                 "oQs-ZADC: pins present under {} but this is a dormant build; \
                  counters need the eBPF lane",
                 crate::ebpf::PIN_DIR
@@ -78,9 +78,9 @@ pub fn status(cli: &Cli) -> Result<i32> {
             block_overflow,
             overflow_total,
         );
-        println!("{json}");
+        crate::outln!("{json}");
     } else {
-        println!("oQs-ZADC: attached (pins under {})", crate::ebpf::PIN_DIR);
+        crate::outln!("oQs-ZADC: attached (pins under {})", crate::ebpf::PIN_DIR);
         // The ZX11 resolution report: what THIS machine's maps were
         // sized to. Re-resolved live (pure math, no kernel state);
         // a machine whose nproc cannot fit the budget is named
@@ -88,37 +88,37 @@ pub fn status(cli: &Cli) -> Result<i32> {
         match crate::ebpf::sizing::effective_cpus().and_then(|c| {
             crate::ebpf::sizing::resolve_for_host(c, crate::ebpf::sizing::read_mem_total())
         }) {
-            Ok(r) => println!("{}", r.report_line()),
-            Err(e) => println!("maps: sizing refuses on this machine: {e}"),
+            Ok(r) => crate::outln!("{}", r.report_line()),
+            Err(e) => crate::outln!("maps: sizing refuses on this machine: {e}"),
         }
-        println!("events: offered={offered} submitted={submitted} dropped={dropped}");
-        println!("runtime: offers={rt_offers} overflow={rt_overflow}");
-        println!("wait: offers={wait_offers} overflow={wait_overflow}");
+        crate::outln!("events: offered={offered} submitted={submitted} dropped={dropped}");
+        crate::outln!("runtime: offers={rt_offers} overflow={rt_overflow}");
+        crate::outln!("wait: offers={wait_offers} overflow={wait_overflow}");
         // The WAIT gate's verdict, loudly (the knob is the only
         // runtime-tunable of the family: runtime itself is emitted
         // unconditionally).
-        println!("schedstats: {}", crate::tui::stats::read_knob().verdict());
-        println!("page: offers={page_offers} overflow={page_overflow}");
-        println!("block: offers={block_offers} overflow={block_overflow}");
+        crate::outln!("schedstats: {}", crate::tui::stats::read_knob().verdict());
+        crate::outln!("page: offers={page_offers} overflow={page_overflow}");
+        crate::outln!("block: offers={block_offers} overflow={block_overflow}");
         // The complete loss certificate (ZX10): one line, all
         // three blindness classes. `evict` is the reader-session
         // detection's lower bound (status cannot see the running
         // reader's session count - the default run's footer and
         // --print-json carry the live number; here it is the map
         // evidence: 0 until a reader reports otherwise).
-        println!(
+        crate::outln!(
             "loss: drop={dropped} evict=<reader-session> overflow={overflow_total} (evict is the running reader's lower-bound count; the tick footer reports it live)"
         );
         if dropped > 0 {
-            println!(
+            crate::outln!(
                 "loss certificate: {dropped} events were dropped (the reader lagged the kernel); \
                  counts are exact, coverage is not"
             );
         } else {
-            println!("loss certificate: no drops");
+            crate::outln!("loss certificate: no drops");
         }
         if !invariant {
-            println!(
+            crate::outln!(
                 "WARNING: offered != submitted + dropped - the counters disagree; report this"
             );
         }

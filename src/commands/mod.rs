@@ -61,7 +61,7 @@ pub fn dispatch(cli: &Cli) -> Result<i32> {
         #[cfg(feature = "ebpf")]
         Some(Command::Attach) => {
             let summary = crate::ebpf::loader::attach(cli.verbose)?;
-            println!("{summary}");
+            crate::outln!("{summary}");
             Ok(0)
         }
         #[cfg(not(feature = "ebpf"))]
@@ -75,7 +75,7 @@ pub fn dispatch(cli: &Cli) -> Result<i32> {
         #[cfg(feature = "ebpf")]
         Some(Command::Detach) => {
             let summary = crate::ebpf::loader::detach(cli.verbose)?;
-            println!("{summary}");
+            crate::outln!("{summary}");
             Ok(0)
         }
         #[cfg(not(feature = "ebpf"))]

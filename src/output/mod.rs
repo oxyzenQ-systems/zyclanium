@@ -228,6 +228,20 @@ pub(crate) fn println_safe(line: &str) {
     let _ = out.flush();
 }
 
+/// The report println - ONE spelling for every shipped surface
+/// (night-cybermaster-3): it formats like `println!` and writes
+/// through [`println_safe`], so a reader that leaves early (a
+/// witness row's `grep -q`, `zyclanium status | head -1`) cuts the
+/// report at the pipe boundary. The raw `println!` still panics on
+/// that closed pipe with exit 101, which is exactly how the
+/// kernel-witness lane caught the status report.
+#[macro_export]
+macro_rules! outln {
+    ($($arg:tt)*) => {
+        $crate::output::println_safe(&format!($($arg)*))
+    };
+}
+
 /// The report banner: the family's one title-line shape, the
 /// `━━━ <title> ━━━` in bold purple. Every report surface opens
 /// with this exact frame - doctor, sig, every future report - so the

@@ -77,7 +77,7 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
     // wants data, not a viewport).
     if print_json {
         let tick = aggregator.tick()?;
-        println!("{}", crate::json::snapshot_json(&tick, realtime * 1000));
+        crate::outln!("{}", crate::json::snapshot_json(&tick, realtime * 1000));
         return Ok(0);
     }
     let interactive = std::io::IsTerminal::is_terminal(&std::io::stdout());
@@ -188,13 +188,14 @@ fn run_inner(verbose: bool, print_json: bool, realtime: u64, cli: &crate::cli::C
                 out.push('\n');
                 out
             };
-            print!("{table}");
-            println!("{}", crate::ebpf::runtime::render_footer(&tick));
-            println!(
+            // The table ends with its own newline; the footer follows
+            // on the next line, in one write.
+            crate::outln!("{table}{}", crate::ebpf::runtime::render_footer(&tick));
+            crate::outln!(
                 "{}",
                 crate::ebpf::runtime::render_pages(&tick.pages, interval_ms)
             );
-            println!(
+            crate::outln!(
                 "{}",
                 crate::ebpf::page::render_block(&tick.block, interval_ms)
             );
@@ -230,9 +231,12 @@ fn render_lifecycle(events: &[crate::ebpf::event::TaskEvent]) {
             k if k == task_kinds::EXIT => "exit",
             _ => "exec",
         };
-        println!(
+        crate::outln!(
             "{label}: {:<9} {:<9} {:<17} {}",
-            record.tgid, record.pid, record.cgroup_id, comm
+            record.tgid,
+            record.pid,
+            record.cgroup_id,
+            comm
         );
     }
 }

@@ -83,7 +83,7 @@ pub fn check_update(cli: &Cli) -> Result<i32> {
         Verdict::UpdateAvailable { latest } => ("update_available", latest),
     };
     if cli.print_json {
-        println!(
+        crate::outln!(
             "{}",
             crate::json::envelope(
                 "check_update",

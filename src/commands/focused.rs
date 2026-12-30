@@ -212,7 +212,7 @@ pub(crate) fn snapshot_tree_pub(
 pub fn show_process(pid: u32, depth: u8, print_json: bool) -> Result<i32> {
     let tree = process_tree(pid)?;
     if print_json {
-        println!("{}", crate::json::show_process_json(pid, depth, &tree));
+        crate::outln!("{}", crate::json::show_process_json(pid, depth, &tree));
         return Ok(0);
     }
     render_focused(tree, depth, &format!("process {pid}"))
@@ -247,7 +247,7 @@ fn process_tree(pid: u32) -> Result<TreeNode> {
 pub fn show_cgroup(cgroup_id: u64, depth: u8, print_json: bool) -> Result<i32> {
     let root = cgroup_members(cgroup_id)?;
     if print_json {
-        println!(
+        crate::outln!(
             "{}",
             crate::json::show_cgroup_json(cgroup_id, depth, attribution(&root), &root.children)
         );
@@ -319,7 +319,7 @@ fn cgroup_members(cgroup_id: u64) -> Result<TreeNode> {
 /// non-interactive pass - the default command's event loop owns
 /// the interactive viewport).
 fn render_focused(tree: TreeNode, depth: u8, title: &str) -> Result<i32> {
-    println!("zyclanium: focused view - {title} (depth {depth})");
+    crate::outln!("zyclanium: focused view - {title} (depth {depth})");
     let (rows, cols) = term_size();
     let mut grid = DiffGrid::new(rows, cols);
     // The body paints under the title row (the title owns row 0).
@@ -347,7 +347,7 @@ fn render_focused(tree: TreeNode, depth: u8, title: &str) -> Result<i32> {
     grid.put_str(0, 0, &format!("{title} (depth {depth})"), 0);
     let out = grid.flush();
     if out.is_empty() {
-        println!("(no rows in the focused viewport)");
+        crate::outln!("(no rows in the focused viewport)");
     } else {
         // Emit as plain lines for the non-interactive pass: the
         // grid's painted rows, not the jump stream (a pipe is not
@@ -356,7 +356,7 @@ fn render_focused(tree: TreeNode, depth: u8, title: &str) -> Result<i32> {
             let line = grid.painted_row(r);
             let t = line.trim_end();
             if !t.is_empty() {
-                println!("{t}");
+                crate::outln!("{t}");
             }
         }
     }

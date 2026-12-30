@@ -378,7 +378,7 @@ pub fn doctor(cli: &Cli) -> Result<i32> {
     let report = report();
     if cli.print_json {
         let json = crate::json::doctor_json(&report);
-        println!("{json}");
+        crate::outln!("{json}");
     } else {
         for line in report_lines(&report) {
             crate::output::println_safe(&paint(&line));

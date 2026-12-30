@@ -233,12 +233,12 @@ pub fn print_version_report() {
         lines.next().unwrap_or_default(),
         lines.next().unwrap_or_default()
     );
-    println!("{}", crate::output::brand_out(&header));
+    crate::outln!("{}", crate::output::brand_out(&header));
     for line in lines {
         if line.starts_with("Depth-matrix: ") {
-            println!("{}", crate::output::ok_out(line));
+            crate::outln!("{}", crate::output::ok_out(line));
         } else {
-            println!("{line}");
+            crate::outln!("{line}");
         }
     }
 }

@@ -472,3 +472,35 @@ fn has_classic_slot(text: &str) -> bool {
         .any(|slot| text.contains(slot.as_str()))
     })
 }
+
+/// The broken-pipe law on the built binary: a reader that closes
+/// stdout before the report ends (a witness row's `grep -q`, a
+/// `| head -1`) cuts the report at the pipe boundary - the process
+/// keeps its own exit code and never panics with 101. Before
+/// night-cybermaster-3 the status and -V reports still printed
+/// through `println!`, and the kernel-witness lane caught it.
+#[test]
+fn a_closed_stdout_never_turns_a_report_into_a_panic() {
+    for args in [&["--help"][..], &["-V"], &["status"], &["doctor"]] {
+        let mut child = binary()
+            .args(args)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("the binary must be launchable");
+        // The reader leaves at once: the pipe's read end closes
+        // before the first report line lands.
+        drop(child.stdout.take());
+        let out = child.wait_with_output().expect("the binary must answer");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert_ne!(
+            out.status.code(),
+            Some(101),
+            "{args:?}: a panic on a closed pipe: {stderr}"
+        );
+        assert!(
+            !stderr.contains("failed printing to stdout"),
+            "{args:?}: a raw println reached the pipe: {stderr}"
+        );
+    }
+}

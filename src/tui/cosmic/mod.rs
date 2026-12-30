@@ -107,6 +107,7 @@ pub fn footer_line(
     ticks: &TickStats,
     cols: usize,
     st: &Styles,
+    sort_key: super::SortKey,
 ) -> Line {
     let mut line = Line::new();
     line.push_str(
@@ -138,6 +139,13 @@ pub fn footer_line(
     let help = " | h (help)";
     if line.width() + text_width(help) <= cols {
         line.push_str(help, st.dim);
+    }
+    // The sort metric (the s key's cycle) rides behind the help
+    // door: the door is the discovery path and keeps its place;
+    // the metric is the newest optional piece and drops first.
+    let sort = format!(" | sort {}", sort_key.label());
+    if line.width() + text_width(&sort) <= cols {
+        line.push_str(&sort, st.dim);
     }
     // The version line rides the right edge when both halves fit.
     let ver = version_line();
@@ -192,7 +200,7 @@ mod tests {
     fn the_footer_names_the_verdicts_and_the_help_door() {
         let mut h = host();
         h.knob = crate::tui::stats::Knob::Off;
-        let footer = footer_line("oQs", &h, &ticks(), 120, &st()).text();
+        let footer = footer_line("oQs", &h, &ticks(), 120, &st(), crate::tui::SortKey::Cpu).text();
         assert!(footer.contains("drop=0 evict=0 overflow=0"), "{footer:?}");
         assert!(
             footer.contains("schedstats off - WAIT unavailable"),
@@ -204,7 +212,7 @@ mod tests {
             drop: 3,
             ..TickStats::default()
         };
-        let footer = footer_line("oQs", &h, &lossy, 120, &st()).text();
+        let footer = footer_line("oQs", &h, &lossy, 120, &st(), crate::tui::SortKey::Cpu).text();
         assert!(footer.contains("drop=3"), "{footer:?}");
     }
 
@@ -213,7 +221,14 @@ mod tests {
     /// It is DERIVED - a hardcoded line would drift from -V.
     #[test]
     fn the_footer_carries_the_dynamic_version_line() {
-        let footer = footer_line("oQs", &host(), &ticks(), 200, &st());
+        let footer = footer_line(
+            "oQs",
+            &host(),
+            &ticks(),
+            200,
+            &st(),
+            crate::tui::SortKey::Cpu,
+        );
         let text = footer.text();
         assert!(text.contains("by rezky_nightky (oxyzenQ)"), "{text:?}");
         assert!(text.contains(env!("CARGO_PKG_VERSION")), "{text:?}");
@@ -233,7 +248,14 @@ mod tests {
     /// (the verdicts) - the honesty law's own order.
     #[test]
     fn a_narrow_footer_clips_the_version_first() {
-        let footer = footer_line("oQs", &host(), &ticks(), 40, &st());
+        let footer = footer_line(
+            "oQs",
+            &host(),
+            &ticks(),
+            40,
+            &st(),
+            crate::tui::SortKey::Cpu,
+        );
         assert!(footer.width() <= 40);
         let text = footer.text();
         assert!(text.contains("drop=0"), "the cert rides: {text:?}");
@@ -264,7 +286,7 @@ mod tests {
         };
         // 60 columns: the cert and the WAIT verdict both ride,
         // the version is cut.
-        let footer = footer_line("oQs", &h, &lossy, 60, &st);
+        let footer = footer_line("oQs", &h, &lossy, 60, &st, crate::tui::SortKey::Cpu);
         assert!(footer.width() <= 60);
         let text = footer.text();
         assert!(text.contains("drop=3"), "the cert rides: {text:?}");
@@ -305,11 +327,18 @@ mod tests {
         let mut h = host();
         h.knob = crate::tui::stats::Knob::Off;
         let theme = " | theme oQs";
-        let head = footer_line("oQs", &h, &ticks(), 200, &st())
+        let head = footer_line("oQs", &h, &ticks(), 200, &st(), crate::tui::SortKey::Cpu)
             .text()
             .find(" | theme ")
             .expect("the theme rides a wide footer");
-        let just = footer_line("oQs", &h, &ticks(), head + theme.len(), &st());
+        let just = footer_line(
+            "oQs",
+            &h,
+            &ticks(),
+            head + theme.len(),
+            &st(),
+            crate::tui::SortKey::Cpu,
+        );
         assert!(just.width() <= head + theme.len());
         let text = just.text();
         assert!(
@@ -317,7 +346,14 @@ mod tests {
             "the theme rides at its own width: {text:?}"
         );
         assert!(!text.contains("h ("), "the help door drops whole: {text:?}");
-        let under = footer_line("oQs", &h, &ticks(), head + theme.len() - 1, &st());
+        let under = footer_line(
+            "oQs",
+            &h,
+            &ticks(),
+            head + theme.len() - 1,
+            &st(),
+            crate::tui::SortKey::Cpu,
+        );
         let text = under.text();
         assert!(
             !text.contains("theme"),

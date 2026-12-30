@@ -29,6 +29,7 @@
 //! desc, tie PID asc, stable across refreshes because the
 //! comparator is total).
 
+use super::SortKey;
 use super::TuiState;
 use super::line::{Line, fit};
 use super::render::DiffGrid;
@@ -76,20 +77,34 @@ impl TreeNode {
         self.runtime_ns / 1_000_000
     }
 
-    /// The ZX18 law applied recursively: each sibling list sorted
+    /// The ZX18 law applied recursively in its default metric:
     /// CPU% desc, tie runtime desc, tie PID asc - hot bubbles up,
     /// the tree's shape otherwise intact, stable between
     /// refreshes (total order).
     pub fn sort_siblings(&mut self) {
-        self.children.sort_by(|a, b| {
-            b.cpu_pct
-                .partial_cmp(&a.cpu_pct)
-                .unwrap_or(std::cmp::Ordering::Equal)
-                .then(b.runtime_ns.cmp(&a.runtime_ns))
-                .then(a.pid.cmp(&b.pid))
-        });
+        self.sort_siblings_by(SortKey::Cpu);
+    }
+
+    /// The ZX18 law in the session's metric (the `s` key's cycle):
+    /// each sibling list sorted by the metric descending, the ties
+    /// resolved to a total order (PID ascending), the tree's shape
+    /// otherwise intact. An unread RSS sorts below every read one -
+    /// never as a fabricated zero.
+    pub fn sort_siblings_by(&mut self, key: SortKey) {
+        self.children.sort_by(|a, b| compare_nodes(key, a, b));
         for c in self.children.iter_mut() {
-            c.sort_siblings();
+            c.sort_siblings_by(key);
+        }
+    }
+
+    /// The node's standing in the session's metric (the leader
+    /// marker's measure): an unread RSS ranks below every read one.
+    fn rank(&self, key: SortKey) -> f64 {
+        match key {
+            SortKey::Cpu => self.cpu_pct,
+            SortKey::Mem => self.rss_bytes.map_or(f64::NEG_INFINITY, |v| v as f64),
+            SortKey::Time => self.runtime_ns as f64,
+            SortKey::Wait => self.wait_ns as f64,
         }
     }
 
@@ -105,6 +120,30 @@ impl TreeNode {
             .map(|c| c.visible_rows(depth_left - 1))
             .sum::<usize>()
     }
+}
+
+/// The ZX18 comparator per metric: the metric descending, then the
+/// ties to a total order. CPU keeps the law's own tie chain
+/// (runtime, then PID) so the default order is byte-identical to
+/// the law's first form.
+fn compare_nodes(key: SortKey, a: &TreeNode, b: &TreeNode) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let by_metric = match key {
+        SortKey::Cpu => b
+            .cpu_pct
+            .partial_cmp(&a.cpu_pct)
+            .unwrap_or(Ordering::Equal)
+            .then(b.runtime_ns.cmp(&a.runtime_ns)),
+        SortKey::Mem => match (b.rss_bytes, a.rss_bytes) {
+            (Some(y), Some(x)) => y.cmp(&x),
+            (Some(_), None) => Ordering::Greater,
+            (None, Some(_)) => Ordering::Less,
+            (None, None) => Ordering::Equal,
+        },
+        SortKey::Time => b.runtime_ns.cmp(&a.runtime_ns),
+        SortKey::Wait => b.wait_ns.cmp(&a.wait_ns),
+    };
+    by_metric.then(a.pid.cmp(&b.pid))
 }
 
 /// The tree's metric columns (the caller's chosen set).
@@ -221,15 +260,16 @@ pub fn paint_tree(
     }
     let metrics_at = state.cols.saturating_sub(metrics_width(&cols));
 
-    // The selection: the visible window's CPU% leader (tie: the
-    // first walked). Marked only when the leader is actually
-    // busy - a flat screen has no focal point to lie about.
-    let mut leader_cpu = f64::NEG_INFINITY;
+    // The selection: the visible window's leader in the session's
+    // metric (tie: the first walked). Marked only when the leader
+    // actually carries the metric - a flat screen has no focal
+    // point to lie about.
+    let sort = state.sort;
+    let mut leader_rank = f64::NEG_INFINITY;
     let mut leader_pid: Option<u32> = None;
     let mut probe_skipped = 0usize;
     let mut probe_painted = 0usize;
-    walk(root, depth, "", &mut |node, _prefix, depth_lvl| {
-        let _ = depth_lvl;
+    walk(root, depth, "", &mut |node, _prefix, _depth_lvl| {
         if probe_skipped < start {
             probe_skipped += 1;
             return;
@@ -238,12 +278,13 @@ pub fn paint_tree(
             return;
         }
         probe_painted += 1;
-        if node.cpu_pct > leader_cpu {
-            leader_cpu = node.cpu_pct;
+        let rank = node.rank(sort);
+        if rank > leader_rank {
+            leader_rank = rank;
             leader_pid = Some(node.pid);
         }
     });
-    let leader = leader_pid.filter(|_| leader_cpu > 0.0);
+    let leader = leader_pid.filter(|_| leader_rank > 0.0);
 
     // Walk the visible rows, painting those in [start, end).
     let mut painted = 0usize;
@@ -550,6 +591,103 @@ mod tests {
         assert!(
             !grid.painted_row(0).contains('\u{258c}'),
             "no busy leader: no marker"
+        );
+    }
+
+    /// A sibling list whose metrics disagree on every ordering,
+    /// plus one child with nothing read.
+    fn estate() -> TreeNode {
+        let mut hot = TreeNode::leaf(11, "hot", 90.0);
+        hot.runtime_ns = 1_000_000;
+        hot.rss_bytes = Some(1);
+        let mut big = TreeNode::leaf(12, "big", 1.0);
+        big.runtime_ns = 2_000_000;
+        big.rss_bytes = Some(9_000_000);
+        let mut slow = TreeNode::leaf(13, "slow", 5.0);
+        slow.runtime_ns = 3_000_000;
+        slow.wait_ns = 9_000_000;
+        slow.rss_bytes = Some(2_000_000);
+        let mut blind = TreeNode::leaf(14, "blind", 0.0);
+        blind.rss_bytes = None;
+        let mut root = TreeNode::leaf(1, "root", 0.0);
+        root.children = vec![blind, slow, big, hot];
+        root
+    }
+
+    /// The sort law in the other metrics: RSS descending with the
+    /// unread value last, runtime descending, wait descending -
+    /// the ties to a total order.
+    #[test]
+    fn sibling_sort_by_mem_time_and_wait() {
+        let mut tree = estate();
+        tree.sort_siblings_by(SortKey::Mem);
+        let order: Vec<u32> = tree.children.iter().map(|c| c.pid).collect();
+        assert_eq!(
+            order,
+            vec![12, 13, 11, 14],
+            "mem: big, slow, hot, unread last"
+        );
+        tree.sort_siblings_by(SortKey::Time);
+        let order: Vec<u32> = tree.children.iter().map(|c| c.pid).collect();
+        assert_eq!(order, vec![13, 12, 11, 14], "time: the most runtime first");
+        tree.sort_siblings_by(SortKey::Wait);
+        let order: Vec<u32> = tree.children.iter().map(|c| c.pid).collect();
+        assert_eq!(
+            order,
+            vec![13, 11, 12, 14],
+            "wait: the one that waited, then the ties by pid"
+        );
+        // The default metric is the law's first form, byte for byte.
+        tree.sort_siblings_by(SortKey::Cpu);
+        let order: Vec<u32> = tree.children.iter().map(|c| c.pid).collect();
+        assert_eq!(order, vec![11, 13, 12, 14], "cpu: hot, slow, big, idle");
+    }
+
+    /// The leader marker follows the session's metric: under mem
+    /// the biggest row wears it, under time the longest-running one.
+    #[test]
+    fn the_leader_marker_follows_the_sort_metric() {
+        let mut tree = estate();
+        tree.sort_siblings_by(SortKey::Mem);
+        let mut state = TuiState::new(24, 80);
+        state.sort = SortKey::Mem;
+        let mut grid = DiffGrid::new(24, 80);
+        paint_tree(
+            &mut grid,
+            &state,
+            &tree,
+            6,
+            &[TreeCol::Cpu, TreeCol::Rss],
+            &[],
+            0,
+        );
+        let _ = grid.flush();
+        let marked = (0..5)
+            .find(|r| grid.painted_row(*r).starts_with('\u{258c}'))
+            .expect("a row wears the marker");
+        assert!(
+            grid.painted_row(marked).contains("12 big"),
+            "the biggest row leads under mem"
+        );
+        state.sort = SortKey::Time;
+        tree.sort_siblings_by(SortKey::Time);
+        let mut grid = DiffGrid::new(24, 80);
+        paint_tree(
+            &mut grid,
+            &state,
+            &tree,
+            6,
+            &[TreeCol::Cpu, TreeCol::Runtime],
+            &[],
+            0,
+        );
+        let _ = grid.flush();
+        let marked = (0..5)
+            .find(|r| grid.painted_row(*r).starts_with('\u{258c}'))
+            .expect("a row wears the marker");
+        assert!(
+            grid.painted_row(marked).contains("13 slow"),
+            "the longest runtime leads under time"
         );
     }
 }

@@ -107,6 +107,19 @@ guesses a shallower encoding, so a terminal or multiplexer that
 does not render 24-bit color shows its own nearest color - check
 `COLORTERM`, and inside tmux its `terminal-overrides`.
 
+## The interactive viewport
+
+**How do I sort the process tree?**
+Press `s`. The metric cycles cpu, mem, time, wait - the highest
+first - and every framework rides the same law: the tree's sibling
+lists, the table (spaceship), the leader marker, the footer's
+`sort` word. CPU is the default. A value the engine did not read
+(an RSS, a wait) sinks below the measured rows instead of posing
+as a zero. `io` is not a sort metric: the engine counts block-io
+and page-alloc per cgroup, never per process, and a sort key
+without a per-process truth behind it would be a fabricated
+metric.
+
 ## Verifying a release
 
 ### Q: how do I prove the binary is authentic?

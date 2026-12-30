@@ -15,6 +15,7 @@
 //! Unknown values (no cgroup v2 path, schedstats off, no RSS
 //! read) render as `-` - the honesty law, never a fabricated 0.
 
+use super::SortKey;
 use super::TuiState;
 use super::line::Line;
 use super::render::DiffGrid;
@@ -43,11 +44,33 @@ pub struct TableRow {
 /// The ZX18 comparator (shared law): CPU% descending, tie PID
 /// ascending - the stable sibling order.
 pub fn sibling_sort(rows: &mut [TableRow]) {
+    sibling_sort_by(rows, SortKey::Cpu);
+}
+
+/// The ZX18 comparator in the session's metric (the `s` key's
+/// cycle): the metric descending, the ties to a total order (PID
+/// ascending). An unread RSS or an unmeasured wait sorts below the
+/// measured rows - never as a fabricated zero beside real ones.
+pub fn sibling_sort_by(rows: &mut [TableRow], key: SortKey) {
+    use std::cmp::Ordering;
     rows.sort_by(|a, b| {
-        b.cpu_pct
-            .partial_cmp(&a.cpu_pct)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then(a.pid.cmp(&b.pid))
+        let by_metric = match key {
+            SortKey::Cpu => b.cpu_pct.partial_cmp(&a.cpu_pct).unwrap_or(Ordering::Equal),
+            SortKey::Mem => match (b.rss_bytes, a.rss_bytes) {
+                (Some(y), Some(x)) => y.cmp(&x),
+                (Some(_), None) => Ordering::Greater,
+                (None, Some(_)) => Ordering::Less,
+                (None, None) => Ordering::Equal,
+            },
+            SortKey::Time => b.runtime_ms.cmp(&a.runtime_ms),
+            SortKey::Wait => match (b.wait_ms, a.wait_ms) {
+                (Some(y), Some(x)) => y.cmp(&x),
+                (Some(_), None) => Ordering::Greater,
+                (None, Some(_)) => Ordering::Less,
+                (None, None) => Ordering::Equal,
+            },
+        };
+        by_metric.then(a.pid.cmp(&b.pid))
     });
 }
 
@@ -167,22 +190,42 @@ pub fn table_line(row: &TableRow, cols: &[Column], total: usize) -> Line {
     line
 }
 
-/// The column header as a full-width line.
-pub fn header_line(cols: &[Column], total: usize) -> Line {
+/// The column header as a full-width line; the title of the
+/// column the session sorts by wears the accent style (the sort
+/// marker - the tree view has no title row, the footer names the
+/// metric there).
+pub fn header_line(cols: &[Column], total: usize, sort: SortKey, accent_style: u8) -> Line {
     let mut line = Line::new();
     let mut at = 0usize;
     for col in cols {
+        let style = if column_sort(col.title) == Some(sort) {
+            accent_style
+        } else {
+            0
+        };
         if col.width == 0 {
             let rest = total.saturating_sub(at);
             if rest > 0 {
-                line.set_column(at, col.title, rest, false, 0);
+                line.set_column(at, col.title, rest, false, style);
             }
             break;
         }
-        line.set_column(at, col.title, col.width, col.right, 0);
+        line.set_column(at, col.title, col.width, col.right, style);
         at += col.width + 1;
     }
     line
+}
+
+/// The sort metric a column title carries (None: the column is not
+/// a metric - PID, CGROUP, STATE).
+fn column_sort(title: &str) -> Option<SortKey> {
+    match title {
+        "CPU%" => Some(SortKey::Cpu),
+        "RSS" => Some(SortKey::Mem),
+        "RUNTIME(ms)" => Some(SortKey::Time),
+        "WAIT(ms)" => Some(SortKey::Wait),
+        _ => None,
+    }
 }
 
 /// Paint the table view into the grid: the column header on the
@@ -191,14 +234,14 @@ pub fn header_line(cols: &[Column], total: usize) -> Line {
 /// the body minus the table's OWN header line and the frame's
 /// reserved footer row - the last data row never lands on the
 /// footer (night-cosmic-engine). The caller flushes.
-pub fn paint_table(grid: &mut DiffGrid, state: &TuiState, rows: &[TableRow]) {
+pub fn paint_table(grid: &mut DiffGrid, state: &TuiState, rows: &[TableRow], accent_style: u8) {
     let cols = columns_for(state.cols);
     let data_budget = state.rows.saturating_sub(2);
     let max_start = rows.len().saturating_sub(data_budget);
     let start = state.scroll.min(max_start);
     let end = (start + data_budget).min(rows.len());
 
-    let mut header = header_line(&cols, state.cols);
+    let mut header = header_line(&cols, state.cols, state.sort, accent_style);
     header.pad_to(state.cols, 0);
     grid.put_line(state.row_base, state.col_base, &header);
     for (i, row) in rows[start..end].iter().enumerate() {
@@ -233,7 +276,7 @@ mod tests {
     fn top_n_is_the_viewport_height() {
         let rows: Vec<TableRow> = (0..500).map(|i| row(i, 1.0)).collect();
         let mut grid = DiffGrid::new(24, 80);
-        paint_table(&mut grid, &TuiState::new(24, 80), &rows);
+        paint_table(&mut grid, &TuiState::new(24, 80), &rows, 0);
         let _ = grid.flush();
         // 22 data rows painted: grid rows 1..=22 carry pids 0..=21.
         assert!(grid.painted_row(1).contains("0"), "pid 0 on data row 1");
@@ -247,7 +290,7 @@ mod tests {
         );
 
         let mut grid = DiffGrid::new(100, 300);
-        paint_table(&mut grid, &TuiState::new(100, 300), &rows);
+        paint_table(&mut grid, &TuiState::new(100, 300), &rows, 0);
         let _ = grid.flush();
         assert!(
             grid.painted_row(98).contains("97"),
@@ -276,7 +319,7 @@ mod tests {
         let mut state = TuiState::new(24, 80);
         state.scroll = 90; // clamps to 78 (100 rows - 22 budget)
         let mut grid = DiffGrid::new(24, 80);
-        paint_table(&mut grid, &state, &rows);
+        paint_table(&mut grid, &state, &rows, 0);
         let _ = grid.flush();
         assert!(
             grid.painted_row(22).contains("99"),
@@ -373,5 +416,56 @@ mod tests {
             text.contains(" - "),
             "cgroup, wait, rss and state dash out: {text:?}"
         );
+    }
+
+    /// The sort law in the other metrics on the table: RSS with the
+    /// unread value last, runtime, wait with the unmeasured last.
+    #[test]
+    fn sibling_sort_by_mem_time_and_wait() {
+        let r = |pid: u32, cpu: f64, ms: u64, wait: Option<u64>, rss: Option<u64>| TableRow {
+            pid,
+            cgroup: String::new(),
+            cpu_pct: cpu,
+            runtime_ms: ms,
+            wait_ms: wait,
+            rss_bytes: rss,
+            state: 'S',
+            name: "p".into(),
+        };
+        let mut rows = vec![
+            r(1, 9.0, 1, Some(1), Some(1)),
+            r(2, 1.0, 2, None, None),
+            r(3, 5.0, 3, Some(9), Some(9)),
+        ];
+        let pids = |rows: &[TableRow]| rows.iter().map(|r| r.pid).collect::<Vec<u32>>();
+        sibling_sort_by(&mut rows, SortKey::Mem);
+        assert_eq!(pids(&rows), vec![3, 1, 2], "mem, unread last");
+        sibling_sort_by(&mut rows, SortKey::Time);
+        assert_eq!(pids(&rows), vec![3, 2, 1], "runtime descending");
+        sibling_sort_by(&mut rows, SortKey::Wait);
+        assert_eq!(pids(&rows), vec![3, 1, 2], "wait, unmeasured last");
+    }
+
+    /// The sorted column's title wears the accent; every other
+    /// title stays plain.
+    #[test]
+    fn the_sorted_column_title_wears_the_accent() {
+        let cols = columns_for(120);
+        let line = header_line(&cols, 120, SortKey::Mem, 7);
+        let accented: String = line
+            .cells()
+            .iter()
+            .filter(|(_, style)| *style == 7)
+            .map(|(ch, _)| *ch)
+            .collect();
+        assert_eq!(accented, "RSS", "only the RSS title is accented");
+        let line = header_line(&cols, 120, SortKey::Time, 7);
+        let accented: String = line
+            .cells()
+            .iter()
+            .filter(|(_, style)| *style == 7)
+            .map(|(ch, _)| *ch)
+            .collect();
+        assert_eq!(accented, "RUNTIME(ms)", "time marks the runtime column");
     }
 }

@@ -26,10 +26,11 @@ use crate::tui::cosmic::Styles;
 
 /// The overlay's content rows: (keys column, description). The
 /// MVP key law's own reference.
-const ROWS: [(&str, &str); 6] = [
+const ROWS: [(&str, &str); 7] = [
     ("q", "quit"),
     ("t", "cycle theme colors"),
     ("f", "cycle framework"),
+    ("s", "sort: cpu, mem, time, wait"),
     ("up / down", "scroll the process tree"),
     ("h", "toggle this help"),
     ("c", "close this help"),

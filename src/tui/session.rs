@@ -22,17 +22,28 @@
 //!     drop), never a process::exit that skips the restore.
 //!
 //! The key set is the owner's locked MVP law: t (palette), f
-//! (framework), up/down (scroll), h (help overlay, toggles), c
-//! (closes the help - only when it is open), q (quit) - nothing
-//! else. Ctrl-C still works (raw mode keeps ISIG); a tty with
-//! ISIG off hands it over as the 0x03 byte, which decodes as quit
-//! too.
+//! (framework), s (sort metric), up/down (scroll), h (help
+//! overlay, toggles), c (closes the help - only when it is open),
+//! q (quit) - nothing else. Ctrl-C still works (raw mode keeps
+//! ISIG); a tty with ISIG off hands it over as the 0x03 byte,
+//! which decodes as quit too.
+//!
+//! The sort law (night-cybermaster-5): the engine answers each
+//! tick in its own order (runtime-descending rows, the tree as it
+//! walked the estate); the loop re-sorts the answer by the
+//! session's metric the moment it lands and the moment the `s`
+//! key moves the metric - in place, once per tick, never a clone
+//! per frame. The tree sorts every sibling list, the table its
+//! rows, the leader marker follows the same metric, and every
+//! framework rides the one law.
 
 use std::time::{Duration, Instant};
 
+use super::SortKey;
 use super::TuiState;
 use super::render::DiffGrid;
 use super::stats::{HostStats, Sampler, TickStats};
+use super::view_table::sibling_sort_by;
 use super::view_tree::{TreeCol, TreeNode, paint_tree, tree_row_total};
 use crate::cli::Cli;
 use crate::error::Result;
@@ -71,6 +82,12 @@ pub fn apply_key(key: Key, state: &mut TuiState, data_len: usize, viewport_rows:
         }
         Key::Framework => {
             let _ = state.cycle_framework(); // the framework rides the next paint
+        }
+        Key::Sort => {
+            // s cycles the metric; the loop re-sorts the current
+            // answer the moment the key lands (the new order paints
+            // before the next tick, never a tick late).
+            state.sort = state.sort.next();
         }
         Key::Up => state.scroll_up(),
         Key::Down => state.scroll_down(data_len, viewport_rows),
@@ -196,6 +213,10 @@ fn drive(
     let mut spire_history = super::spire::SpireHistory::new();
     // The first tick before the first frame: real data on frame 0.
     let mut data = tick()?;
+    sort_answer(&mut data, state.sort);
+    // The metric the current answer is sorted by (the `s` key moves
+    // the state; the answer re-sorts the moment the two differ).
+    let mut sorted_by = state.sort;
     let mut next_tick = Instant::now() + options.tick;
     // Frame 0 is a full emit: the screen was cleared, none of our
     // cells are on it yet.
@@ -250,6 +271,8 @@ fn drive(
         let now = Instant::now();
         if now >= next_tick {
             data = tick()?;
+            sort_answer(&mut data, state.sort);
+            sorted_by = state.sort;
             // The host gauges ride the tick (the CPU delta is the
             // tick's interval - the same window the oQs-ZADC's rates use).
             host = sampler.sample();
@@ -319,6 +342,15 @@ fn drive(
                     return Ok(0);
                 }
             }
+            if state.sort != sorted_by {
+                // The s key landed: the current answer takes the new
+                // order now, so the next paint shows it (the scroll
+                // window returns to the top - the rows it named
+                // moved).
+                sort_answer(&mut data, state.sort);
+                sorted_by = state.sort;
+                state.scroll = 0;
+            }
             dirty = true;
         }
     }
@@ -336,6 +368,16 @@ fn take_keys(keys: &mut KeyReader) -> Result<Vec<Key>> {
         keys.expire_lone_escape();
     }
     Ok(all)
+}
+
+/// The sort law applied to a fresh answer (or to the current one
+/// when the `s` key moved the metric): every sibling list of the
+/// tree and the table's rows take the session's metric, in place -
+/// the ZX18 law's comparator per metric, the tie always PID
+/// ascending so the order is total and stable between refreshes.
+fn sort_answer(data: &mut SessionTick, key: SortKey) {
+    data.tree.sort_siblings_by(key);
+    sibling_sort_by(&mut data.rows, key);
 }
 
 /// The palette index the session opens on (--theme-colors).
@@ -399,7 +441,14 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> (String, usize) {
         &styles,
         t.precision,
     );
-    let footer = crate::tui::cosmic::footer_line(t.palette, t.host, t.ticks, t.state.cols, &styles);
+    let footer = crate::tui::cosmic::footer_line(
+        t.palette,
+        t.host,
+        t.ticks,
+        t.state.cols,
+        &styles,
+        t.state.sort,
+    );
     let (body_top, _paint_budget) =
         crate::theme::framework::paint_frame(grid, t.framework, &header, Some(&footer), &styles);
     let margins =
@@ -417,7 +466,7 @@ pub fn render_tick(grid: &mut DiffGrid, t: &TickRender) -> (String, usize) {
     };
     match t.view {
         View::Table => {
-            paint_table(grid, &body_state, t.rows);
+            paint_table(grid, &body_state, t.rows, styles.accent);
         }
         View::Tree => {
             // The hadal dressing: the oQs tree wears the depth
@@ -482,6 +531,7 @@ fn body_view(state: &TuiState, body_top: usize, margins: (usize, usize)) -> TuiS
         scroll: state.scroll,
         palette_index: state.palette_index,
         framework_index: state.framework_index,
+        sort: state.sort,
         help_open: state.help_open,
         rows: state.rows.saturating_sub(body_top),
         cols: state.cols.saturating_sub(margins.0 + margins.1),

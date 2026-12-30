@@ -261,8 +261,10 @@ the render stack, all in-tree, no crossterm/ratatui:
 - src/tui/view_tree.rs - the vision tree as a tree-table (box
   connectors, the depth limit 1..=6, sideways pan, the metric
   columns right-aligned at one fixed cell for every row whatever
-  the indentation; the ZX18 sibling law: CPU% desc, tie runtime
-  desc, tie PID asc, stable);
+  the indentation; the ZX18 sibling law: the session's sort
+  metric desc - cpu by default, the s key cycles cpu, mem, time,
+  wait - the ties to a total order, CPU keeping runtime then PID
+  asc; an unread RSS sinks below the read ones; stable);
 - src/theme/colors.rs - the color engine: ONE pipeline, oklab
   (Ottosson both ways, the emphasis ladder dims lightness with
   the hue anchored), emitted as 24-bit SGR - no 256-color cube
@@ -334,8 +336,10 @@ with it - the no-interval gauges (the mem/swap byte pairs, load,
 runqueue, uptime) are real on frame 0, only the delta gauges (cpu,
 the per-core ribbon) dash until the first tick - keys are waited
 for between ticks (a
-key paints the moment it lands; t cycles the palette, arrows
-pan/scroll - the window floors at the data's tail: the tree's
+key paints the moment it lands; t cycles the palette, f the
+framework, s the sort metric (the loop re-sorts the current
+answer in place the moment the key lands), arrows
+scroll - the window floors at the data's tail: the tree's
 data length counts the root's own row and the viewport is the
 budget the render measured, so the last row is always reachable
 (the guessed rows-minus-two viewport left proc149/proc150

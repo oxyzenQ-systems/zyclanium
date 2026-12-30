@@ -53,6 +53,8 @@ pub enum Key {
     /// q - quit (also the 0x03/0x04 fallbacks: a tty with ISIG
     /// off hands Ctrl-C over as a byte, never as a signal).
     Quit,
+    /// s - cycle the sort metric (cpu, mem, time, wait)
+    Sort,
 }
 
 /// Decode exactly ONE key from a byte slice (the unit surface of
@@ -165,6 +167,10 @@ impl KeyReader {
                     self.buf.pop_front();
                     return Some(Key::CloseHelp);
                 }
+                Some(b's') => {
+                    self.buf.pop_front();
+                    return Some(Key::Sort);
+                }
                 Some(b'q') => {
                     self.buf.pop_front();
                     return Some(Key::Quit);
@@ -274,6 +280,7 @@ mod tests {
         assert_eq!(decode_key(b"f"), Some(Key::Framework));
         assert_eq!(decode_key(b"h"), Some(Key::Help));
         assert_eq!(decode_key(b"c"), Some(Key::CloseHelp));
+        assert_eq!(decode_key(b"s"), Some(Key::Sort));
         assert_eq!(decode_key(b"q"), Some(Key::Quit));
         assert_eq!(decode_key(b"\x1b[A"), Some(Key::Up));
         assert_eq!(decode_key(b"\x1b[B"), Some(Key::Down));
@@ -295,7 +302,7 @@ mod tests {
     fn foreign_keys_are_ignored() {
         assert_eq!(decode_key(b"x"), None);
         assert_eq!(decode_key(b"\x1b[H"), None); // home: not in the locked set
-        assert_eq!(decode_key(b"s"), None); // no sort key by law
+        assert_eq!(decode_key(b"z"), None); // s became the sort key (night-cybermaster-5)
         assert_eq!(decode_key(b""), None);
     }
 

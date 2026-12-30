@@ -244,7 +244,8 @@ mod tests {
                 &mono(),
                 false,
             );
-            let footer = cosmic::footer_line("oQs", &host, &ticks, 80, &mono());
+            let footer =
+                cosmic::footer_line("oQs", &host, &ticks, 80, &mono(), crate::tui::SortKey::Cpu);
             let (top, _budget) = paint_frame(&mut grid, name, &header, Some(&footer), &mono());
             let _ = grid.flush();
             let sig: Vec<String> = (0..3).map(|r| grid.painted_row(r)).collect();

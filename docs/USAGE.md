@@ -197,10 +197,15 @@ frames back):
   certificate's and the verdict's accent color ride through
   the clip (never flattened to one style).
 - keys paint the moment they land (the loop waits for keys
-  between ticks, never once per tick): t cycles the palette,
+  between ticks, never once per tick): t cycles theme colors, f
+  cycles the framework, s cycles the sort metric (cpu, mem, time,
+  wait - the tree's sibling lists and the table's rows take the
+  metric at once, the highest first; cpu is the default; an
+  unread RSS or an unmeasured wait sinks below the measured rows,
+  never posing as a zero; the footer names the metric behind the
+  help door and the table's sorted column wears the accent),
   up/down scroll (the window floors at the data's tail - the
-  last row is always reachable), t cycles theme colors, f cycles
-  framework,
+  last row is always reachable),
   h opens the help overlay (c closes it), q quits (exit 0).
 - exit: q, Ctrl-C, SIGTERM, SIGHUP and SIGQUIT all leave through
   the same door - SGR reset, cursor visible, alternate screen

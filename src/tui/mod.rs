@@ -30,6 +30,53 @@ pub mod view_tree;
 #[cfg(test)]
 mod pty_capture;
 
+/// The metric the sibling lists sort by (the `s` key's cycle; the
+/// ZX18 law made selectable - night-cybermaster-5). The order is
+/// the cycle's order; the default is the law's own, CPU. Every
+/// framework rides the same list (the consistency law): the tree
+/// sorts each sibling list by it, the table its rows, the leader
+/// marker follows it. `io` is not a member on purpose: the engine
+/// counts block-io and page-alloc per cgroup, never per process,
+/// and a sort key without a per-process truth behind it would be a
+/// fabricated metric.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortKey {
+    /// CPU% over the interval, descending.
+    Cpu,
+    /// Current RSS, descending (an unread RSS sorts last).
+    Mem,
+    /// CPU time (the interval's runtime), descending.
+    Time,
+    /// Runqueue wait of the interval, descending (an unmeasured
+    /// wait is 0 and sorts like one).
+    Wait,
+}
+
+impl SortKey {
+    /// The whole cycle, in order.
+    pub const ALL: [SortKey; 4] = [SortKey::Cpu, SortKey::Mem, SortKey::Time, SortKey::Wait];
+
+    /// The next key of the cycle (Wait wraps to Cpu).
+    pub fn next(self) -> SortKey {
+        match self {
+            SortKey::Cpu => SortKey::Mem,
+            SortKey::Mem => SortKey::Time,
+            SortKey::Time => SortKey::Wait,
+            SortKey::Wait => SortKey::Cpu,
+        }
+    }
+
+    /// The key's short name (the footer and the help overlay).
+    pub fn label(self) -> &'static str {
+        match self {
+            SortKey::Cpu => "cpu",
+            SortKey::Mem => "mem",
+            SortKey::Time => "time",
+            SortKey::Wait => "wait",
+        }
+    }
+}
+
 /// The in-session TUI state the views share: the scroll window,
 /// the pan offset, and the theme cycle position (the `t` key's
 /// memory - session-only by the owner's law, never persisted).
@@ -46,6 +93,8 @@ pub struct TuiState {
     pub palette_index: usize,
     /// The framework index in theme::FRAMEWORKS (cycles on `f`).
     pub framework_index: usize,
+    /// The metric the sibling lists sort by (cycles on `s`).
+    pub sort: SortKey,
     /// The help overlay is up (toggled by `h`, closed by `c`).
     pub help_open: bool,
     /// The terminal size the views render into (rows, cols).
@@ -67,6 +116,7 @@ impl TuiState {
                 .iter()
                 .position(|f| f.name == crate::theme::DEFAULT_FRAMEWORK)
                 .unwrap_or(0),
+            sort: SortKey::Cpu,
             help_open: false,
             rows,
             cols,

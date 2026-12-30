@@ -99,10 +99,13 @@ readonly MIRI_STAMP_FILE="${MIRI_ROOT}/target/miri-stamp"
 readonly MIRI_LOG_FILE="${MIRI_ROOT}/target/miri-log.txt"
 
 # resolve_nightly_name - the toolchain name the runner addresses.
-# Plain `nightly` wins (what CI installs and what +nightly resolves);
-# a dated nightly is the fallback so a machine that never installed
-# the moving tag still runs. Empty means: nothing nightly-shaped, the
-# caller installs.
+# Plain `nightly` wins (what CI installs and what +nightly resolves).
+# A dated nightly is the fallback so a machine that never installed
+# the moving tag still runs - but never the eBPF crate's own dated
+# pin (ebpf/rust-toolchain.toml): that one exists for build-std
+# alone and predates the stable floor, so it cannot build the root
+# crate (the caller skips it by name). Empty means: nothing
+# nightly-shaped is usable, the caller installs.
 resolve_nightly_name() {
     rustup toolchain list 2>/dev/null | awk '$1 == "nightly" {print $1; exit}'
 }
@@ -194,7 +197,12 @@ run_miri() {
     local nightly_name
     nightly_name=$(resolve_nightly_name)
     if [ -z "${nightly_name}" ]; then
-        nightly_name=$(rustup toolchain list 2>/dev/null | awk '$1 ~ /^nightly-/ {print $1; exit}')
+        # Never the eBPF crate's dated pin: it predates the stable
+        # floor and refuses the root manifest by name.
+        local ebpf_pin
+        ebpf_pin="$(sed -n 's/^channel = "\(.*\)"$/\1/p' "${MIRI_ROOT}/ebpf/rust-toolchain.toml" 2>/dev/null | head -1)"
+        nightly_name=$(rustup toolchain list 2>/dev/null \
+            | awk -v pin="${ebpf_pin}" '$1 ~ /^nightly-/ && index($1, pin) != 1 {print $1; exit}')
     fi
     if [ -z "${nightly_name}" ]; then
         if [ "${MIRI_NO_INSTALL}" = "1" ]; then

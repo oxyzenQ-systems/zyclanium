@@ -38,7 +38,11 @@ static TICKS: TickStats = TickStats {
     runtime_offers: 0,
 };
 
-fn frame<'a>(state: &'a TuiState, tree: &'a TreeNode, palette: &'a str) -> TickRender<'a> {
+pub(super) fn frame<'a>(
+    state: &'a TuiState,
+    tree: &'a TreeNode,
+    palette: &'a str,
+) -> TickRender<'a> {
     TickRender {
         state,
         view: View::Tree,

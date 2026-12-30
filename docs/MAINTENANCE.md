@@ -77,7 +77,10 @@ writer test is the only pen.
   and the default in one pin - with the MSRV in Cargo.toml
   (`rust-version = "1.101.0"`); bump both together and run
   `./scripts/build.sh check-all` first; the version-sync gate holds
-  the pair. The proof the floor is real: an older rustc refuses
+  the pair (it reads `rust-version` against the stable pin and
+  fails a floor that is not the default by name; its `--self-test`
+  walks that verdict matrix on every gate-keepers run). The proof
+  the floor is real: an older rustc refuses
   the build by name (`cargo +<older> check` names the required
   version) - the minimum is what every CI lane builds with.
 - The ebpf lane rides the dated nightly

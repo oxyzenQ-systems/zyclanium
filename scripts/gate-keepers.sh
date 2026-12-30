@@ -22,7 +22,10 @@
 #   5. Lowercase law (check-name-case.py)
 #   6. Source-root law (check-src-root.sh)
 #   7. File size caps (check-loc.sh)
-#   8. Toolchain pin sync (check-rust-version-sync.sh)
+#   8. Toolchain pin sync (check-rust-version-sync.sh: the stable
+#      pin, the Cargo.toml rust-version floor - the minimum equals
+#      the default - every workflow and manifest row; its
+#      --self-test walks the verdict matrix over a throwaway tree)
 #   9. Signature assets (check-signature-assets.sh)
 #  10. Scripts LOC cap (check-scripts-loc.sh)
 #  11. Release version parity (check-version-parity.sh)
@@ -85,6 +88,7 @@ run_gate "name-case" python3 scripts/gates/check-name-case.py
 run_gate "src-root" bash scripts/gates/check-src-root.sh
 run_gate "loc" bash scripts/gates/check-loc.sh
 run_gate "version-sync" bash scripts/gates/check-rust-version-sync.sh
+run_gate "version-sync self-test" bash scripts/gates/check-rust-version-sync.sh --self-test
 run_gate "signature-assets" bash scripts/gates/check-signature-assets.sh
 run_gate "scripts-loc" bash scripts/gates/check-scripts-loc.sh
 run_gate "version-parity" bash scripts/gates/check-version-parity.sh

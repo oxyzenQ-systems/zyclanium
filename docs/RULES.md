@@ -105,13 +105,18 @@ owns the heavy lifting.
 
 ## the rust toolchain pin
 
-one stable (`1.101.0` - the minimum and the default: rust-toolchain.toml, every CI lane, every
-doc that names a version) and one dated nightly
+one stable (`1.101.0` - the minimum and the default: rust-toolchain.toml,
+the Cargo.toml `rust-version` floor, every CI lane, every doc that names a
+version) and one dated nightly
 (`nightly-2026-09-18` - ebpf/rust-toolchain.toml, the bpf-linker
 0.11.1 prerequisite). the pins are held in sync by
 `scripts/gates/check-rust-version-sync.sh`, not by memory: a
 version string edited in one place and forgotten in another fails
-the gate. bootstrap-ebpf.sh is the one ladder that installs both
+the gate, and the minimum is read against the default directly -
+a `rust-version` that is not the stable pin fails by name. the
+gate's own `--self-test` walks the verdict matrix over a throwaway
+tree on every gate-keepers run, the rust-version row included.
+bootstrap-ebpf.sh is the one ladder that installs both
 rootless.
 
 ## build law - a warning is a failure

@@ -247,9 +247,12 @@ IP-EVIDENCE/           — provenance manifests (hashes only of files
    wrong identifier, and a duplicate identifier alike.
 3. **License**: AGPL-3.0-only
 4. **Rust toolchain**: pinned to a concrete X.Y.Z in `rust-toolchain.toml`
-   (never `stable` — dormant-mode policy). Bump with
-   `./scripts/dev/rust-version-to.sh <X.Y.Z>`; sync enforced by
-   `scripts/gates/check-rust-version-sync.sh`.
+   (never `stable` — dormant-mode policy). To bump, move the channel in
+   `rust-toolchain.toml`, the `rust-version` floor in `Cargo.toml` and
+   every `toolchain:` row in `.github/workflows/` to the same X.Y.Z, then
+   re-run the docs that name the version; sync is enforced by
+   `scripts/gates/check-rust-version-sync.sh` (the minimum must equal
+   the default; `--self-test` walks the verdict matrix).
 5. **No tc/nft/systemd-wrapper**: pure eBPF only on `main`
 6. **Fail-safe**: BPF programs return 1 (allow) on every error path
 7. **Lowercase units**: rate formats use `kb`, `mb`, `gb` (no uppercase, no `/s`)
@@ -303,8 +306,8 @@ header is the living inventory): SPDX license headers (check-headers.sh),
 the file permission guard (644 files, 755 executables), the repo-wide
 emoji sweep, the dependency bans (check-dep-bans.sh), file naming case
 (check-name-case.py), the src-root law (check-src-root.sh), the Rust
-LOC cap (check-loc.sh), the toolchain-pin sync check
-(check-rust-version-sync.sh), signature assets (check-signature-assets.sh),
+LOC cap (check-loc.sh), the toolchain-pin sync check and its verdict
+matrix (check-rust-version-sync.sh, `--self-test`), signature assets (check-signature-assets.sh),
 the script LOC cap (check-scripts-loc.sh), version parity
 (check-version-parity.sh), README/license price parity
 (check-readme-prices.sh), the actions-pin check (check-actions-pins.sh,

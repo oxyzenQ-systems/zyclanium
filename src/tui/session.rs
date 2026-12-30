@@ -290,7 +290,12 @@ fn drive(
                 interval_secs: options.tick.as_secs_f64(),
                 precision: options.precision,
                 help_open: state.help_open,
-                spire: if options.framework == "cyberblade" {
+                // The spire rides the framework on screen NOW: the
+                // f key may have cycled onto cyberblade from another
+                // deck, and the panel must fill its side of the
+                // screen the moment it does (night-cybermaster-5 - the
+                // initial option left the panel blank).
+                spire: if framework == "cyberblade" {
                     Some(&spire_history)
                 } else {
                     None

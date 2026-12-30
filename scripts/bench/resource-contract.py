@@ -16,8 +16,12 @@
 #   2. warm start   - the steady-state -V invocation (p95 of N)
 #   3. peak RSS     - /usr/bin/time -v style peak for doctor and
 #                     status (the JSON surfaces included)
-#   4. leak slope   - RSS across K repeated status invocations
-#                     (regressions show up as a rising slope)
+#   4. RSS stability - the spread of peak RSS across K independent
+#                     status invocations (the rss_slope_status row:
+#                     every run is a fresh process, so the row holds
+#                     run-to-run jitter on the host - a leak cannot
+#                     order independent processes; the long-lived
+#                     session's leak is the TUI A/B's rss-drift row)
 #   5. throughput   - repeated sig invocations per second (the
 #                     one-shot surface floor)
 #   6. exit codes   - the refusal lanes answer their documented codes
@@ -57,8 +61,12 @@ PEAK_RSS_KB_MAX = 16384  # the family's <16 MB contract row; the
 # measured peak is 10.3 MB (sandbox 5.10,
 # 2026-12-24) - the bound keeps the family
 # contract while holding across runners
-LEAK_SLOPE_KB_MAX = 256  # RSS growth across K=8 status runs; a
-# leak shows as slope, not jitter
+LEAK_SLOPE_KB_MAX = 512  # the peak-RSS spread across K=8 status runs,
+# calibrated 2026-12-30 (night-cybermaster-3) from the 37 completed
+# runner runs on main: median 128 kB, worst 260 kB. The earlier
+# 256 kB bound sat at 2x the median and the tail walked past it -
+# one red lane in 37 on unchanged code. 512 kB is 2x the worst
+# observed run, the cold-start row's headroom rule
 THROUGHPUT_MIN_SPS = 30  # sig one-shots per second floor (the
 # sandbox calibrates ~180/s; the CI
 # runner floor is set at the measured
@@ -146,10 +154,15 @@ def main() -> int:
     rss = peak_rss_kb(["status"])
     check("peak_rss_status", rss <= PEAK_RSS_KB_MAX, rss, PEAK_RSS_KB_MAX, "kB")
 
-    # 4. leak slope across 8 status invocations
+    # 4. peak-RSS stability across 8 independent status runs: every
+    #    sample is a fresh process, so the spread is run-to-run
+    #    jitter on this host, not a leak (the session's leak row is
+    #    the TUI A/B's rss drift). The samples ride the report so a
+    #    bound decision is read from runs, never guessed
     samples = [peak_rss_kb(["status"]) for _ in range(8)]
     slope = max(samples) - min(samples)
     check("rss_slope_status", slope <= LEAK_SLOPE_KB_MAX, slope, LEAK_SLOPE_KB_MAX, "kB")
+    CHECKS[-1]["samples_kb"] = samples
 
     # 5. throughput: sig one-shots per second over 3 seconds
     deadline = time.perf_counter() + 3.0

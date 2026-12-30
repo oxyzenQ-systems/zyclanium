@@ -44,7 +44,7 @@ the capability does not exist yet and the binary says so.
 | the owner's pro-* aliases build | `cargo pro-linux-amd64-v3-musl` -> `target/x86_64-unknown-linux-musl/pro-linux-amd64-v3-musl/zyclanium`, static-pie | sandbox, live |
 | the pure families are UB-free under Miri | `./scripts/build.sh miri` -> 40 tests interpreted, stamp `target/miri-stamp`; the miri.yml lane rides CI | sandbox, live |
 | the fuzz lane proves the pure cores | `cargo fuzz run` x3 targets, 25s+ clean; 2 real findings (DEL + C1 leak in escape) found, fixed, pinned as tests + seeds | sandbox, live |
-| the resource contract holds | `python3 scripts/bench/resource-contract.py` -> RRC-VERDICT: PASS (10 checks: cold 0.32ms, RSS 10.3MB<16MB, slope 4kB, 3660/s) | sandbox, live |
+| the resource contract holds | `python3 scripts/bench/resource-contract.py` -> RRC-VERDICT: PASS (10 checks: cold 0.32ms, RSS 10.3MB<16MB, RSS spread 4kB<512kB, 3660/s; the spread bound is calibrated from 37 runner runs - median 128kB, worst 260kB - after one red lane on unchanged code under the earlier 256kB bound) | sandbox, live |
 | the refusal direction is proven | `./scripts/netrunner/critical-sim.sh` non-root leg -> NETRUNNER-M0A: PASS (6 checks); the root leg rides CI's sudo | sandbox, live |
 | the supply-chain sentinel is fail-closed | `security-sweep.py verdict` without cargo-audit -> RED, exit path named; with cargo-audit 0.23.0 -> green per lockfile | sandbox, live |
 | the mirrors are a tested pool | every entry in repos-for-ci/apt-mirrors.txt probed 200 on 2026-12-24 against dists/noble/InRelease | sandbox, live |

@@ -48,7 +48,7 @@ the `Signed-off-by` trailer pins authorship. Enforced by
 They are measured, not promised. The resource contract
 (`scripts/bench/resource-contract.py`, driven by
 resource-contract.yml) measures cold start, warmup, resident
-memory, leak slope, and throughput on a real runner kernel and
+memory, run-to-run RSS stability, and throughput on a real runner kernel and
 prints an `RRC-VERDICT: PASS|FAIL` line against calibrated bounds;
 the report is uploaded as an artifact on every run. The bounds in
 the script carry their provenance comment (which run calibrated

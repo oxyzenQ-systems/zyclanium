@@ -525,8 +525,8 @@ same estate: Miri UB verification of the pure families (40 tests
 under the interpreter), the fuzz regression net over the three
 pure cores (the comm renderer, the JSON escaper, the CLI parser -
 it found and fixed two real terminal-safety gaps in its first
-session), the resource contract (cold start, RSS, leak slope,
-throughput - RRC-VERDICT on the runner kernel), the netrunner
+session), the resource contract (cold start, peak RSS, run-to-run
+RSS stability, throughput - RRC-VERDICT on the runner kernel), the netrunner
 critical-usage simulation (the live attach + canary proof as root;
 the refusal direction as non-root), and the alpine + container
 E2E surfaces. Rootless jobs report the live-attach skip honestly;

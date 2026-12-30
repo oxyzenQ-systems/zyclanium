@@ -57,7 +57,7 @@ pub struct Cli {
     pub precision: bool,
     /// --theme-colors (default oQs).
     pub theme_colors: String,
-    /// --theme-framework (default oQs).
+    /// --theme-framework (default oQs-cosmic).
     pub theme_framework: String,
     /// -h/--help/help was present (short-circuits everything).
     pub help_requested: bool,

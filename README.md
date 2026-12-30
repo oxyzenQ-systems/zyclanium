@@ -338,13 +338,11 @@ there.
   other kernels are untested until a run lands there.
 - **reproducibility, exactly as proven** - the release tarball
   builds byte-identical from two clean package runs of one commit
-  at two checkout paths (the reproducible lane, every push: object,
-  binary and tarball `cmp` clean). Not claimed: identity across
-  machines with different toolchain install paths - the binary
-  still carries the cargo registry path of the machine that built
-  it (panic-location strings; cargo's `trim-paths` profile, stable
-  since 1.101.0, is not enabled by the release profiles yet). The
-  eBPF object is trimmed and is path-independent.
+  at two checkout paths under two cargo homes (the reproducible
+  lane, every push: object, binary and tarball `cmp` clean). The
+  release profile trims paths (`trim-paths = "object"`, stable
+  since Rust 1.101.0), so no cargo registry or checkout path
+  reaches the binary - the same law the eBPF object rides.
 - **no enforcement, ever** - see the never-be charter. if you need
   a limiter today, that is zyntralium's job, not this tool's.
 
@@ -602,13 +600,15 @@ commit's mtime and normalized owners and modes through `gzip -n`, so
 two package runs of one commit at two checkout paths produce the
 same tarball bytes (rehearsed end to end on one tree: both legs one
 sha256; the reproducible lane repeats it on every push, comparing
-object, binary and tarball). What is deliberately NOT claimed: identity across
-machines with different toolchain install paths. The root binary
-still carries the cargo registry path of the machine that built it
-(panic-location strings from the dependency sources); cargo's
-`trim-paths` profile fixes it and is stable since Rust 1.101.0, but
-the release profiles do not enable it yet - named here, and absent
-from every claim surface until it is true.
+object, binary and tarball). The third tier closed with
+night-cybermaster-3: the release profile trims paths
+(`trim-paths = "object"`, stable since Rust 1.101.0 - the law the
+ebpf crate already rides), so the root binary carries no cargo
+registry or checkout path (its registry-path panic-location
+strings: 45 before the change, 0 after), and the lane's second leg
+builds under its own cargo home - two package runs, two checkout
+paths, two cargo homes, one sha256 for the object, the binary and
+the tarball.
 
 ## Support
 

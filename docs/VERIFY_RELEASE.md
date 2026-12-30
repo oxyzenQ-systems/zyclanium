@@ -72,19 +72,22 @@ three tiers, each claimed exactly as far as it is proven:
    the object carries no host path (night-focus-6), so a checkout
    at another path builds the same bytes.
 2. the release tarball is deterministic: two package runs of one
-   commit at two checkout paths produce identical archive bytes.
-   the recipe sorts the members, stamps them with the commit's
-   mtime, normalizes owner and modes, and compresses through
-   `gzip -n` (no header timestamp, no file name). the reproducible
-   lane runs the recipe twice on every push and `cmp`s the object,
-   the binary, the tarball and its checksum sidecars.
-3. NOT claimed: identity across machines with different toolchain
-   install paths. the root binary embeds the cargo registry path of
-   the machine that builds it (panic-location strings of the
-   dependency sources under CARGO_HOME); cargo's `trim-paths`
-   profile removes it and is stable since Rust 1.101.0, but the
-   release profiles do not enable it yet. this tier closes when
-   they do and the two-cargo-home proof rides with them.
+   commit at two checkout paths under two cargo homes produce
+   identical archive bytes. the recipe sorts the members, stamps
+   them with the commit's mtime, normalizes owner and modes, and
+   compresses through `gzip -n` (no header timestamp, no file
+   name). the reproducible lane runs the recipe twice on every
+   push - the second leg under its own CARGO_HOME - and `cmp`s
+   the object, the binary, the tarball and its checksum sidecars.
+3. identity across machines with different toolchain install
+   paths: claimed since night-cybermaster-3, exactly as far as
+   tier 2 proves it. the release profile rides
+   `trim-paths = "object"` (stable since Rust 1.101.0), so the
+   root binary carries no cargo registry or checkout path (the
+   registry-path panic-location strings of the dependency
+   sources: 45 before the change, 0 after; the lane's second leg
+   rebuilds everything under another cargo home). a different
+   RUSTUP_HOME is not varied by the lane and is not claimed.
 
 to reproduce a release tarball yourself today: build on a machine
 whose cargo home matches the release builder's, with the same

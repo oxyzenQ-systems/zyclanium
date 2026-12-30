@@ -83,6 +83,12 @@ codegen-units = 1
 panic = "unwind"
 overflow-checks = true
 incremental = false
+# No host path reaches the release binary (night-cybermaster-3): the
+# panic locations are remapped away from the cargo registry and the
+# checkout - the law the ebpf crate already rides on its nightly
+# (ebpf/Cargo.toml). Stable since Rust 1.101.0; the proof is the
+# reproducible lane's second leg under its own CARGO_HOME.
+trim-paths = "object"
 
 [profile.pro-native-musl]
 inherits = "release"

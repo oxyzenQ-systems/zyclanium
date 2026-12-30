@@ -3,25 +3,22 @@
 ---
 name: zyclanium - reproducible
 
-# The reproducibility proof (night-focus-6). The release recipe runs
-# TWICE on the runner: leg alpha in the checkout, leg beta in a copy
-# of the tree at another path with empty build directories. The
-# verdict compares the eBPF object, the musl binary and the whole
-# release tarball byte for byte.
+# The reproducibility proof (night-focus-6, closed by
+# night-cybermaster-3). The release recipe runs TWICE on the runner:
+# leg alpha in the checkout, leg beta in a copy of the tree at
+# another path, with empty build directories AND its own CARGO_HOME
+# (the registry sources live under another prefix). The verdict
+# compares the eBPF object, the musl binary and the whole release
+# tarball byte for byte.
 #
 # What a green run proves: the recipe is deterministic - no clock, no
-# user, no checkout path reaches the artifact (the tarball is built
-# from sorted members with the commit's mtime and normalized owners
-# and modes, through gzip -n).
-#
-# What it does NOT prove: identity across machines with different
-# toolchain install paths. The root binary still carries the cargo
-# registry path of the machine that builds it (panic-location
-# strings; cargo's trim-paths profile is stable since 1.101.0 but the
-# release profiles do not enable it yet). The eBPF object is trimmed
-# and IS path-independent
-# - both legs share one cargo home here, so the two-checkout proof of
-# that lives in docs/CLAIMS_VERIFICATION.md. Named, never claimed.
+# user, no checkout path and no cargo-home path reaches the artifact
+# (the tarball is built from sorted members with the commit's mtime
+# and normalized owners and modes, through gzip -n; the root binary
+# rides trim-paths = "object" on its release profile, the law the
+# ebpf crate already rides, so the panic locations carry no registry
+# path). Identity across machines with different toolchain install
+# paths is therefore claimed exactly as far as this lane proves it.
 "on":
   push:
     branches: [main]
@@ -32,7 +29,7 @@ permissions:
 
 jobs:
   two-paths:
-    name: release recipe twice, two paths, cmp
+    name: release recipe twice, two paths, two cargo homes, cmp
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -62,10 +59,15 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: "Leg alpha: the release recipe in the checkout"
         run: ./scripts/release/package-release.sh
-      - name: "Leg beta: the same recipe from a copy of the tree at another path"
+      - name: "Leg beta: the same recipe from a copy of the tree at another path, under its own cargo home"
+        env:
+          # A second cargo home: the registry sources live under
+          # another prefix, so a registry path surviving in the
+          # binary would break the verdict below.
+          CARGO_HOME: /tmp/zyclanium-beta-cargo-home
         run: |
           set -euo pipefail
-          rm -rf /tmp/zyclanium-beta
+          rm -rf /tmp/zyclanium-beta /tmp/zyclanium-beta-cargo-home
           cp -a "${GITHUB_WORKSPACE}" /tmp/zyclanium-beta
           # empty build directories: nothing of leg alpha may be reused
           rm -rf /tmp/zyclanium-beta/target /tmp/zyclanium-beta/ebpf/target /tmp/zyclanium-beta/dist
@@ -88,4 +90,5 @@ jobs:
           done
           (cd "${beta}/dist" && sha512sum -c "${name}.sha512sum")
           sha256sum "${alpha}/dist/${name}"
-          echo "REPRO-VERDICT: PASS (two package runs, two checkout paths, identical object, binary and tarball bytes)"
+          echo "REPRO-VERDICT: PASS (two package runs, two checkout paths, two cargo homes, " \
+               "identical object, binary and tarball bytes)"

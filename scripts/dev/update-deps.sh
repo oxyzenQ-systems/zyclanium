@@ -5,7 +5,7 @@
 # OS is supported (the recipe is git + cargo + coreutils).
 #
 # update-deps.sh (night-zen-1) — refresh EVERY Cargo.lock in the repo,
-# not just the root one. The weekly lane (Dragon Guard - Dependency
+# not just the root one. The weekly lane (oQs Guard - Dependency
 # Maintenance) used to run a bare `cargo update` at the root, which
 # only touches the root lock: fuzz/, ebpf/, and scripts/audit/harness/
 # each carry their own lock and silently drifted. This script

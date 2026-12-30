@@ -5,7 +5,7 @@
 #
 # The lane-expiry family test (the zylaxion shape, M0a edition): unit
 # tests of the expiry regex family and its guards. The regex is the
-# contract the lane-janitor and the Dragon Guard both walk - a wrong
+# contract the lane-janitor and the oQs Guard both walk - a wrong
 # regex would close real PRs or spare stale lanes. These tests pin
 # the family shape with positive and negative cases, no network.
 

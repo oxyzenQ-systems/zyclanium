@@ -5,7 +5,7 @@
 # Two steps, both REST-only, both zero-secret (the job token):
 #   1. lane-expiry.sh - close open chore/deps-weekly-YYYY-MM-DD PRs
 #      older than the TTL (a lane unapproved for a day is a stale
-#      lane; the next Dragon Guard sweep opens a fresh one)
+#      lane; the next oQs Guard sweep opens a fresh one)
 #   2. lane-janitor.sh - delete lane branches no open PR claims
 #      (GitHub's auto-delete never fires for job-token merges)
 #

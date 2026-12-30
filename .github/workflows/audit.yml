@@ -6,7 +6,7 @@
 #
 # POSTURE: observation-only (continue-on-error). A red here is the
 # owner's morning signal, not a build break: an advisory that lands
-# on a tracked commit is fixed in the next Dragon Guard sweep, and
+# on a tracked commit is fixed in the next oQs Guard sweep, and
 # the supplychain verdict (maintenance.yml) is the lane that gates
 # the commit on it. The deny policy (deny.toml) is the enforcement
 # arm in the release path; this lane is the watchtower.

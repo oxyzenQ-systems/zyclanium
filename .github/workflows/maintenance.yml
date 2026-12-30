@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 ---
-# The Dragon Guard - Dependency Maintenance (the zylaxion shape,
+# The oQs Guard - Dependency Maintenance (the zylaxion shape,
 # M0a edition - night-masterzen-1). The weekly lane that keeps the
 # estate's locks honest: every committed Cargo.lock refreshed, the
 # RustSec sentinel arbitrating pre/post, the quality gates re-proven,
@@ -130,20 +130,20 @@ jobs:
           git add $(git diff --name-only --cached || true)
           # shellcheck disable=SC2046 # word splitting is the path list
           git diff --cached --name-only | grep -q . || git add $(git diff --name-only)
-          DG_NOTE="Dragon Guard sweep: every committed Cargo.lock refreshed"
-          DG_NOTE="${DG_NOTE} via scripts/dev/update-deps.sh; the oQs-BW1"
-          DG_NOTE="${DG_NOTE} sentinel arbitrated pre/post and the scope"
-          DG_NOTE="${DG_NOTE} lock held the diff to lockfiles."
-          git commit -m "chore: weekly dependency update" -m "${DG_NOTE}"
+          OG_NOTE="oQs Guard sweep: every committed Cargo.lock refreshed"
+          OG_NOTE="${OG_NOTE} via scripts/dev/update-deps.sh; the oQs-BW1"
+          OG_NOTE="${OG_NOTE} sentinel arbitrated pre/post and the scope"
+          OG_NOTE="${OG_NOTE} lock held the diff to lockfiles."
+          git commit -m "chore: weekly dependency update" -m "${OG_NOTE}"
           git fetch origin main && git rebase origin/main
           git push origin "${BRANCH}"
-          DG_BODY="The Dragon Guard weekly sweep (scheduled or dispatched)."
-          DG_BODY="${DG_BODY} Lockfiles only - the scope lock enforced it at"
-          DG_BODY="${DG_BODY} the diff. The oQs-BW1 verdict rides the run"
-          DG_BODY="${DG_BODY} summary."
+          OG_BODY="The oQs Guard weekly sweep (scheduled or dispatched)."
+          OG_BODY="${OG_BODY} Lockfiles only - the scope lock enforced it at"
+          OG_BODY="${OG_BODY} the diff. The oQs-BW1 verdict rides the run"
+          OG_BODY="${OG_BODY} summary."
           gh pr create --head "${BRANCH}" --base main \
             --title "chore: weekly dependency update" \
-            --body "${DG_BODY}"
+            --body "${OG_BODY}"
           # the job token fires no events on push: dispatch the CI lane
           # onto the branch so the required check reports on the PR head
           gh workflow run ci.yml --ref "${BRANCH}" || \

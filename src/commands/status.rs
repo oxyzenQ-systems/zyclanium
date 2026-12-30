@@ -43,10 +43,11 @@ pub fn status(cli: &Cli) -> Result<i32> {
         }
         return Ok(0);
     }
-    let (offered, dropped, submitted) = read_counters()?;
+    let (offered, dropped, submitted) = settled_counters()?;
 
-    // The invariant: offered == submitted + dropped. A violation is
-    // a kernel-side accounting bug — reported, never hidden.
+    // The invariant: offered == submitted + dropped. A violation
+    // after the settle reads is a kernel-side accounting bug —
+    // reported, never hidden.
     let invariant = offered == submitted.wrapping_add(dropped);
 
     // The stat lanes' honesty pairs (ZX5+ZX6): offers and map
@@ -140,6 +141,39 @@ fn read_counters() -> Result<(u64, u64, u64)> {
     ))
 }
 
+/// The loss certificate's balanced snapshot. The three counters are
+/// three separate atomics in the kernel, and the probe counts the
+/// offer before it reserves and submits (or drops) the event: a
+/// read landing in that window sees the offer one ahead of
+/// submitted + dropped - a torn read, not an accounting bug. The
+/// reader settles: a bounded number of re-reads with a short pause
+/// between them, answering the first snapshot that balances. One
+/// that never balances is answered as it is.
+fn settled_counters() -> Result<(u64, u64, u64)> {
+    settle_counters(read_counters, 8, || {
+        std::thread::sleep(std::time::Duration::from_millis(2))
+    })
+}
+
+/// The settle law, pure: up to `tries` reads, pausing between them,
+/// answering the first balanced snapshot or the last read.
+fn settle_counters(
+    mut read: impl FnMut() -> Result<(u64, u64, u64)>,
+    tries: usize,
+    mut pause: impl FnMut(),
+) -> Result<(u64, u64, u64)> {
+    let mut last = read()?;
+    for _ in 1..tries.max(1) {
+        let (offered, dropped, submitted) = last;
+        if offered == submitted.wrapping_add(dropped) {
+            break;
+        }
+        pause();
+        last = read()?;
+    }
+    Ok(last)
+}
+
 /// The dormant arm: unreachable (the dormant early-return above
 /// owns that lane); exists so the module compiles without aya.
 #[cfg(not(feature = "ebpf"))]
@@ -203,4 +237,69 @@ fn read_block_counters() -> (u64, u64) {
 #[cfg(not(feature = "ebpf"))]
 fn read_block_counters() -> (u64, u64) {
     unreachable!("the dormant lane returned before the block counters")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The kernel's own window: the offer is counted before the
+    /// submit. A read landing inside it is torn; the next one
+    /// balances, and the reader answers that.
+    #[test]
+    fn a_torn_read_settles() {
+        let reads = [(11u64, 0u64, 10u64), (12, 0, 11), (12, 0, 12), (99, 0, 99)];
+        let mut i = 0;
+        let mut pauses = 0;
+        let (offered, dropped, submitted) = settle_counters(
+            || {
+                let r = reads[i];
+                i += 1;
+                Ok(r)
+            },
+            8,
+            || pauses += 1,
+        )
+        .unwrap();
+        assert_eq!((offered, dropped, submitted), (12, 0, 12));
+        assert_eq!(i, 3, "the balanced read stops the settle");
+        assert_eq!(pauses, 2);
+    }
+
+    /// A violation that never settles is reported exactly as read:
+    /// the settle never hides a kernel-side accounting bug.
+    #[test]
+    fn a_real_violation_is_reported_as_it_is() {
+        let mut reads = 0;
+        let (offered, dropped, submitted) = settle_counters(
+            || {
+                reads += 1;
+                Ok((11u64, 0u64, 10u64))
+            },
+            5,
+            || {},
+        )
+        .unwrap();
+        assert_eq!((offered, dropped, submitted), (11, 0, 10));
+        assert_eq!(reads, 5, "every try is spent before the verdict");
+        assert_ne!(offered, submitted.wrapping_add(dropped));
+    }
+
+    /// A balanced first read costs nothing: one read, no pause.
+    #[test]
+    fn a_balanced_first_read_settles_at_once() {
+        let mut reads = 0;
+        let mut pauses = 0;
+        let r = settle_counters(
+            || {
+                reads += 1;
+                Ok((5u64, 1u64, 4u64))
+            },
+            8,
+            || pauses += 1,
+        )
+        .unwrap();
+        assert_eq!(r, (5, 1, 4));
+        assert_eq!((reads, pauses), (1, 0));
+    }
 }

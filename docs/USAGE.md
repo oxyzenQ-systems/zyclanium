@@ -137,6 +137,8 @@ $ zyclanium list-available-cgroups --print-json
             "root":"/sys/fs/cgroup"}}
 ```
 
+`invariant_holds` is the loss certificate's cross-check: `offered == submitted + dropped`. The kernel counts an offer before it reserves and submits (or drops) the event, so a read landing inside that window sees the offer one ahead - a torn read across three separate counters, not an accounting bug. `status` settles it: up to eight re-reads two milliseconds apart, answering the first snapshot that balances; one that never balances is reported as it is (the settle never hides a real kernel-side accounting bug).
+
 `--print-json` turns the default run into a one-shot: one
 interval is read, one `snapshot` object is printed (with or
 without a terminal), and the process exits 0 - never the TUI.

@@ -327,12 +327,14 @@ doc-link law (check-doc-links.sh), the scale-claims law
 (check-scale-claims.sh), the harness-reference law
 (check-harness-refs.py), the commit-gate self-test
 (check-commit-gate.sh --self-test: the verdict matrix plus the live
-commit-msg hook rehearsals, both hook gates, in a fresh throwaway
-repository), the
-commit trailer gate (check-commit-trailers.sh --self-test: the
-vendor-attribution fixture matrix, then the commit scan - the tip,
-or every commit of the push when the CI lane hands over the range;
-the wholesale arm behind the hook), the
+commit-msg hook rehearsals, both hook gates, in a fresh throwaway repository), the commit trailer gate
+(check-commit-trailers.sh --self-test: the vendor-attribution
+fixture matrix, then the commit scan - the tip, or every commit of
+the push when the CI lane hands over the range; the wholesale arm
+behind the hook), the tracked-names gate
+(check-tracked-names.sh --self-test: force-added secret and junk
+names are refused in scratch repositories, then the tracked tree is
+swept - the second wall behind .gitignore), the
 evidence manifest (check-evidence-manifest.sh - the manifest covers
 the tree and the generator reproduces it), plus the syntax
 sub-checks (bash -n over shell scripts, TOML and YAML parse

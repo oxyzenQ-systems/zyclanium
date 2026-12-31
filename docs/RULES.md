@@ -157,6 +157,24 @@ not. the grown corpus stays untracked (a seed is a contract, a
 discovery is not); every crash input worth keeping lands in
 fuzz/seeds/ as a named regression anchor.
 
+## the dirty-state law
+
+a source tree is the only thing that ships. cache, bytecode, scratch,
+coverage, profiler dumps, editor noise and every credential shape are
+host state - produced on the machine that builds, never riding a
+commit. Two walls hold it: `.gitignore` stops a careless `git add`,
+and `scripts/gates/check-tracked-names.sh` stops the path around it
+(`git add -f`, a rename, a tool writing into the tree) by failing the
+wholesale run on the tracked path itself, by name - a secret name
+(`.env`, `.secret`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`) or a
+junk name (`target/`, `*.o` outside `ebpf-prebuilt/`, `*.pyc`,
+`__pycache__/`, `core`, `*.orig`, `.idea/`, `node_modules/`). The
+two lists mirror .gitignore
+by design: a pattern added there joins the gate in the same change.
+Every pattern is checked against the tracked tree - `git ls-files -i
+-c --exclude-standard` must print nothing, so no rule can ever hide
+a real tree member.
+
 ## the supply-chain scope law
 
 the weekly maintenance lane may only modify Cargo.lock files - the

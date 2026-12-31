@@ -23,8 +23,8 @@
 #    always 64 deterministic lowercase hex and pins the b3sum
 #    reference vectors.
 #
-#  * the manifest guard rides the gate-keepers lane (section 17,
-#    scripts/gates/check-evidence-manifest.sh): the evidence
+#  * the manifest guard rides the gate-keepers lane
+#    (scripts/gates/check-evidence-manifest.sh): the evidence
 #    manifest is regenerated and diffed on every push - a stale
 #    manifest fails the lane by name.
 #

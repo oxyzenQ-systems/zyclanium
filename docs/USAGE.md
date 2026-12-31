@@ -322,6 +322,9 @@ related lanes:
   the tracked tree (non-Latin scripts behind the
   `NON_LATIN_FIXTURE:` marker only, Indonesian vocabulary never);
   `--self-test` plants both leak classes
+- `bash scripts/gates/check-tracked-names.sh` - the second wall
+  behind .gitignore: no tracked file carries a secret or junk name;
+  `--self-test` force-adds both classes in scratch repositories
 - `bash scripts/gates/check-commit-trailers.sh --check [<range>]` -
   the attribution law (a tool vendor's `Co-Authored-By:` line never
   rides a commit), live as the second gate of the same hook;

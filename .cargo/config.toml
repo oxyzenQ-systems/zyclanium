@@ -42,10 +42,23 @@ pro-linux-amd64-v4-musl = [
     "--profile", "pro-linux-amd64-v4-musl",
 ]
 
+# A warning is a failed build, on every lane (the build law): the
+# flag lives here, in cargo's own config, so every cargo invocation
+# inside this tree inherits it - the host builds and tests, the
+# musl lanes, the package lane - without each CI job remembering to
+# set it. clippy's own `-D warnings` stays on its command lines (a
+# linter is not a compiler warning). The nested eBPF build is
+# untouched: ebpf/.cargo/config.toml carries its own rustflags and
+# build.rs strips every RUSTFLAGS from the child's environment.
+[build]
+rustflags = ["-D", "warnings"]
+
 [target.x86_64-unknown-linux-musl]
 # the release floor, stated as build fact: amd64-v3 (the package
 # name carries it - the flag makes the name true, not a mood) plus
 # the static crt (the musl contract). every musl build - the
 # owner's pro-* aliases, the package lane, the CI musl lanes -
-# rides these same flags, so the shapes cannot drift.
-rustflags = ["-C", "target-feature=+crt-static", "-C", "target-cpu=x86-64-v3"]
+# rides these same flags, so the shapes cannot drift. A target
+# block REPLACES the [build] rustflags rather than joining them, so
+# the warning law is restated here.
+rustflags = ["-C", "target-feature=+crt-static", "-C", "target-cpu=x86-64-v3", "-D", "warnings"]

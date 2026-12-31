@@ -134,8 +134,15 @@ rootless.
 `cargo clippy --all-targets --all-features -- -D warnings` and
 the dormant lane `-no-default-features` twin must be clean, and
 `cargo fmt --check` must pass. a warning is a failed build even
-when it compiles. `./scripts/build.sh check-all` runs the whole
-set under the strict 2-minute local cap.
+when it compiles - and not only under clippy: `.cargo/config.toml`
+carries `-D warnings` in its `[build]` rustflags and in the musl
+target block (a target block replaces the build flags, it does
+not join them), so every cargo build and test inside this tree
+fails on its first compiler warning, on the host and on the musl
+lanes alike, with no CI job having to remember the flag. the
+nested eBPF build holds the same law through its own
+`ebpf/.cargo/config.toml`. `./scripts/build.sh check-all` runs the
+whole set under the strict 2-minute local cap.
 
 ## the dependency diet
 

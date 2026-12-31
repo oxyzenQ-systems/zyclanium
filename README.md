@@ -539,7 +539,9 @@ the monitor core):
 ## Test Results
 
 The proof set spans the repository's CI workflows:
-fmt + clippy `-D warnings` on both feature lanes, the unit and
+fmt + clippy `-D warnings` on both feature lanes, `-D warnings`
+on every cargo build and test through `.cargo/config.toml` (a
+compiler warning is a failed build on every lane), the unit and
 integration suites, the musl release build, the eBPF object
 byte-identity between the two build routes, the reproducible
 lane's two-path proof (object, binary and release tarball `cmp`

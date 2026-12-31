@@ -100,6 +100,37 @@ compile_commands.json
 Thumbs.db
 desktop.ini
 
+# ── compiled objects of any toolchain ──────────────────────────────
+# a stray object, bytecode or CMake cache is never a tree member;
+# the one .o the tree ships on purpose stays visible through the
+# negation (a tracked file is never hidden by a rule either way)
+*.o
+!ebpf-prebuilt/*.o
+*.pyc
+*.pyo
+CMakeCache.txt
+CMakeFiles/
+cmake-build-*/
+
+# ── AI assistant scratch ──────────────────────────────────────────
+# the tooling class that writes beside a repository: agent working
+# trees, tool result dumps, scratch uploads and worklogs. None of it
+# is source, and the rule exists before the first such tool runs here
+agent/
+codex/
+.claude/
+.cursor/
+.aider*
+.codex/
+.auto-update/
+.hypothesis/
+.eslintcache
+skills/
+tool-results/
+upload/
+download/
+worklog.md
+
 # ── junk: failed merges, backups, logs, temp files ────────────────
 *.orig
 *.rej

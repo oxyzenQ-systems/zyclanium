@@ -17,7 +17,8 @@
 #   junk:    target/, *.o (the tracked object under ebpf-prebuilt/ is
 #            the exception), *.profraw, *.gcda, *.gcno, core, core.N,
 #            *.tmp, *.bak, *.orig, *.rej, *.swp, *.swo, *~,
-#            .DS_Store, Thumbs.db, .idea/, .vscode/, and the cache
+#            .DS_Store, Thumbs.db, .idea/, .vscode/, the AI assistant
+#            scratch (agent/, codex/, .claude/, tool-results/, ...), and the cache
 #            and build trees of every toolchain: __pycache__/, *.pyc,
 #            *.pyo, .mypy_cache/, .pytest_cache/, .ruff_cache/,
 #            .hypothesis/, .tox/, .nox/, node_modules/, .cache/,
@@ -58,6 +59,11 @@ JUNK = [re.compile(p) for p in (
     r"\.(eslintcache|tsbuildinfo)$", r"(^|/)CMakeFiles/",
     r"(^|/)CMakeCache\.txt$", r"(^|/)cmake-build-[^/]*/",
     r"(^|/)compile_commands\.json$",
+    # the AI assistant scratch class, mirroring .gitignore
+    r"(^|/)(agent|codex|skills|tool-results|upload|download)/",
+    r"(^|/)worklog\.md$", r"(^|/)\.aider",
+    r"(^|/)\.(auto-update|claude|codex|cursor|hypothesis)/",
+    r"(^|/)\.eslintcache$",
 )]
 
 
@@ -149,6 +155,11 @@ case "${1:-}" in
 	rehearse fail "a stray object file outside ebpf-prebuilt/" "stray.o"
 	# the secret in a directory: secrets/ is judged by its path
 	rehearse fail "a secrets directory" "secrets/token.json"
+	rehearse fail "an AI assistant working tree" "agent/transcript.jsonl"
+	rehearse fail "a tool result dump" "tool-results/run.json"
+	rehearse fail "a worklog" "worklog.md"
+	rehearse fail "a cursor scratch directory" ".cursor/rules.mdc"
+	rehearse ok "a dotfile that is project policy, not scratch" ".github/FUNDING.yml"
 	# the tree under judgment: clean, and named when a junk name lands
 	if scan >/dev/null 2>&1; then
 		echo "  [PASS] this repository tracks no secret or junk name"

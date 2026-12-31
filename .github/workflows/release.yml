@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 ---
-name: zyclanium - release
+name: oQs Guard - Release
 
 # The zyntralium release template at M0a scale (night-init-engine-2):
 # validate -> package -> release. The PACKAGE recipe lives in

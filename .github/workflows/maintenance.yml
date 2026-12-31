@@ -17,7 +17,7 @@
 #
 # scan_only = the owner's red button: verdict only, ship nothing.
 
-name: zyclanium - maintenance
+name: oQs Guard - oQs-BW1 Supply-Chain Sentinel
 
 "on":
   workflow_dispatch:

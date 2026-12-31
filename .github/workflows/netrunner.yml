@@ -14,7 +14,7 @@
 # lane - it needs the sandbox stack and does NOT run here; the
 # honest ledger lives in docs/CROSS_DISTRO_RESULTS.md.
 
-name: zyclanium - netrunner
+name: oQs Guard - Netrunner
 
 on:
   push:

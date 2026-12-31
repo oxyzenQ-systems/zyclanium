@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 ---
-name: zyclanium - CI
+name: oQs Guard - CI
 
 # The fast lane: fmt + clippy (both lanes) + tests (both lanes) +
 # the musl release build + the CLI battery, on every push and

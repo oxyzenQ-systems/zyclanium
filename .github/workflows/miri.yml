@@ -12,7 +12,7 @@
 # cannot run. The runner restricts to the pure families (the
 # audited list lives in scripts/lib/miri.sh), not here.
 
-name: zyclanium - miri
+name: oQs Guard - Miri
 
 on:
   push:

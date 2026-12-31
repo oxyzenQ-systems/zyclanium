@@ -224,6 +224,11 @@ IP-EVIDENCE/           — provenance manifests (hashes only of files
                          supermassive-kernel-witnesses
 ```
 
+Every workflow's display name carries the `oQs Guard - <lane>`
+prefix (the family convention - the run list reads as one guarded
+estate, never a pile of generic labels); the two proof lanes keep the
+project prefix, `zyclanium - Fuzz` and `zyclanium - Proofs`.
+
 ## Coding Standards
 
 1. **LOC limit**: < 600 lines per `.rs` file (hard cap, owner rule —

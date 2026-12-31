@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 ---
-name: zyclanium - reproducible
+name: oQs Guard - Reproducible Release
 
 # The reproducibility proof (night-focus-6, closed by
 # night-cybermaster-3). The release recipe runs TWICE on the runner:

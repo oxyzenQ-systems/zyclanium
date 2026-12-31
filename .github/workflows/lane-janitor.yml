@@ -13,7 +13,7 @@
 # honest state; it becomes load-bearing the day the lane machinery
 # ships its first weekly PR.
 
-name: zyclanium - lane janitor
+name: oQs Guard - Lane Janitor
 
 on:
   schedule:

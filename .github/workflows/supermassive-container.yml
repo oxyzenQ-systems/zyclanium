@@ -7,7 +7,7 @@
 # container root honestly reads as attach-incapable; that honesty
 # is the row this lane asserts.
 
-name: zyclanium - supermassive container
+name: oQs Guard - Supermassive Container E2E
 
 on:
   push:

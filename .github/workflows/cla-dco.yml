@@ -22,7 +22,7 @@
 # The verdict function is fixture-proven: scripts/ci/cla-dco-gate.sh
 # --self-test runs the same verdict over an 11-case matrix plus the
 # live-mode dress rehearsal, rootless.
-name: zyclanium - cla/dco gate
+name: oQs Guard - CLA/DCO Gate
 
 "on":
   pull_request:

@@ -12,7 +12,7 @@
 # under sudo (keeps the rootless rows identical and lets the attach
 # refusal row assert its evidence as root).
 
-name: zyclanium - resource contract
+name: oQs Guard - Resource Contract
 
 on:
   push:

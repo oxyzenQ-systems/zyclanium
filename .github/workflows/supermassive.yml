@@ -15,7 +15,7 @@
 # The multi-kernel KVM matrix now lives in its own lane
 # (supermassive-kernel-witnesses.yml - the jammy/noble/mainline-7.4
 # witness span, report mode); this lane claims only what it runs.
-name: zyclanium - supermassive (M0a)
+name: oQs Guard - Supermassive
 
 "on":
   push:

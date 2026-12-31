@@ -11,7 +11,7 @@
 # the commit on it. The deny policy (deny.toml) is the enforcement
 # arm in the release path; this lane is the watchtower.
 
-name: zyclanium - audit
+name: oQs Guard - Security Audit
 
 on:
   push:

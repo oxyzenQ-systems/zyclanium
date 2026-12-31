@@ -11,7 +11,7 @@
 # exact src/ bytes the binary ships (see fuzz/Cargo.toml), so a
 # guarantee this lane proves is a guarantee the binary carries.
 
-name: zyclanium - fuzz
+name: zyclanium - Fuzz
 
 on:
   push:

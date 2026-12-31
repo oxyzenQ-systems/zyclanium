@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 ---
-name: zyclanium - crates-io
+name: oQs Guard - crates-io
 
 # The crates.io READINESS lane (night-focus-6, ZX29). It never
 # uploads: `cargo publish --dry-run` packs the registry crate, extracts

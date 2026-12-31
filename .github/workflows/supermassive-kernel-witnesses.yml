@@ -37,7 +37,7 @@
 # the owner's unfiltered-CI posture), plus workflow_dispatch as the
 # manual recovery lane. No pull_request trigger on purpose: the fast
 # lane (ci.yml) owns PRs; this lane's budget is for the span.
-name: zyclanium - Supermassive Kernel Witnesses
+name: oQs Guard - Supermassive Kernel Witnesses
 
 "on":
   workflow_dispatch:
@@ -252,7 +252,7 @@ jobs:
         run: |
           LOG="$HOME/.cache/zyclanium-sandbox/vm.log"
           {
-            echo "## zyclanium - Supermassive Kernel Witnesses"
+            echo "## oQs Guard - Supermassive Kernel Witnesses"
             echo
             echo "- witness: ${{ matrix.suite }} (${{ matrix.title }})"
             echo "- trigger: ${{ github.event_name }}"

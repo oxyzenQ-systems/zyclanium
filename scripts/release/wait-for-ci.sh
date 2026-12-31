@@ -9,7 +9,7 @@
 #
 # The collision class: the owner pushes the release commit and its
 # tag together (git push origin main vX.Y.Z) - the tag pipeline
-# starts while the branch CI (zyclanium - CI) is still running on
+# starts while the branch CI (oQs Guard - CI) is still running on
 # the same SHA. Without this gate the release ships with zero
 # serialization against the CI that verifies the code the tag
 # points at. This script serializes the two: it polls the GitHub

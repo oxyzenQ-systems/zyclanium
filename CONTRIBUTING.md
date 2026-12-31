@@ -34,8 +34,8 @@ terms and the acceptance options live in [CLA.md](CLA.md).
 
 - Rust 1.101.0+ (the minimum and the default, pinned in `rust-toolchain.toml`)
 - The eBPF nightly pin + bpf-linker 0.11.1 — one-time, one command:
-  `./scripts/dev/bootstrap-ebpf.sh` (idempotent, and it self-repairs a
-  damaged toolchain install; `--check` reports status only)
+  `./scripts/dev/bootstrap-ebpf.sh` (idempotent: a satisfied bootstrap
+  answers `prerequisites ready` in seconds; it takes no arguments)
 - A kernel that can run zyclanium — the requirement line and the full
   compatibility matrix live once in
   [docs/KERNEL_COMPATIBILITY.md](docs/KERNEL_COMPATIBILITY.md)
@@ -45,7 +45,7 @@ terms and the acceptance options live in [CLA.md](CLA.md).
 The build commands (plain release, the pro-native host aliases, and
 the arch-baseline release aliases) live once in the README —
 [Install from source](README.md#install-from-source),
-[Install from source](README.md#install-from-source), and
+[Install from crates.io](README.md#install-from-cratesio), and
 [The byte-identity proof](README.md#the-byte-identity-proof---the-reproducibility-claim) —
 the same commands apply for contributors. One contributor-specific
 note: the config-injected `-C target-cpu=x86-64-v3` flag (the musl
@@ -59,9 +59,9 @@ Since NIGHT-ask-2 the `ebpf` feature is the DEFAULT (a plain
 `cargo build` / `cargo test` in a git checkout needs the eBPF
 toolchain from Prerequisites above. The dormant quick lane — the
 stable-toolchain binary with the eBPF surfaces disabled — is the
-explicit opt-out: `cargo build --no-default-features` (that is also
-the lane `./scripts/build.sh check-all` tests locally; the
-feature-on test lane runs in CI). A tree that HAS the ebpf/ sources
+explicit opt-out: `cargo build --no-default-features`. Both lanes
+are tested locally by `./scripts/build.sh check-all` and again in
+CI. A tree that HAS the ebpf/ sources
 always builds them from source: the ebpf-prebuilt/ objects stage
 only for registry tarballs, never as a silent local substitute.
 
@@ -73,60 +73,94 @@ src/
                          every other module lives in a directory — the
                          source-root law, gate-enforced)
   cli/
-    mod.rs             — the hand-rolled CLI surface: argument grammar,
+    mod.rs, suggest.rs — the hand-rolled CLI surface: argument grammar,
                          flags, subcommands, validation (no clap; the
-                         parser is exact and unit-tested)
+                         parser is exact and unit-tested) and the
+                         near-miss suggester behind "did you mean"
+  commands/
+    mod.rs             — dispatch: argv to command
+    run.rs             — the default run: the stat table, or the
+                         interactive viewport on a terminal; -v appends
+                         the lifecycle stream after each tick
+    status.rs          — pin state, counters, loss certificate
+    doctor.rs          — the diagnostics report: the BUILD block, the
+                         kernel / BTF / bpffs / privilege / eBPF /
+                         oQs-ZADC / schedstats / map-sizing rows, the
+                         warnings (refuses to guess; every verdict names
+                         its evidence)
+    sig.rs             — the depth-matrix self-check (provenance and
+                         signature report)
+    focused.rs         — show-process <PID> and show-cgroup <ID>
+    cgroups.rs         — list-available-cgroups (the cgroup v2 walk)
+  ebpf/
+    mod.rs             — userspace eBPF lane: pin directory contract,
+                         kernel floor probe, lane stamp; re-exports
+    event.rs           — the shared event record (#[repr(C)] twin of the
+                         kernel-side struct; #[path]-shared with the
+                         ebpf crate so both sides compile the same bytes)
+    loader/mod.rs      — load, attach, pin, sweep and the ring reader
+                         (open by pin, drain, loss accounting; chown of
+                         the pins to the invoking user, fail protocol)
+    runtime.rs         — the runtime stat lane: the userspace aggregator
+                         over the pinned per-CPU map
+    schedstats.rs      — the kernel.sched_schedstats knob's write lane
+    page.rs            — the cgroup-rate lanes (page allocation, block
+                         I/O): the per-cgroup aggregation
+    sizing.rs          — the ZX11 sizing law (the budget and the
+                         nproc-driven fan-out)
+    render.rs          — the stat-lane renderers: the table and the
+                         honesty footer
+    prebuilt.rs        — the ebpf-prebuilt/ lane's reader: the manifest
+                         parser, the ebpf/ tree pin, the parity tests
+                         (and the ignored writer test behind
+                         scripts/release/refresh-prebuilt.sh)
+  json/
+    mod.rs, writer.rs  — the hand-rolled JSON writer (no serde; sorted
+                         keys, exact escaping, tested)
+    escape.rs          — the pure string-escape core the fuzz target
+                         path-includes
+  info/
+    mod.rs, build.rs   — -V: the version report (name, version,
+                         description, build facts, license, source)
+    signature.rs, provenance.rs, commit_sig.rs — the depth-matrix
+                         signature and its masked provenance layers
+    help.rs, help/blocks.rs — the help authority: --help and every
+                         command door render from one data set
+  output/
+    mod.rs             — the ink tiers: the branded escape sequences
+    capability.rs      — the terminal capability ladder (environment
+                         detection, NO_COLOR)
+  theme/
+    mod.rs, colors.rs, framework.rs — 8 color palettes (the oklab
+                         engine) and 5 layout frameworks
+  terminal/
+    mod.rs, raw.rs, screen.rs, lifecycle.rs, owner.rs, signal.rs,
+    reset.rs           — termios raw mode, ANSI screen management, the
+                         per-tty writer lock, signal and panic recovery,
+                         the 5-layer rescue
+  update/
+    mod.rs             — the --check-update command and its reports
+    fetch.rs           — the curl exchange (the binary carries no TLS
+                         stack of its own)
+    cooldown.rs        — the hourly swarm bound
+    version.rs         — release-version parsing and comparison
+  tui/
+    mod.rs, session.rs, stats.rs, line.rs, render.rs, view_table.rs,
+    view_tree.rs, overlay.rs, spire.rs, burst.rs, cosmic/, pty_capture/
+                       — the interactive viewport (event loop, host
+                         gauges, table and tree renderers, floating
+                         windows, the header deck) and the pty capture
+                         battery its terminal laws are proven by
+  test_alloc/
+    mod.rs             — the test-build counting allocator behind the
+                         allocation-free pins
   error/
     mod.rs             — the error type: every failure path names itself;
                          exit-code contract (0 ok, 1 runtime, 2 usage)
   util/
     mod.rs             — shared helpers: comm bytes to String (lossless,
-                         control-character sanitized), number parsing
-  ebpf/
-    prebuilt.rs        — the ebpf-prebuilt/ lane's reader: the manifest
-                         parser, the ebpf/ tree pin, the parity tests
-                         (and the ignored writer test behind
-                         scripts/release/refresh-prebuilt.sh)
-    mod.rs             — userspace eBPF lane: pin directory contract,
-                         kernel floor probe, lane stamp; re-exports
-    embedded.rs        — the embedded eBPF object (include_bytes! from
-                         OUT_DIR) + the ELF sanity checks; dormant lane
-                         compiles an honest refusal instead
-    event.rs           — the shared event record (#[repr(C)] twin of the
-                         kernel-side struct; #[path]-shared with the
-                         ebpf crate so both sides compile the same bytes)
-    loader/
-      mod.rs           — attach/detach orchestration (load object, attach
-                         tracepoint, pin programs + link + maps, chown
-                         pins to the invoking user, idempotence, fail
-                         protocol)
-      reader.rs        — the pinned ringbuf reader: open by pin, drain,
-                         loss accounting
-  commands/
-    mod.rs             — dispatch: argv to command
-    run.rs             — the default run: raw event stream to stdout
-    doctor.rs          — the diagnostics report: the BUILD block,
-                         the kernel/BTF/bpffs/root/tap rows, the eBPF
-                         verdict, the warnings (refuses to guess;
-                         every verdict names its evidence)
-    status.rs          — pin state, counters, loss certificate
-    sig.rs             — the binary provenance and signature report
-  json/
-    mod.rs             — the hand-rolled JSON writer (no serde; exact
-                         escaping, tested)
-  info/
-    mod.rs             — -V version report (name, version, description,
-                         architecture: oQs-ZADC, build, license)
-  theme/
-    mod.rs             — 8 color palettes and 4 rendered frameworks
-  terminal/
-    mod.rs             — terminal lifecycle (termios raw mode, ANSI
-                         screen management, signal and panic recovery)
-  update/
-    mod.rs             — release check command
-    version.rs         — release-version parsing and comparison
-  tui/                 — interactive viewport, table/tree views,
-                         diff renderer, chrome, and PTY capture harness
+                         control-character sanitized), SI formatting,
+                         number parsing
 
 ebpf/                  — the pure-Rust eBPF crate (aya-ebpf 0.3; the
                          detached-workspace discipline: the empty
@@ -141,30 +175,34 @@ ebpf/                  — the pure-Rust eBPF crate (aya-ebpf 0.3; the
   ebpf/.cargo/config.toml — the bpfel build flags (build-std, cpu v3,
                          BTF debug info)
 
-test/                  — the integration test tree (unit tests live
-  integration/            beside their modules; the one integration
-                         main.rs         target exercises the built
-                         binary's CLI surface rootless)
-
+test/                  — the integration tree (unit tests otherwise
+  integration/            live beside their modules)
+    main.rs             — the one integration target: the entry that
+                         declares the two modules below
+    cli_battery.rs      — the built binary's CLI surface, rootless
+    embedded_object.rs  — the eBPF object parsed under aya-obj
+  info/signature_tests.rs — the #[path]-wired signature pin set
 scripts/
   build.sh             — check-all orchestration (fmt + clippy + tests
                          + musl release build; the 2-minute local cap
                          is the owner rule, CI owns the heavy lifting)
   gate-keepers.sh      — the wholesale non-code gates (headers, perms,
-                         emoji ban, dep bans, lowercase law, src-root
-                         law, language discipline; self-installs the
-                         commit-msg hook)
-  gates/               — the individual gate scripts
+                         emoji ban, language discipline, dep bans,
+                         lowercase law, src-root law, the commit gates;
+                         self-installs the commit-msg hook)
   setup.sh             — the lazy one-command pipeline (bootstrap +
                          release tier + self-test + hook wiring)
+  gates/               — the individual gate scripts
   lib/
     miri.sh            — the Miri runner (audited families, stamp
                          contract; build.sh miri dispatches it)
     ux_palette.sh      — the shared brand palette (bash twin of the
                          CLI's color tiers)
   bench/
-    resource-contract.py — the resource contract engine (cold start,
-                         RSS, leak slope, throughput; RRC-VERDICT)
+    resource-contract.sh, resource-contract.py — the resource contract
+                         engine (cold start, RSS, leak slope,
+                         throughput; RRC-VERDICT)
+    tui-ab.py          — the viewport A/B bench
   netrunner/
     critical-sim.sh    — the critical-usage simulation (uid-adaptive:
                          live attach + canary as root, refusal
@@ -173,35 +211,49 @@ scripts/
     lane-expiry-family-test.sh — unit tests of the lane regex family
   ci/
     supplychain-verdict.sh — the RustSec sentinel (pre/post/verdict)
+    cla-dco-gate.sh    — the CLA/DCO acceptance gate
     lane-janitor.sh, lane-expiry.sh, lane-watchdog.sh — the lane
                          hygiene trio
   dev/
     bootstrap-ebpf.sh  — rootless eBPF toolchain bootstrap (dated
-                         nightly + bpf-linker 0.11.1)
+                         nightly + bpf-linker 0.11.1; idempotent)
     install-bpf-linker.sh — the pinned static bpf-linker installer
     version-to.sh      — the version manager (census sibling scan,
                          two-speed lock heal, changelog ledger carry)
     update-deps.sh     — refreshes EVERY committed Cargo.lock
+    generate-evidence-manifests.sh — the one writer of the evidence
+                         manifest
     security-sweep.py  — the oQs-BW1 sentinel (pre/post/verdict)
-    oqsbw1_resolve.py — the apt-mirror failover resolver
+    oqsbw1_probe.py, oqsbw1_resolve.py — the apt-mirror reachability
+                         core and the failover resolver
+  release/
+    package-release.sh — the ONE package recipe (build, two-route proof,
+                         tarball, checksums, signature, self-verify)
+    refresh-prebuilt.sh — the ONE writer of the ebpf-prebuilt/ lane
+    wait-for-ci.sh     — the release lane's CI serialization
+    generate-provenance-words.py — the masked provenance words
   package/
     install-on-my-machine.sh — the owner's one-click install (CPU
                          level detect, parity alias build, /usr/bin,
                          -V verify)
     uninstall.sh       — the uninstall twin (pins swept first)
+  sandbox/
+    rootfs-pack.py, sandbox-init.sh, zyclanium-sandbox.sh — the KVM
+                         micro-kernel sandbox the kernel witnesses boot
   supermassive/
     test.py            — rootless unit, CLI, and static-gate harness;
-                         the KVM witness results are recorded in
-                         docs/CROSS_DISTRO_RESULTS.md
+    stress-scale.sh, legs/low.sh — the scale leg and the root battery
     surfaces/          — alpine-smoke.sh + container-e2e.sh (the
-                         docker surfaces the CI lanes drive)
+                         docker surfaces the CI lanes drive); the KVM
+                         witness results are recorded in
+                         docs/CROSS_DISTRO_RESULTS.md
 
-fuzz/                  — the fuzz workspace (separate Cargo.lock on
-                         purpose): comm_render, json_escape,
-                         cli_parse - each path-includes the src/
-                         bytes the binary ships; seeds/ are the
-                         committed anchors, the grown corpus stays
-                         untracked
+fuzz/                  — the fuzz workspace (its own Cargo.toml; its
+                         Cargo.lock is generated locally and untracked):
+                         comm_render, json_escape, cli_parse - each
+                         path-includes the src/ bytes the binary ships;
+                         seeds/ are the committed anchors, the grown
+                         corpus stays untracked
 repos-for-ci/          — the tested apt mirror pool (oQs-BW1)
 
 docs/                  — the documentation tree (RULES, ARCHITECTURE,
@@ -231,7 +283,7 @@ project prefix, `zyclanium - Fuzz` and `zyclanium - Proofs`.
 
 ## Coding Standards
 
-1. **LOC limit**: < 600 lines per `.rs` file (hard cap, owner rule —
+1. **LOC limit**: at most 600 lines per `.rs` file (hard cap, owner rule —
    the `// LOC_EXEMPT:` marker is retired for Rust, an over-cap file is
    split into modules; enforced by `scripts/gates/check-loc.sh`, wired
    into `gate-keepers.sh` — the rule's home is
@@ -260,12 +312,14 @@ project prefix, `zyclanium - Fuzz` and `zyclanium - Proofs`.
    the default; `--self-test` walks the verdict matrix).
 5. **No tc/nft/systemd-wrapper**: pure eBPF only on `main`
 6. **Fail-safe**: BPF programs return 1 (allow) on every error path
-7. **Lowercase units**: rate formats use `kb`, `mb`, `gb` (no uppercase, no `/s`)
+7. **Byte units**: SI and uppercase (`KB`, `MB`, `GB`, the 1e3 ladder in
+   `src/util/mod.rs`); a rate carries the `/s` suffix (`pages/s`,
+   `1200/s`) and a slow cadence names its window (`pages/3s`)
 8. **Dependency discipline** (NIGHT-hunt-6 supply-chain rule): every
    direct dependency needs live call sites and an entry in
    `docs/DEPENDENCY_AUDIT.md`; feature lists are trimmed to the modules
-   actually used (`default-features = false` + explicit features, see
-   the `clap`/`nix` entries in `Cargo.toml`); zero-call-site deps get
+   actually used (explicit feature lists trimmed to the modules with
+   call sites, see the `nix` entry in `Cargo.toml`); zero-call-site deps get
    removed, not kept "for later". No time crates — wall-clock math is
    the Hinnant civil-from-days algorithm in `build.rs` (chrono is
    banned in `deny.toml`; re-adding it fails CI). `deny.toml` runs the
@@ -298,8 +352,8 @@ the exact shape the CI "build.sh check-all -q" job runs: the gate CI
 enforces and the gate the owner runs before a commit are one invocation,
 so the two can never drift apart. The whole run is held to the owner's
 2-minute cap; CI owns the heavy lifting. cargo-audit and cargo-deny are
-not part of check-all — they ride their own lane (audit.yml) on every
-push.
+not part of check-all — they ride their own lane (audit.yml) on
+every push, every pull request, and a weekly schedule.
 
 Tests are hermetic by contract (the night-peak-lts closure review's
 CLAR-2): every color/term environment variable a test depends on is

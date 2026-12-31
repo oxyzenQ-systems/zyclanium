@@ -563,15 +563,16 @@ integration suites, the musl release build, the eBPF object
 byte-identity between the two build routes, the reproducible
 lane's two-path proof (object, binary and release tarball `cmp`
 clean), the wholesale gate family, and the rootless
-supermassive harness (5 checks). The deeper proof lanes ride the
-same estate: Miri UB verification of the pure families (40 tests
-under the interpreter), the fuzz regression net over the three
+supermassive harness (6 checks). The deeper proof lanes ride the
+same estate: Miri UB verification of the pure families (160 tests
+under the interpreter, 9 families), the fuzz regression net over the three
 pure cores (the comm renderer, the JSON escaper, the CLI parser -
 it found and fixed two real terminal-safety gaps in its first
 session), the resource contract (cold start, peak RSS, run-to-run
 RSS stability, throughput - RRC-VERDICT on the runner kernel), the netrunner
-critical-usage simulation (the live attach + canary proof as root;
-the refusal direction as non-root), and the alpine + container
+critical-usage simulation (the live attach, the canary's exec and
+the two block-I/O rows as root; the refusal direction as
+non-root), and the alpine + container
 E2E surfaces. Rootless jobs report the live-attach skip honestly;
 the KVM witness lane records attach, stream, and detach on three
 kernel generations (docs/CROSS_DISTRO_RESULTS.md). The claims ledger above is the

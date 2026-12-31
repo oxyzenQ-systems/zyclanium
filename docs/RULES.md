@@ -98,10 +98,20 @@ a warning.
 ## CI runtime caps
 
 every workflow job declares `timeout-minutes` - a lane that hangs
-must die on its own: gate lanes 10, build lanes 15-20, the
-package lane 25. nothing rides longer than 25 minutes; the
-2-minute local cap (below) keeps the developer side fast and CI
-owns the heavy lifting.
+must die on its own. the floor is 5 minutes (the short gate seats;
+a cap below it kills honest work on runner jitter rather than on
+real failures); the ordinary ceiling is 25 (the package lane); two
+lanes carry 45 by the law's own exception and are still bound by
+that hard ceiling - miri (an interpreted run is the point of the
+lane) and reproducible (two clean builds plus the byte compare).
+nothing rides past 45. only the maintenance lanes ride a
+`schedule:` trigger (the advisory watch, codeql, the weekly
+dependency sentinel, the daily lane janitor): every test lane is
+trigger-by-commit on main. the 2-minute local cap (the manual
+workflow) keeps the developer side fast and CI owns the heavy
+lifting. `scripts/gates/check-timeout-caps.py` holds all three laws
+on every push; its `--self-test` walks the verdict matrix over
+scratch workflows.
 
 ## the rust toolchain pin
 

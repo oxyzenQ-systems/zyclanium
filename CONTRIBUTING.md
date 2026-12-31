@@ -334,7 +334,10 @@ the push when the CI lane hands over the range; the wholesale arm
 behind the hook), the tracked-names gate
 (check-tracked-names.sh --self-test: force-added secret and junk
 names are refused in scratch repositories, then the tracked tree is
-swept - the second wall behind .gitignore), the
+swept - the second wall behind .gitignore), the CI runtime-caps law
+(check-timeout-caps.py --self-test, then the estate's workflows:
+every job capped, none below the floor or above its ceiling, no
+schedule on a test lane), the
 evidence manifest (check-evidence-manifest.sh - the manifest covers
 the tree and the generator reproduces it), plus the syntax
 sub-checks (bash -n over shell scripts, TOML and YAML parse

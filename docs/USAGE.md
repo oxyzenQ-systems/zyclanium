@@ -325,6 +325,10 @@ related lanes:
 - `bash scripts/gates/check-tracked-names.sh` - the second wall
   behind .gitignore: no tracked file carries a secret or junk name;
   `--self-test` force-adds both classes in scratch repositories
+- `python3 scripts/gates/check-timeout-caps.py` - the CI runtime
+  law over the workflows (every job capped, the floor and the
+  ceilings, no schedule on a test lane); `--self-test` walks the
+  verdict matrix over scratch workflows
 - `bash scripts/gates/check-commit-trailers.sh --check [<range>]` -
   the attribution law (a tool vendor's `Co-Authored-By:` line never
   rides a commit), live as the second gate of the same hook;

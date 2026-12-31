@@ -7,7 +7,8 @@
 #
 #   ./scripts/build.sh check-all      fmt --check, clippy (both lanes),
 #                                     tests (both lanes), musl release
-#                                     build, the CLI battery
+#                                     build (the CLI battery is the
+#                                     supermassive harness's, not here)
 #   ./scripts/build.sh check-all -q   essentials only (the CI shape)
 #   ./scripts/build.sh build          debug build (full lane)
 #   ./scripts/build.sh test           both test lanes

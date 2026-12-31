@@ -69,12 +69,13 @@ every `--realtime` seconds:
 
 ```text
 $ sudo zyclanium attach
-attached: sched+kmem+block oQs-ZADC (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under /sys/fs/bpf/zyclanium (7 programs, 7 links, 6 maps); maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2.1MB of the 67.1MB budget (sized for 8 CPUs; the budget is the machine's - MemTotal / 256 with a 67108864-byte floor)
+attached: sched+kmem+block oQs-ZADC (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned under /sys/fs/bpf/zyclanium (7 programs, 7 links, 6 maps); maps: proc-keyed 1024 slots, cgroup-keyed 1024 slots, worst-case 1.5MB of the 67.1MB budget (sized for 8 CPUs)
+schedstats: enabled (kernel.sched_schedstats was 0; detach restores it) - WAIT events ride
 
 $ zyclanium | cat
 PID       CPU%   RUNTIME(ms)  WAIT(ms)  COMM
-1834       12.3           123        45  alacritty
-1899        0.4             4         1  tmux
+1834       12.3          123        45  alacritty
+1899        0.4            4         1  tmux
 runtime: 812 events counted, 0 lost
 wait: 798 events counted, 0 lost
 page: 403 events counted, 0 lost
@@ -85,10 +86,11 @@ block_io: cgroup 4521: r12.3KB/s w4.1KB/s
 
 $ zyclanium status
 oQs-ZADC: attached (pins under /sys/fs/bpf/zyclanium)
-maps: proc-keyed 4096 slots, cgroup-keyed 1024 slots, worst-case 2.1MB of the 67.1MB budget (sized for 8 CPUs; the budget is the machine's - MemTotal / 256 with a 67108864-byte floor)
+maps: proc-keyed 1024 slots, cgroup-keyed 1024 slots, worst-case 1.5MB of the 67.1MB budget (sized for 8 CPUs)
 events: offered=1024 submitted=1024 dropped=0
 runtime: offers=812 overflow=0
 wait: offers=798 overflow=0
+schedstats: schedstats on
 page: offers=403 overflow=0
 block: offers=12 overflow=0
 loss: drop=0 evict=<reader-session> overflow=0 (evict is the running reader's lower-bound count; the tick footer reports it live)
@@ -297,9 +299,9 @@ cargo build --release --locked --target x86_64-unknown-linux-musl
 ```
 
 The full orchestrator: `./scripts/build.sh check-all` (fmt, clippy
-both lanes, tests both lanes, the musl release build, the CLI
-battery - the strict 2-minute local cap), `test`, `clean`, `fmt`,
-`package`.
+both lanes, tests both lanes, the musl release build - the strict
+2-minute local cap), `build`, `test`, `clean`, `fmt`, `package`,
+`miri` (and `miri-status`).
 
 ### Usage
 
@@ -338,9 +340,9 @@ exec: 1834      1834      4521               alacritty
 
 The JSON lane (`--print-json`) is hand-rolled (no serde): one
 sorted-key JSON object per one-shot command (`status`, `doctor`,
-`show-process`, `show-cgroup`) and, for the default run, one
-`snapshot` object for one interval - then it exits, never the
-TUI. A refusal under the flag is a JSON error object carrying the
+`sig`, `show-process`, `show-cgroup`, `list-available-cgroups`,
+`--check-update`) and, for the default run, one `snapshot` object
+for one interval - then it exits, never the TUI. A refusal under the flag is a JSON error object carrying the
 error's own exit code. The shapes are pinned byte for byte by
 tests and shown in [docs/USAGE.md](docs/USAGE.md), told once
 there.
@@ -411,10 +413,13 @@ build.rs         drives the nested nightly cross-compile hermeti-
                  cally (the parent's rustflags can never leak in)
                  and embeds the validated object into the binary
 ebpf-prebuilt/   the maintainer-built eBPF object + its provenance
-                 manifest: what a registry tarball ships and the
-                 release lane embeds (ZYCLANIUM_USE_PREBUILT_EBPF=1)
-src/cli          the hand-rolled parser (no clap): one file, the
-                 whole grammar
+                 manifest: what a registry tarball ships; a checkout
+                 builds the object from source (the package lane
+                 proves the two routes byte-identical) and the
+                 prebuilt object is the opt-in
+                 (ZYCLANIUM_USE_PREBUILT_EBPF=1)
+src/cli          the hand-rolled parser (no clap): mod.rs, the
+                 whole grammar, and suggest.rs, the near-miss tip
 src/commands     attach/detach/run/status/doctor/sig, the focused
                  views, the cgroup v2 listing
 src/ebpf         the loader: parse the embedded object, load,
@@ -526,7 +531,8 @@ sources); the eBPF datapath is read-only by construction.
 - [docs/VERIFY_RELEASE.md](docs/VERIFY_RELEASE.md) - the release
   verification recipe
 - [docs/CROSS_DISTRO_RESULTS.md](docs/CROSS_DISTRO_RESULTS.md) -
-  the multi-kernel matrix (empty until real runs, by law)
+  the recorded multi-kernel matrix (three KVM witnesses and the
+  hosted runner; no row exists until a real run records it)
 - [docs/SAFETY_ANALYSIS.md](docs/SAFETY_ANALYSIS.md) - what the
   datapath can and cannot touch
 - [CHANGELOG.md](CHANGELOG.md) - told once, per milestone

@@ -17,7 +17,8 @@
 # gate, renumbered whenever a gate joins or moves):
 #   1. SPDX license headers (scripts/gates/check-headers.sh)
 #   2. File permissions 644/755 (check-permissions.sh)
-#   3. Emoji/symbol sweep (check-emoji.sh)
+#   3. Emoji sweep (check-emoji.sh: the tracked tree, then its
+#      planted-emoji --self-test - the gate is proven, not assumed)
 #   4. Dependency bans (check-dep-bans.sh)
 #   5. Lowercase law (check-name-case.py)
 #   6. Source-root law (check-src-root.sh)
@@ -88,6 +89,7 @@ run_gate() {
 run_gate "headers" bash scripts/gates/check-headers.sh
 run_gate "permissions" bash scripts/gates/check-permissions.sh
 run_gate "emoji" bash scripts/gates/check-emoji.sh
+run_gate "emoji self-test" bash scripts/gates/check-emoji.sh --self-test
 run_gate "dep-bans" bash scripts/gates/check-dep-bans.sh
 run_gate "name-case" python3 scripts/gates/check-name-case.py
 run_gate "src-root" bash scripts/gates/check-src-root.sh

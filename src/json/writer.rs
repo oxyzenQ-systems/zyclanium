@@ -219,9 +219,13 @@ mod tests {
     /// string whose interior holds no raw control byte and no
     /// unescaped quote or backslash, and must decode back to the
     /// input through the test's own strict unescaper.
+    // NON_LATIN_FIXTURE: the alphabet must carry a CJK ideograph and an
+    // astral scalar (U+1D11E) - the multi-byte and four-byte classes the
+    // escaper has to round-trip; an emoji would do the same job and is
+    // banned from the tree.
     #[test]
     fn escaped_strings_are_quoted_and_round_trip() {
-        let alphabet: Vec<char> = "\"\\\n\r\t\u{8}\u{c}\u{0}\u{1f}\u{7f}\u{9f}\u{80}é中🙂a Z/"
+        let alphabet: Vec<char> = "\"\\\n\r\t\u{8}\u{c}\u{0}\u{1f}\u{7f}\u{9f}\u{80}é中𝄞a Z/"
             .chars()
             .collect();
         let mut state: u64 = 0x2545_F491_4F6C_DD1D;

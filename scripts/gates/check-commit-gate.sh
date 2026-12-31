@@ -77,13 +77,15 @@ judge() {
 		echo "        (git commit --signoff plus the identity, or paste the line)"
 		failed=1
 	fi
-	# the language law: the same emoji class the tree-wide gate
-	# (scripts/gates/check-emoji.sh) holds the files to - the
-	# symbol and dingbat blocks from U+2600 up (which is where the
-	# emoji live, the check-mark and the star included) and the
-	# arrow block. The old threshold sat at U+3000 and waved a
-	# check-mark emoji through; a commit message renders into the
-	# history forever, so the two gates now share one class.
+	# the language law: a commit message is held to a stricter
+	# class than the files - the symbol and dingbat blocks from
+	# U+2600 up (which is where the emoji live, the check-mark and
+	# the star included) and the arrow block. The tree-wide emoji
+	# gate (scripts/gates/check-emoji.sh) blocks the emoji classes
+	# and lets the typographic house style ride, prose arrows
+	# included; a commit message renders into the history forever,
+	# in plain text, so it takes neither. The old threshold sat at
+	# U+3000 and waved a check-mark emoji through.
 	if ! python3 - "${msg}" <<'PYEOF'
 import sys
 data = open(sys.argv[1], encoding="utf-8").read()

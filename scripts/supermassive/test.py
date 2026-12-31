@@ -161,7 +161,7 @@ def main() -> int:
             "attach-smoke",
             "SKIPPED and reported: "
             + "; ".join(why)
-            + ". the live proof stays with a 5.15+ root host (the owner's machine or the future KVM lane)",
+            + ". the live proof rides the netrunner root leg and the kernel-witnesses lane",
             True,  # a reported skip is an honest pass of the harness's own contract
         )
 

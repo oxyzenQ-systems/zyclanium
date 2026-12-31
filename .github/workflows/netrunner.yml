@@ -1,18 +1,23 @@
 # SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # The netrunner lane (the zejtron netrunner shape, M0a edition -
-# night-masterzen-1): the critical-usage simulation on the runner's
-# real kernel. Two legs, uid-adaptive:
-#   root leg   - the live eBPF attach: a canary process is created,
-#                its exec events must appear in the stream, detach
-#                must sweep the pins (the only place CI proves the
-#                oQs-ZADC actually taps)
+# night-masterzen-1): the critical-usage simulation on the hosted
+# runner's own kernel - whatever kernel the runner image carries
+# that day, printed on every run (`kernel $(uname -r)`). Two legs:
+#   root leg   - the live eBPF attach on the runner's kernel: a
+#                canary process is created and its exec events must
+#                appear in the stream; one dd is driven through the
+#                block layer and, on a host with a block device, the
+#                block counter must move; detach must sweep the pins.
+#                The witness micro-VMs carry no block device, so this
+#                leg is where the block lane meets a real one
 #   non-root   - attach must refuse with the reason named; the
 #                detached evidence must still answer
 #
-# The KVM micro-VM floor (5.15 LTS in a VM) is the named-pending
-# lane - it needs the sandbox stack and does NOT run here; the
-# honest ledger lives in docs/CROSS_DISTRO_RESULTS.md.
+# The fixed-kernel proofs are the kernel-witnesses lane's
+# (supermassive-kernel-witnesses.yml: KVM micro-VMs on jammy 5.15,
+# noble 6.8 and mainline 7.4, per push); the honest ledger of every
+# recorded run lives in docs/CROSS_DISTRO_RESULTS.md.
 
 name: oQs Guard - Netrunner
 
@@ -31,12 +36,14 @@ permissions:
 
 jobs:
   root-leg:
-    # ubuntu-22.04 runs the 5.15 LTS kernel - the floor itself. The
-    # live attach proof lands on the oldest promised kernel, not a
-    # bleeding-edge one: that is the proof the lane exists for (the
-    # 24.04 runner's 7.0-azure kernel attach capability is recorded
-    # as named evidence in docs/CROSS_DISTRO_RESULTS.md).
-    name: Critical usage (root, live attach on the 5.15 floor)
+    # The label stays ubuntu-22.04 for the lane's continuity (it ran
+    # the 5.15.0-x-generic kernel when the lane landed, run
+    # 51634771183), but the hosted image's kernel is the runner's to
+    # move: the 2026-12-31 image carries 6.8.0-1077-azure. No floor is
+    # claimed from this leg - the kernel it ran on is the one the
+    # script prints, and the fixed-kernel floor proofs are the
+    # kernel-witnesses lane's.
+    name: Critical usage (root, live attach on the runner kernel)
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:

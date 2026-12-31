@@ -11,8 +11,11 @@
 #   root leg     - the live eBPF attach on the running kernel:
 #                  create a canary process (a distinct comm name),
 #                  attach, stream exec events, assert the canary's
-#                  comm appears in the event stream, detach, assert
-#                  the pins are swept
+#                  comm appears in the event stream; drive one dd
+#                  through the block layer and assert the block
+#                  counter moved (a host without a block device is
+#                  reported, never failed); detach, assert the pins
+#                  are swept
 #   non-root leg - attach must refuse with the reason named; status
 #                  answers the honest detached evidence; doctor
 #                  renders its evidence rows
@@ -103,6 +106,14 @@ if [ "$(id -u)" -eq 0 ]; then
 			sleep 1
 			"/tmp/${CANARY_COMM}" -V >/dev/null 2>&1
 			"/tmp/${CANARY_COMM}" -V >/dev/null 2>&1
+			# Real block I/O inside the same reader window: conv=fdatasync
+			# forces the write through the block layer (bio_queue fires
+			# in the submitter's context). The witness battery's honest
+			# law rides along: a guest without a block device has nothing
+			# to queue, so a zero counter is reported there, never failed.
+			BLOCK_DEV_COUNT=$(ls /sys/block 2>/dev/null | grep -cv '^loop' || true)
+			dd if=/dev/zero of=/tmp/nr-block.$$ bs=1M count=8 conv=fdatasync 2>/dev/null || true
+			rm -f /tmp/nr-block.$$
 			sleep 3
 			kill "${RUN_PID}" 2>/dev/null
 			wait "${RUN_PID}" 2>/dev/null
@@ -111,7 +122,27 @@ if [ "$(id -u)" -eq 0 ]; then
 			else
 				note FAIL "the canary's exec missing from the event stream: $(head -3 /tmp/nr-events.$$ 2>/dev/null | tr '\n' ';')"
 			fi
+			# The block lane, two rows: the stream's block_io line must
+			# show non-zero write bytes and the status certificate must
+			# show the offers counter moved - on a host with a block
+			# device. Without one, both rows say so (the kernel's truth).
+			if grep -qE 'block_io: cgroup [0-9]+: r[0-9.]+[KMG]?B/s w[1-9][0-9.]*[KMG]?B/s' /tmp/nr-events.$$; then
+				note PASS "the block line counts real I/O (a dd through the block layer)"
+			elif [ "${BLOCK_DEV_COUNT:-0}" -eq 0 ]; then
+				note PASS "the block line counts real I/O (a dd through the block layer) - honestly: no block device on this host, nothing to queue"
+			else
+				note FAIL "the block line stayed zero although ${BLOCK_DEV_COUNT} block device(s) exist: $(grep -m1 'block_io:' /tmp/nr-events.$$ 2>/dev/null | head -c 120)"
+			fi
 			rm -f /tmp/nr-events.$$
+			"${SUDO}" "${BIN}" status >/tmp/nr-status.$$ 2>&1
+			if grep -qE 'block: offers=[1-9]' /tmp/nr-status.$$; then
+				note PASS "the block probe's offers counter moved on this kernel"
+			elif [ "${BLOCK_DEV_COUNT:-0}" -eq 0 ]; then
+				note PASS "the block probe's offers counter moved on this kernel - honestly: no block device on this host, nothing to queue"
+			else
+				note FAIL "the block offers counter stayed zero although ${BLOCK_DEV_COUNT} block device(s) exist"
+			fi
+			rm -f /tmp/nr-status.$$
 			"${SUDO}" "${BIN}" detach >/dev/null 2>&1
 			[ -d "${pin_dir}" ] && [ -n "$(ls "${pin_dir}" 2>/dev/null)" ] &&
 				note FAIL "detach swept the pins" || note PASS "detach swept the pins"

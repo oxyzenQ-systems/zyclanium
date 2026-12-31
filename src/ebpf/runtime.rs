@@ -585,7 +585,7 @@ mod tests {
         assert_eq!(evictions, 2);
     }
 
-    /// The wrap law: a total that wrapped (or a oQs-ZADC restart that
+    /// The wrap law: a total that wrapped (or an oQs-ZADC restart that
     /// reset a row) is defined arithmetic — never a panic; the
     /// restarted row's diff reads as "since restart".
     #[test]

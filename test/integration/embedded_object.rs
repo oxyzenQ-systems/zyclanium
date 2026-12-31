@@ -68,7 +68,15 @@ fn embedded_object_parses_with_aya() {
         parsed.programs.contains_key("block_bio_queue"),
         "the block program must be present"
     );
-    // The four maps, by their ELF names.
+    // The six maps, by their ELF names - exactly six, no silent
+    // seventh: a pin dir holds programs + links + maps, and the
+    // witness battery names all twenty pins one by one.
+    assert_eq!(
+        parsed.maps.len(),
+        6,
+        "the embedded tap must carry exactly six maps, found: {:?}",
+        parsed.maps.keys().collect::<Vec<_>>()
+    );
     let map_names: Vec<&str> = parsed.maps.keys().map(|s| s.as_str()).collect();
     assert!(
         map_names.contains(&"exec_events"),
@@ -103,16 +111,16 @@ fn embedded_object_parses_with_aya() {
 /// `PinningType::None`, aya creates it unpinned, and every attach on
 /// every kernel dies at the verification door ("map did not land").
 /// This assertion reads the real shipped bytes, so the constructor
-/// regression cannot land again silently.
+/// regression cannot land again silently. Every map in the object
+/// is judged - the four the lane started with and the two the page
+/// and block lanes added; a hand-kept name list is how a new map
+/// ships unpinned.
 #[test]
 fn all_maps_declare_pinning_by_name() {
     let bytes = embedded_object();
     let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
-    for name in ["exec_events", "loss_stats", "runtime_ns", "wait_ns"] {
-        let map = parsed
-            .maps
-            .get(name)
-            .unwrap_or_else(|| panic!("map {name} missing, found: {:?}", parsed.maps.keys()));
+    assert!(!parsed.maps.is_empty(), "the object carries maps");
+    for (name, map) in &parsed.maps {
         assert_eq!(
             map.pinning(),
             PinningType::ByName,

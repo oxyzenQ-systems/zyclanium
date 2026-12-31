@@ -111,10 +111,9 @@ fi
 
 check_contains "attach plants the oqs_zadc" "attached: sched+kmem+block oQs-ZADC (exec, fork, exit, runtime, wait, page-alloc, block-io) pinned" 0 "$BIN" attach
 
-# the nine pins landed under the pin dir (ZX5+ZX6: 3 programs, 3
-# links, 4 maps... plus the events ring and loss array named by
-# their map pins - the count is programs+links+maps: 3+3+4 = 10
-# files, but oQs-ZADC/oqs_zadc_link count once; the enumeration IS the law)
+# the twenty pins landed under the pin dir: 7 programs + 7 links +
+# 6 maps (exec_events, loss_stats and the four rate maps). The
+# count is programs+links+maps = 20; the enumeration IS the law.
 PINS=0
 for pin in oqs_zadc oqs_zadc_link runtime_oqs_zadc runtime_oqs_zadc_link wait_oqs_zadc wait_oqs_zadc_link fork_oqs_zadc fork_oqs_zadc_link exit_oqs_zadc exit_oqs_zadc_link page_oqs_zadc page_oqs_zadc_link block_oqs_zadc block_oqs_zadc_link exec_events loss_stats runtime_ns wait_ns page_alloc block_bytes; do
 	[ -e "/sys/fs/bpf/zyclanium/$pin" ] && PINS=$((PINS + 1))

@@ -28,11 +28,14 @@
 #   #[cfg_attr(miri, ignore = "<the reason>"]
 # - it keeps running natively in every other lane (ci.yml's cargo test
 # and the supermassive battery own those surfaces). The families carry
-# two ignores today (ebpf::prebuilt's tree-pin helpers, which run git
-# and read the tracked tree from disk), and the cgroup-walk tests are
-# gated #[cfg(not(miri))] whole. A future burden test that slips in
-# anyway dies loudly inside the workflow's fail-fast cap instead of
-# hanging the runner.
+# five such ignores today (ebpf::prebuilt's three disk readers - the
+# object-vs-manifest row, the manifest lane, the tree-pin walker that
+# runs git - and terminal::owner's two lock-file tests, which
+# isolation forbids), the lane writer carries a plain #[ignore] (it is
+# scripts/release/refresh-prebuilt.sh's to run), and the cgroup-walk
+# tests are gated #[cfg(not(miri))] whole. A future burden test that
+# slips in anyway dies loudly inside the workflow's fail-fast cap
+# instead of hanging the runner.
 #
 # Scope (substring filters against the full test path; the test tree
 # is the family's Pattern C shape wired via #[path], so the filters
@@ -42,8 +45,8 @@
 #                  facts, status's certificate, sig's depth rows); the
 #                  cgroup-walk tests are gated out whole
 #   - ebpf::       the sizing law, the event-record layout, the loss
-#                  arithmetic, the prebuilt manifest parser (the two
-#                  tree-pin helpers carry their own ignores)
+#                  arithmetic, the prebuilt manifest parser (three of
+#                  its tests carry their own ignores)
 #   - json::       the writer and escaper laws
 #   - terminal::    the signal, exit-code and reset-layer laws
 #   - theme::      the oklab engine and the palette tables

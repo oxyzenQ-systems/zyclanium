@@ -43,8 +43,8 @@
 //!      set a fully-loaded machine can produce) while the four
 //!      maps' worst-case total stays <= budget;
 //!   5. if even the minimum honest sizes (1024 slots each) bust
-//!      the budget, REFUSE - a oQs-ZADC that would silently
-//!      under-allocate is a oQs-ZADC that lies about its capacity.
+//!      the budget, REFUSE - an oQs-ZADC that would silently
+//!      under-allocate is an oQs-ZADC that lies about its capacity.
 
 use crate::error::{Error, Result};
 

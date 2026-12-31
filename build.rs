@@ -26,11 +26,13 @@
 //! enters the nightly path at all.
 //!
 //! The prebuilt lane (NIGHT-ask-2, the family's ebpf-prebuilt/ shape):
-//! a registry tarball carries no ebpf/ tree, and the release lane
-//! opts in through ZYCLANIUM_USE_PREBUILT_EBPF=1 - both stage the
+//! a registry tarball carries no ebpf/ tree, so it stages the
 //! manifest-pinned object tracked in ebpf-prebuilt/ (build/prebuilt.rs
-//! verifies the pins before anything is embedded). A checkout that has
-//! the ebpf/ sources always builds them from source.
+//! verifies the pins before anything is embedded); an opt-in through
+//! ZYCLANIUM_USE_PREBUILT_EBPF=1 stages the same tracked bytes. A
+//! checkout that has the ebpf/ sources - the release lane included -
+//! builds them from source, and the parity tests pin the tracked
+//! object to that source build, so both lanes embed identical bytes.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -315,8 +317,9 @@ fn build_ebpf_objects() {
         return;
     }
 
-    // The release lane opts into the same tracked bytes, so a release
-    // binary and a registry install embed identical objects.
+    // The opt-in lane: the same tracked bytes without the eBPF
+    // toolchain. No workflow sets it - the release lane builds from
+    // source, and the parity tests keep the two the same bytes.
     if std::env::var_os("ZYCLANIUM_USE_PREBUILT_EBPF").as_deref() == Some(std::ffi::OsStr::new("1"))
     {
         prebuilt::stage_prebuilt_object(&manifest_dir, "release-prebuilt");

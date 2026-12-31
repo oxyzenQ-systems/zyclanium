@@ -27,7 +27,8 @@ the contract: "Boring and serious."
 
 ## Q2 - Is zyclanium suitable for a crates.io release?
 
-The package is ready, the upload is the owner's hand. The manifest
+`2.0.0-alpha.1` is on the registry (the owner's hand, 2026-12-26)
+and the next version walks the same path. The manifest
 carries `publish = true`, an include list (the build and nothing
 else - no scripts, docs or release tarballs ride the crate) and the
 ship-shape metadata (description, repository, keywords, categories,

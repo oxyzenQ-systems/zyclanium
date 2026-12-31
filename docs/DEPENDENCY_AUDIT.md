@@ -18,8 +18,13 @@ with zyclanium's own (much skinnier) truth.
 - 3 direct runtime dependencies in the userspace crate, 1 dev-only,
   1 exact-pinned dependency in the kernel-side crate - the whole
   estate's leanest graph
-- 26 locked crates in the root Cargo.lock, 28 in the nested ebpf
-  lock - zero from the banned family in either
+- 26 locked crates in the root Cargo.lock, zero from the banned
+  family; the nested ebpf lock holds 28, four of them banned-family
+  names (anyhow, serde, serde_derive, serde_json) riding under
+  aya-build's build-dependencies - host build-time crates of
+  aya-ebpf's own build script, compiled for the build machine,
+  never for the target, never in the object (`cargo tree -e normal`
+  under ebpf/ shows none of them)
 - the CLI parser is hand-rolled (`src/cli/`), the JSON lane is
   hand-written (`src/json/`), the terminal layer is custom termios +
   ANSI (`src/terminal/`) - the crates a normal tool would lean on
@@ -47,8 +52,13 @@ are the Hinnant civil-from-days algorithm in build.rs, std-only).
 
 1. `deny.toml [bans]` denies every banned name (the serde family:
    serde, serde_json, serde_derive; tokio; clap; crossterm;
-   ratatui) - re-adding any of them fails `cargo deny check all`
-   in the audit lane (`.github/workflows/audit.yml`).
+   ratatui; anyhow; chrono; async-trait; futures; reqwest;
+   tracing) and denies multiple versions of one crate - re-adding
+   any of them fails `cargo deny check all` in the audit lane
+   (`.github/workflows/audit.yml`), which scans the root graph. The
+   same lane runs cargo-audit over every committed lockfile (the
+   root, ebpf/, proofs/); the ebpf lock's build-time transitives are
+   the accepted exception below.
 2. `scripts/gates/check-dep-bans.sh` (gate-keepers, every commit)
    greps every tracked Cargo.toml for a direct dependency line of
    the banned family - a manifest that never reaches cargo-deny
@@ -60,7 +70,9 @@ are the Hinnant civil-from-days algorithm in build.rs, std-only).
 4. The nested `ebpf/` crate keeps its own lockfile with the
    exact-pin discipline above, and `ebpf-prebuilt/` pins the built
    object's BLAKE3 against its manifest row (the parity tests ride
-   every `cargo test`).
+   every `cargo test`). That lock moves by hand only - with its
+   `scripts/release/refresh-prebuilt.sh` in the same commit - never
+   by the weekly lock refresh.
 5. `Cargo.lock` is committed; builds run `--locked` in CI.
 
 ## accepted risks (tracked, warn-level)
@@ -71,7 +83,11 @@ are the Hinnant civil-from-days algorithm in build.rs, std-only).
   itself is version-pinned (0.11.1) by the installer, and the
   finding that the release asset download carries no checksum pin
   is on record with the owner (night-masterzen-3).
-- No crate in either lockfile carries an open RustSec advisory at
+- The ebpf lock's four banned-family names (headline above) are
+  aya-build's own build-dependencies, upstream's choice, and no
+  zyclanium code calls them; cargo-audit still judges them with the
+  rest of that lockfile on every push.
+- No crate in any lockfile carries an open RustSec advisory at
   the time of this audit; the audit lane re-checks on every push.
 
 ## The proofs package (night-focus-1)
@@ -81,7 +97,9 @@ detachment shape) carrying one dev-only instrument: proptest
 (pinned =1.12.0, the sampled-but-shrinking engine behind the
 proofs CI lane). It never enters the root manifest's dependency
 graph - the root Cargo.lock never sees it - and nothing in it
-ships in any binary. The cores it exhausts are #[path] wirings
+ships in any binary; its own lock carries proptest's dev chain
+(serde and serde_derive among them), and that chain ends at the
+harness. The cores it exhausts are #[path] wirings
 of the tree's own pure law files (src/util/mod.rs,
 build/blake3.rs), so a law the lane verifies is a law the
 binary runs. The audit's table above stays the userspace

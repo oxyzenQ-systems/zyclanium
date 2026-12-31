@@ -14,21 +14,22 @@ This document governs the use of the **zyclanium** name, logo, and associated br
 > time of that use. Earlier, unversioned revisions are recorded in
 > git history.
 >
+> **Policy version 1.1** (2026-12-17) — the license-covering sentence
+> now names the dual license (AGPL-3.0-only OR Commercial) the source
+> code actually carries, aligning the policy with the NOTICE, the
+> README and the Cargo.toml SPDX identifiers (the estate phrasing;
+> no trademark term changed).
+>
 > **Policy version 1.2** (2026-12-17) — the rebrand revision: the
 > project's Marks are now the **zyclanium** name and branding (the
 > night-masterclass-rebrand-1 whole-tree migration; the origin record
 > and lineage live in [GENESIS.md](GENESIS.md)). The former
 > name **zelynic** stays reserved by the same owner as a historical
 > mark of the same project — every release, artifact, and published
-> crate predating 2026-12-17 carries it, and it may not be used to
-> identify a derivative of either era. No other trademark term
+> crate up to the rebrand carries it (the registry holds thirty-four
+> versions under it, the last on 2026-12-17), and it may not be used
+> to identify a derivative of either era. No other trademark term
 > changed.
->
-> **Policy version 1.1** (2026-12-17) — the license-covering sentence
-> now names the dual license (AGPL-3.0-only OR Commercial) the source
-> code actually carries, aligning the policy with the NOTICE, the
-> README and the Cargo.toml SPDX identifiers (the estate phrasing;
-> no trademark term changed).
 
 Commercial licensing is separate from trademark licensing. A commercial
 source license (see [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md)) does

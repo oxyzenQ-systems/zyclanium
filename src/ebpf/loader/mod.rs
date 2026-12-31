@@ -251,11 +251,16 @@ pub fn drain_lifecycle() -> (crate::ebpf::event::LifecycleBatch, Option<String>)
         Err(e) => return (batch, Some(e.message().to_string())),
     };
     while let Some(frame) = ring.next() {
+        // A frame shorter than the 48-byte TaskEvent layout is
+        // skipped before any copy (the layout itself is pinned by
+        // the test in event.rs; the copy never reads past the frame).
+        if frame.len() < core::mem::size_of::<crate::ebpf::event::TaskEvent>() {
+            continue;
+        }
         // SAFETY: the frame is 48-byte aligned-padded TaskEvent
-        // bytes written by the kernel oQs-ZADC; read_unaligned copies
-        // them without alignment assumptions, and the frame length
-        // (48) is the record contract (the layout test in
-        // event.rs pins it).
+        // bytes written by the kernel oQs-ZADC, and its length was
+        // just checked; read_unaligned copies them without
+        // alignment assumptions.
         let record: crate::ebpf::event::TaskEvent =
             unsafe { core::ptr::read_unaligned(frame.as_ptr() as *const _) };
         if record.kind == crate::ebpf::event::task_kinds::EXIT {

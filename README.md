@@ -240,7 +240,12 @@ tokio, clap, crossterm, ratatui, ...) is enforced by a gate
 - output packages are amd64-v3 native musl (no glibc/GNU); local
   builds may also target x86-64-v4; arm64 is not built (yet)
 
-### Install from a release (recommended)
+### Install from a release
+
+The release lane runs on a `v*` tag and creates the GitHub release
+with generated notes; no release is published yet - `v2.0.0-alpha.1`
+is tagged, its GitHub release page is the owner's pending step.
+Once it is there:
 
 ```bash
 # fetch the release tarball + its checksums from the releases page
@@ -261,20 +266,21 @@ record. See [Release Verification](#release-verification).
 
 ### Install from crates.io
 
-Not yet - publication is owner-owned and manual (the upload step
-lives in [PUBLISH-CHECKLIST.md](PUBLISH-CHECKLIST.md)). The package
-is ready: `publish = true`, an include list that ships the build and
-nothing else, and a readiness lane (`.github/workflows/crates-io.yml`)
-that runs `cargo publish --dry-run --locked` on every `v*` tag and
-never uploads. Once a version is on the registry:
+`2.0.0-alpha.1` is on the registry (the owner's hand,
+2026-12-26). It is a pre-release, so the version is named:
 
 ```bash
-cargo install zyclanium --locked --version <the published version>
+cargo install zyclanium --locked --version 2.0.0-alpha.1
 ```
 
 A registry install carries no eBPF toolchain requirement: the
 build embeds the tracked `ebpf-prebuilt/` object and verifies its
-manifest pins before anything is compiled in.
+manifest pins before anything is compiled in. The package ships the
+build and nothing else (`publish = true`, an include list); the
+readiness lane (`.github/workflows/crates-io.yml`) runs
+`cargo publish --dry-run --locked` on every `v*` tag and never
+uploads - publication is owner-owned and manual, the steps in
+[PUBLISH-CHECKLIST.md](PUBLISH-CHECKLIST.md).
 
 ### Install from source
 
@@ -480,10 +486,12 @@ chain cannot. See [TRADEMARK.md](TRADEMARK.md).
 ### Stable API
 
 The CLI surface is owner-owned: `zyclanium`, `attach`, `detach`,
-`status`, `doctor`, `sig`, `-V`, `--print-json`, and
-`--reset-terminal`; flags may be added, never silently redefined.
-The repository has the `v2.0.0-alpha.1` tag; the claims ledger
-records the current proof status.
+`status`, `doctor`, `sig`, `-V`, `--print-json`,
+`--reset-terminal`, and `--check-update`; flags may be added, never
+silently redefined.
+The repository has the `v2.0.0-alpha.1` tag and the registry has
+the matching crate; the claims ledger records the current proof
+status.
 
 ### Release channels
 

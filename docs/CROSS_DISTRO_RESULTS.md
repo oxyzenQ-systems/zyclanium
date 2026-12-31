@@ -24,15 +24,16 @@ the first post-fix run is the recorded close: run 52929431016 on
 4af2695, the canary row PASS and NETRUNNER-M0A: PASS (8 checks).
 the root leg has since grown two block rows (one dd through the
 block layer: the stream's block_io line and the status certificate);
-the table records their first run once it lands - until then the
-block lane's live-I/O direction is unclaimed.
+their first run is recorded in the 6.8.0-1077-azure row below - the
+block lane's live-I/O direction is claimed on that kernel and only
+there; the witness guests have no block device.
 
 | distro | kernel | arch | attach | stream | detach | notes |
 |---|---|---|---|---|---|---|
 | ubuntu:22.04 base (witness micro-VM) | 5.15.0-25-generic (jammy GA) | x86_64 | PASS | PASS (31 event lines) | PASS | the kernel-witnesses lane, 52/52 battery rows, run 52929431005 on 4af2695 (the first green record: 23 rows, run 51636879597 on 522217b); the guest has no block device, so its two block rows pass by the honest verdict |
 | ubuntu:22.04 base (witness micro-VM) | 6.8.0-31-generic (noble GA) | x86_64 | PASS | PASS (31 event lines) | PASS | the kernel-witnesses lane, 52/52 battery rows, run 52929431005 on 4af2695; the guest has no block device, so its two block rows pass by the honest verdict |
 | ubuntu:22.04 base (witness micro-VM) | 7.4.0-070400-generic (mainline 7.4 GA) | x86_64 | PASS | PASS (31 event lines) | PASS | the kernel-witnesses lane, 52/52 battery rows, run 52929431005 on 4af2695 - the owner's asked-for kernel; the guest has no block device, so its two block rows pass by the honest verdict |
-| ubuntu-22.04 hosted runner | 6.8.0-1077-azure | x86_64 | PASS | PASS (the canary's exec in the -v stream) | PASS | the netrunner root leg, 8/8 rows, run 52929431016 on 4af2695 - the 2026-12-31 runner image's kernel |
+| ubuntu-22.04 hosted runner | 6.8.0-1077-azure | x86_64 | PASS | PASS (the canary's exec in the -v stream; the block_io line non-zero under a dd) | PASS | the netrunner root leg, 10/10 rows incl. both block rows on the runner's real block device, run 52931334776 on 8a94501 - the 2026-12-31 runner image's kernel (the 8-row record before the block rows: run 52929431016 on 4af2695) |
 | ubuntu-22.04 hosted runner | 5.15.0-x-generic | x86_64 | PASS | (the canary row FAILed - the sim's own defect, closed; see the note) | PASS | the netrunner root leg when the lane landed: 7/7 arbitration, run 51634771183 on bb8e01b |
 
 Each recorded entry names the distro, exact kernel release,
@@ -62,8 +63,9 @@ exists to record the post-fix attach evidence per kernel.
 - ubuntu-22.04 hosted runner: the netrunner root leg runs here. it
   attached live on the 5.15.0-x-generic kernel when the lane landed
   (the pinning bug refused it too, until the night-masterzen-2 fix);
-  the 2026-12-31 image carries 6.8.0-1077-azure and the leg's 8 rows
-  are green there (run 52929431016 on 4af2695). the kernel under a
+  the 2026-12-31 image carries 6.8.0-1077-azure and the leg's 10
+  rows are green there, the two block rows against the runner's
+  real block device (run 52931334776 on 8a94501). the kernel under a
   runner label is the runner's to move - every run prints its own
   (`netrunner: binary ..., kernel $(uname -r)`), and no floor is
   claimed from this leg: the 5.15 floor's live record is the

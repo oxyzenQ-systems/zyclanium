@@ -31,18 +31,36 @@ the lane proves, before the tarball may exist:
 
 ## the verification recipe (when a release exists)
 
-1. fetch the release artifact, its `.sha512sum`, and (when the
-   signing secret is configured) the `.asc` detached signature
-2. `sha512sum -c zyclanium-vX.Y.Z-linux-amd64-v3-musl.tar.gz.sha512sum`
+the release page is GitHub's own - generated notes, nothing
+hand-written beside them - so the proof lives in the artifacts:
+the tarball's `proof/` directory (package-manifest.toml,
+byte-identity.txt, claims-verification.md) and the sidecars.
+
+1. fetch the release archive, its `.sha512sum` and `.shake256`
+   sidecars, a `.b3sum` when the builder had b3sum, and (when
+   the signing secret is configured) the `.asc` detached signature.
+   the lane asserts the archive and its two checksum sidecars (and
+   re-runs the sha512 check) before it creates the release; the
+   signature and the b3sum ride when present
+2. `sha512sum -c zyclanium-vX.Y.Z-linux-amd64-v3-musl.tar.gz.sha512sum`;
+   the SHAKE256 sidecar (64 bytes, 128 hex digits) checks with
+   `python3 -c "import hashlib,sys; print(hashlib.shake_256(open(sys.argv[1],'rb').read()).hexdigest(64))" <archive>`
 3. when the `.asc` is present, verify it against
    assets/gpg/maintainer-9877FF11433117A3.asc (fingerprint pinned
    in pinned-maintainer-fpr.txt); when it is absent the release
-   shipped checksums-only (the documented fallback, never a
-   silent skip - the release notes say so)
-4. extract; read proof/package-manifest.toml: the git sha, the
-   source date epoch, the toolchain pins, the binary sha512, the
-   binary's BLAKE3 self-hash (`binary_b3`), the ebpf object sha256 -
-   every field must match the release notes
+   shipped checksums-only - the lane's log says so by name and
+   the asset inventory shows it; nothing is silently skipped
+4. extract; read proof/package-manifest.toml. [package]: name,
+   version, archive, target, platform_flags. [provenance]: git_sha,
+   git_short, source_date_epoch, toolchain_user, toolchain_ebpf,
+   bpf_linker. [digests]: binary_sha512, binary_b3,
+   ebpf_object_sha256. three of these are checkable by hand:
+   git_sha is the tagged commit (`git rev-parse v<X.Y.Z>^{commit}`),
+   source_date_epoch is that commit's committer time, and
+   binary_sha512 is `sha512sum` of the extracted binary. the
+   toolchain pins in [provenance] are kept equal to the tree's own
+   pins by the check-rust-version-sync gate (rust-toolchain.toml,
+   ebpf/rust-toolchain.toml, the bootstrap script's bpf-linker pin)
 5. run the binary: `-V` must report the exact version, the canonical
    build label, the `Signature: Pure eBPF builtin — ...` line, a
    `Depth-matrix: ... status=verified` line (fingerprint
@@ -89,7 +107,10 @@ three tiers, each claimed exactly as far as it is proven:
    rebuilds everything under another cargo home). a different
    RUSTUP_HOME is not varied by the lane and is not claimed.
 
-to reproduce a release tarball yourself today: build on a machine
-whose cargo home matches the release builder's, with the same
-toolchain pins, through the one recipe (`./scripts/release/
-package-release.sh` at the tagged commit), and `cmp` the archives.
+to reproduce a release tarball yourself: check out the tagged
+commit, use the tree's own toolchain pins (rustup reads
+rust-toolchain.toml; the eBPF lane needs its dated nightly and
+bpf-linker - ./scripts/dev/bootstrap-ebpf.sh), run the one recipe
+(`./scripts/release/package-release.sh`) and `cmp` the archives.
+the cargo home may differ (tier 3); a different RUSTUP_HOME has not
+been varied by any lane.

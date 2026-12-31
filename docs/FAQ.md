@@ -26,9 +26,10 @@ valid read posture, not a failure.
 
 Linux only, kernel 5.15 or newer, BTF present
 (`/sys/kernel/btf/vmlinux`), and a mounted BPF filesystem for
-attach. The 5.15 floor is the helper-set and BTF floor the oQs-ZADC's
-object compiles against - [KERNEL_COMPATIBILITY.md](KERNEL_COMPATIBILITY.md)
-holds the full story. `doctor` answers for the running host by
+attach. The 5.15 floor is the helper set the oQs-ZADC's object needs;
+the record offsets it reads are fixed and verified against the kernel
+sources - [KERNEL_COMPATIBILITY.md](KERNEL_COMPATIBILITY.md) holds the
+full story. `doctor` answers for the running host by
 name, including the kernel release, and never guesses.
 
 ## Read-only and the never-be fences
@@ -36,7 +37,8 @@ name, including the kernel release, and never guesses.
 ### Q: can zyclanium kill, renice, or signal anything?
 
 No - and not as a promise but as a structure. The oQs-ZADC calls no
-write-side BPF helper, so the kernel verifier itself refuses any
+helper that writes kernel or user memory, so the kernel verifier itself
+refuses any
 future drift toward control. The full list of never-calls is the
 proof document: [SAFETY_ANALYSIS.md](SAFETY_ANALYSIS.md). This is
 why an operator can run zyclanium on a production host and an SRE
@@ -74,10 +76,13 @@ The BUILD flavor names the eBPF lane: FULL-LIFE carries the
 compiled-in kernel object (the default build); HALF-LIFE is the
 dormant lane (`cargo build --no-default-features`) - the honest
 refusal build for hosts without the eBPF toolchain, whose surfaces
-say what is missing instead of pretending. A registry install and
-the release lane embed the maintainer-built object tracked in
-`ebpf-prebuilt/`; a checkout with the `ebpf/` sources builds from
-source ([ARCHITECTURE.md](ARCHITECTURE.md)).
+say what is missing instead of pretending. A registry install embeds
+the maintainer-built object tracked in `ebpf-prebuilt/` (no eBPF
+toolchain needed); a checkout with the `ebpf/` sources builds from
+source, the release lane included - its two build routes must agree
+byte for byte and the tracked object is pinned to that source build
+by test, so both lanes carry the same bytes
+([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ## Colors
 

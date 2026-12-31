@@ -6,10 +6,11 @@
 # zyclanium publish checklist
 
 The upload is the owner's hand, always - no agent and no CI lane
-publishes. This checklist is the release kit for the first registry
-landing, `2.0.0-alpha.1`: an alpha for the owner to test the
-crates.io package and the GitHub release page. `v1.0.0` is not
-released; the owner decides when that lands.
+publishes. `2.0.0-alpha.1` landed on crates.io on 2026-12-26 by
+this checklist (the owner's hand); this is the recipe for the next
+version - bump the tree with `./scripts/dev/version-to.sh`, then walk
+the steps again with the new number. `v1.0.0` is not released; the
+owner decides when a stable lands.
 
 ## What the tree already proves
 
@@ -29,11 +30,16 @@ released; the owner decides when that lands.
   no `ebpf/` tree, so `build.rs` stages the tracked `ebpf-prebuilt/`
   object and verifies its manifest pins (BLAKE3 + size) before
   anything is embedded. `cargo install zyclanium` therefore works on
-  a host with stable rust alone.
+  a host with stable rust alone - proven live:
+  `cargo install zyclanium --version 2.0.0-alpha.1 --locked` built
+  from the registry and the installed binary answered `-V` (the
+  registry route stages the tracked object; no nested build ran).
 - `cargo publish --dry-run --locked` passes in the sandbox on this
-  tree: 55 files, 769.1 KiB unpacked, 218.3 KiB compressed (the
+  tree: 86 files, 1.1 MiB unpacked, 319.1 KiB compressed (the
   number moves with the tree; the lane cap is 5 MiB compressed, half
-  of the crates.io 10 MiB cap).
+  of the crates.io 10 MiB cap). A dry run at an already-published
+  version warns `already exists on crates.io index` - the bump comes
+  first.
 - `.github/workflows/crates-io.yml` runs on every `v*` tag and on
   manual dispatch: it validates the tag against Cargo.toml, asserts
   the inventory, runs the dry run and asserts the size. It never
@@ -75,8 +81,9 @@ released; the owner decides when that lands.
    then `zyclanium -V` (the version and the eBPF lane line) and
    `zyclanium doctor`. No nightly toolchain is needed.
 9. Verify the binary against the GitHub release: the pre-release
-   page carries the tarball, its `.sha512sum`, `.shake256` and the
-   package manifest with `binary_b3`. Run
+   page carries the tarball and its `.sha512sum` and `.shake256`
+   sidecars; the package manifest with `binary_b3` is inside the
+   tarball (`proof/package-manifest.toml`). Run
    `zyclanium sig --expect-b3 <binary_b3 from the manifest>` on the
    extracted release binary: the D3 row must read
    `= the published hash`. The registry build is its own build with

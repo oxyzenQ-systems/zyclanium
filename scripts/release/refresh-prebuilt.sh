@@ -8,8 +8,10 @@
 # Regenerates ebpf-prebuilt/ - the maintainer-built eBPF object and its
 # provenance manifest that a registry tarball ships (cargo's package
 # walk skips the detached ebpf/ workspace, so a tarball carries this
-# object instead) and that the release lane embeds through
-# ZYCLANIUM_USE_PREBUILT_EBPF=1.
+# object instead) and that an opt-in build stages through
+# ZYCLANIUM_USE_PREBUILT_EBPF=1. The release lane builds from source;
+# the parity tests pin the tracked object to that source build, so the
+# two lanes embed identical bytes.
 #
 # This script is the ONE WRITER of the lane. The recipe reuses the
 # repo's own validated build: `cargo build --locked` at the root drives

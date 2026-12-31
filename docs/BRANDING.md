@@ -20,8 +20,10 @@ never drift stale.
 **zyclanium** is a read-only native Linux resource monitor via pure
 eBPF. Boring and serious. The brand reflects:
 
-- **Read-only by design** - the monitor observes; it never signals,
-  writes, or renices the system it watches
+- **Read-only by design** - the monitor observes; it never signals
+  another process, never renices, never writes to the tasks it
+  watches (one kernel knob, kernel.sched_schedstats, is bent on
+  attach and restored on detach - PHILOSOPHY.md says it once)
 - **Professionalism** - a clean hand-rolled CLI, honest diagnostics,
   no decorative noise
 - **Clarity** - one value column per report, lowercase furniture,

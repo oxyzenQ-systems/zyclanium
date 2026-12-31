@@ -37,8 +37,14 @@ under permissive licenses compatible with both doors):
 The eBPF object (the kernel-side programs) is built in-tree from
 first-party source (ebpf/src/) with aya-ebpf 0.3 (MIT OR Apache-2.0).
 There is no vendored C code, no bundled binaries beyond the tree's
-own build outputs, and no other third-party material in this
-repository.
+own build outputs, and no other third-party material in the shipped
+package.
+
+Two development-only instruments live in the repository and in no
+shipped binary: the fuzz/ harness (libfuzzer-sys 0.4 and libFuzzer's
+bundled runtime) and the proofs/ harness (proptest 1.12). Each is a
+detached workspace under its own license terms, and neither enters
+the released binary's dependency graph.
 
 The maintainer's signing key (public half) lives in
 assets/gpg/maintainer-9877FF11433117A3.asc with its pinned

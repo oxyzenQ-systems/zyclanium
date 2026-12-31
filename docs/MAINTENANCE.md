@@ -26,28 +26,41 @@ zyclanium builds two ways, and both must stay green:
   pretending. CI runs both lanes on every push; a dormant-only
   regression still fails the build.
 
-The registry and release lanes stage the maintainer-built object
-tracked in `ebpf-prebuilt/` instead of compiling (the lane facts
+The registry lane (a tarball carries no `ebpf/` tree) stages the
+maintainer-built object tracked in `ebpf-prebuilt/` instead of
+compiling; the release lane compiles from source like any checkout,
+and the parity tests hold the two to the same bytes (the lane facts
 live in [ARCHITECTURE.md](ARCHITECTURE.md); the freshness contract
 in section 4 below).
 
 ## 2. the gates and the two-minute cap
 
-`scripts/gate-keepers.sh` is the commit-time truth - the full
-section list lives in that script's own header (SPDX headers,
-permissions, the emoji sweep, dep-bans, the lowercase law, the
-source-root law, LOC caps, the toolchain pin sync, signature
-assets, README prices, actions pins, the prebuilt parity rows,
-the branding law, and the syntax parses).
+`scripts/gate-keepers.sh` is the commit-time truth - thirty-four
+sections, the full map in that script's own header: the license
+headers and permissions, the emoji, language and tracked-name sweeps
+(each proven by its planted `--self-test`), the CI runtime caps,
+dep bans, the lowercase and source-root laws, the LOC caps, the
+toolchain pin sync, the signature assets, README prices, actions
+pins, the prebuilt parity rows, the branding law, doc links, the
+scale claims, the harness references, the two commit gates (shape and
+trailers), the evidence manifest, the syntax parses, and the linter
+seats (yamllint, actionlint, codespell, markdownlint, ruff).
 `scripts/build.sh check-all -q` runs fmt + clippy (both lanes) +
 tests under a STRICT two-minute local cap - if it exceeds two
 minutes, kill it and let CI carry the heavy lifting; that cap is
-the owner's rule, not a suggestion. CI re-runs everything anyway:
-the CI lane (`ci.yml`), gate-keepers, docs (codespell), miri,
-fuzz, audit (cargo-deny advisories), codeql, reproducible, the
-resource contract, netrunner, the supermassive family, the
-kernel-witnesses matrix, and the proofs lane (proptest exhaustion
-of the pure cores' laws, 4096 cases per law, rootless).
+the owner's rule, not a suggestion. CI re-runs everything anyway.
+On every push (and most lanes on a pull request): the CI lane
+(`ci.yml`), gate-keepers, docs (`docs-ci.yml`), miri, fuzz, the
+proofs lane (proptest exhaustion of the pure cores' laws, 4096
+cases per law, rootless), audit (cargo-deny advisories),
+reproducible, the resource contract, netrunner, the supermassive
+family (`supermassive.yml` rootless, the alpine smoke, the
+container E2E) and the kernel-witnesses matrix; the CLA/DCO gate on
+pull requests. On a `v*` tag: the crates-io dry run and the release
+lane. On schedules: the weekly Supply-Chain Sentinel
+(`maintenance.yml` - the committed locks refreshed and shipped as a
+reviewable PR, never pushed straight to main) and the daily Lane
+Janitor (`lane-janitor.yml`).
 
 ## 3. the evidence manifest ritual
 
@@ -87,6 +100,13 @@ writer test is the only pen.
 - The ebpf lane rides the dated nightly
   (`ebpf/rust-toolchain.toml`) and bpf-linker 0.11.1 - three pins
   that move together (the build.rs comment names them).
+- `./scripts/dev/update-deps.sh` refreshes the tracked Cargo.lock
+  files the weekly lane may ship (the root, `fuzz/`, `proofs/`);
+  `ebpf/Cargo.lock` is excepted by design - the prebuilt pin hashes
+  the whole `ebpf/` tree, so that lock moves only by hand, in one
+  commit with its `refresh-prebuilt.sh`. The RustSec sentinel over
+  every lockfile (`./scripts/ci/supplychain-verdict.sh`) judges
+  ebpf's lock like any other.
 - Dependency changes answer to
   [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md): a new direct
   dependency needs a live call-site justification in the table, a

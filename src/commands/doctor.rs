@@ -153,7 +153,7 @@ pub(crate) fn report_from(facts: &Facts) -> Report {
     });
     if !meets {
         warnings.push(format!(
-            "kernel {release} is below the {floor} minimum \u{2014} the kernel oQs-ZADC rides BTF and the 5.15 helper set. Upgrade the kernel (any current LTS qualifies) and re-run this command"
+            "kernel {release} is below the {floor} minimum \u{2014} the kernel oQs-ZADC rides the 5.15 helper set. Upgrade the kernel (any current LTS qualifies) and re-run this command"
         ));
     }
 
@@ -170,8 +170,10 @@ pub(crate) fn report_from(facts: &Facts) -> Report {
     });
     if !btf {
         warnings.push(
-            "BTF is missing at /sys/kernel/btf/vmlinux \u{2014} the oQs-ZADC's object is compiled \
-             against the running kernel's BTF and cannot load without it"
+            "BTF is missing at /sys/kernel/btf/vmlinux \u{2014} today's probes load without it \
+             (their record offsets are fixed and source-verified), but the support matrix is \
+             BTF-present kernels: a kernel built without CONFIG_DEBUG_INFO_BTF is outside what \
+             this doctor calls green"
                 .to_string(),
         );
     }

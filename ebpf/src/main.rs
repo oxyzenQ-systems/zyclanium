@@ -329,7 +329,7 @@ pub fn sched_process_exit(ctx: TracePointContext) -> u32 {
 /// BOTH record eras the kernel family ships (see
 /// event::stat_offsets for the source-verified law):
 /// - fixed era (v5.15..v6.12): comm[16]@8, pid@24, value@32;
-/// - dynamic era (v7.4+): a u32 __data_loc@8, pid@12, value@16.
+/// - dynamic era (v6.16+): a u32 __data_loc@8, pid@12, value@16.
 /// Discriminated by the u32@8: a well-formed data_loc is small
 /// (offset<=64, len<=16); fixed-era comm[0..4] is ASCII bytes - a
 /// huge u32. A record whose value fails BOTH reads returns None
@@ -341,7 +341,7 @@ unsafe fn read_stat_record(ctx: &TracePointContext) -> Option<(u32, u64)> {
     unsafe {
         let discriminator: u32 = ctx.read_at::<u32>(stat_offsets::DISCRIMINATOR).ok()?;
         if discriminator <= stat_offsets::DATA_LOC_MAX {
-            // The dynamic era (v7.4+): __string comm.
+            // The dynamic era (v6.16+): __string comm.
             let pid = ctx.read_at::<u32>(stat_offsets::dynamic::PID).ok()?;
             let value = ctx.read_at::<u64>(stat_offsets::dynamic::VALUE).ok()?;
             Some((pid, value))
@@ -356,7 +356,7 @@ unsafe fn read_stat_record(ctx: &TracePointContext) -> Option<(u32, u64)> {
 
 /// The ZX5 oQs-ZADC: sched:sched_stat_runtime. The record's two eras
 /// are parsed by read_stat_record (fixed 5.15-6.12, dynamic
-/// 7.4+); the probe reads the RECORD's pid, not the current-task
+/// 6.16+); the probe reads the RECORD's pid, not the current-task
 /// helper: on SMP the event can fire against a remote task
 /// (another CPU's tick), where the helper would name the wrong
 /// process — the record is the truth.

@@ -106,14 +106,17 @@ fluff — lives in [docs/SAFETY_ANALYSIS.md](docs/SAFETY_ANALYSIS.md).
 - No config files, no daemons, no background network surface: the
   binary makes exactly one outbound connection, in `--check-update`,
   time-boxed and root-refused. That one response is untrusted input
-  too: the release tag it prints passes the same control-character
-  sanitizer as `/proc` comm labels (NIGHT-cybersecurity-2) — a MITM'd
-  or compromised proxy response cannot reach the admin's terminal as
-  escape sequences (OSC 52 clipboard rewrites, output forging).
+  too: the release tag it prints must BE a version (dotted digits
+  with an optional pre-release label) or the answer is refused, and
+  the refusal's quoted head carries `?` where the answer carried a
+  control byte — a MITM'd or compromised proxy response cannot
+  reach the admin's terminal as escape sequences (OSC 52 clipboard
+  rewrites, output forging); a unit test plants raw ESC, BEL and a
+  newline in the tag and reads back a clean refusal.
 - Every string that crosses a trust boundary into the terminal is
   sanitized at the boundary: process names (the `pid_comm` boundary,
   NIGHT-cybersecurity-1), the update-check release tag
-  (NIGHT-cybersecurity-2). Cgroup paths are resolved by inode and
+  (NIGHT-cybersecurity-2, judged as a version). Cgroup paths are resolved by inode and
   never rendered. The eBPF map values are treated as untrusted input
   on the kernel side (the burst/tokens/frac clamp triple, schema v6
   — see SAFETY_ANALYSIS.md's overflow audit).

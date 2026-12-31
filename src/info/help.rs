@@ -131,7 +131,7 @@ const OPTION_SPECS: &[(&str, &str, Option<&str>)] = &[
     ),
     (
         "--check-update",
-        "Check for a newer release (plain HTTP; refuses as root)",
+        "Check the latest upstream GitHub release (refuses root)",
         None,
     ),
     ("-v, --verbose", "Verbose traces", None),

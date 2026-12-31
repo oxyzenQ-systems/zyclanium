@@ -89,11 +89,6 @@ def main() -> int:
             # None (either-exit) contract; a dead pid always
             # refuses (1).
             (["show-process", "4000000"], 1, "is not live"),
-            # ZX23 shipped the real plain-HTTP lane: unprivileged, the
-            # live release host answers 301 -> https and the lane (no
-            # TLS stack by design) refuses with that reason - exit 1.
-            # Never a silent success, never a crash.
-            (["--check-update"], 1, "--check-update:"),
             # ZX24: the cgroup v2 tree (the runner is a v2 host) and
             # the typo tip (edit distance 2, exit 2).
             (["list-available-cgroups"], 0, "PROCS"),
@@ -112,8 +107,29 @@ def main() -> int:
                     f"exit={proc.returncode} (want {want_code}), text-miss: {want_text}",
                     False,
                 )
+        # --check-update is a real fetch (the system's curl against the
+        # release record): a disclosed verdict (exit 0 - up to date,
+        # update available, or throttled inside the hourly window, the
+        # Update Check banner) or a named refusal (exit 1, a
+        # "--check-update:" reason: no release published yet, a rate
+        # limit, curl absent) both pass; a crash or a silent exit
+        # never does.
         if battery_ok:
-            record("cli-battery", f"{len(checks)} live checks green", True)
+            proc = subprocess.run([str(binary), "--check-update"], capture_output=True, text=True)
+            text = proc.stdout + proc.stderr
+            verdict = proc.returncode == 0 and "zyclanium Update Check" in text
+            refusal = proc.returncode == 1 and "--check-update:" in text
+            if verdict or refusal:
+                record("cli: --check-update", "a named verdict or a named refusal", True)
+            else:
+                battery_ok = False
+                record(
+                    "cli: --check-update",
+                    f"exit={proc.returncode}, neither verdict nor named refusal",
+                    False,
+                )
+        if battery_ok:
+            record("cli-battery", f"{len(checks) + 1} live checks green", True)
 
     # 4. attach smoke - only when the environment can honestly run it
     release = platform.release()

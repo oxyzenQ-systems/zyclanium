@@ -146,10 +146,13 @@ The current build has an end-to-end seven-program eBPF oQs-ZADC:
   and the loss certificate, all read from the pinned maps.
 - `zyclanium -V`, `--help`, `sig`, `--print-json` on the one-shot
   commands above.
-- `zyclanium --check-update` - one plain-HTTP exchange with the
-  release host, refused as root. GitHub redirects plain HTTP to
-  https and this build carries no TLS stack, so today the command
-  exits 1 and names that limit rather than guessing a version.
+- `zyclanium --check-update` - the Update Check report against the
+  GitHub release record: current, latest, up to date or update
+  available. The fetch is the system's `curl` (the binary carries
+  no TLS stack of its own); refuses as root; at most one exchange
+  per hour per user (inside the window the report says
+  `throttled`); an answer that is not a release exits 1 and names
+  the reason rather than guessing a version.
 - `zyclanium --reset-terminal` - the emergency 5-layer terminal
   recovery for a terminal a dead TUI left broken.
 - `./scripts/build.sh package` - the release package lane: build

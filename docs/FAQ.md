@@ -158,12 +158,15 @@ recipe, including the out-of-band key verification, is
 No. There is no telemetry, no crash reporting, and the monitor
 itself makes no network call. `zyclanium --check-update` is the one
 outbound surface, and it runs only when that command is typed: one
-plain-HTTP request to the GitHub release record of this project
-(a GET with a `zyclanium/<version>` user agent, a 5s connect and
-read ceiling, a 65536-byte (65.5 KB) body cap), nothing else. It refuses to run
-as root. GitHub answers plain HTTP with a redirect to https; the
-build carries no TLS stack, so today the command exits 1 and says
-so rather than report a version it could not read. The read-only
+GET against the GitHub release record of this project (a
+`zyclanium` user agent, a 15s ceiling), nothing else. The binary
+carries no HTTP or TLS stack of its own - the fetch rides the
+system's `curl`, and a host without it is told so by name. It
+refuses to run as root, and it runs at most one exchange per hour
+per user: an agent looped into the command gets one fetch, then a
+disclosed `throttled` verdict. The tag it reads must be a version
+or the answer is refused, so a compromised response cannot put an
+escape sequence on the terminal. The read-only
 proof covers the network surface too
 ([SAFETY_ANALYSIS.md](SAFETY_ANALYSIS.md)).
 

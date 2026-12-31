@@ -36,7 +36,7 @@ src/info       -V, sig, the version report
 src/json       the hand-rolled writer
 src/terminal   the TUI terminal lifecycle (alt screen, raw mode, signals, one writer per tty), the 5-layer rescue
 src/theme      8 palettes, 5 frameworks
-src/update     the plain-HTTP --check-update lane
+src/update     the --check-update lane (the system's curl, the swarm bound)
 src/util       the shared small knives
 ebpf/          the no_std datapath, its own Cargo.lock
 ```

@@ -113,9 +113,10 @@ object, the musl binary and the whole release tarball.
   lane runs 60 s per target per push; a grown corpus is deliberately
   NOT committed).
 - `--check-update` is implemented and tested against a loopback
-  release host. GitHub redirects the plain-HTTP request to HTTPS,
-  which this TLS-free build cannot follow; the command reports that
-  limit by name.
+  release host through the real `curl` (a 200 release body, a
+  redirect, a 404, a 403, an unreadable body, a forged tag, a
+  closed port); the live host answers with the real record - a
+  verdict when a release exists, the named reason when none does.
 
 Every one of these is a decision with a name, not an accident —
 and none of them is claimed as done anywhere in the tree.

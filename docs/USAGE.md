@@ -32,7 +32,7 @@ one.
 | doctor | the diagnostics report: the BUILD block, the kernel/BTF/BPF fs/root/oQs-ZADC rows, the eBPF verdict, the warnings | live |
 | sig | the depth-matrix self-check: six depths, the provenance report. The report is the verdict surface (the zyntralium shape): it prints once and the exit code carries the class - AUTHENTIC exits 0, UNSIGNED and TAMPERED exit 1, no second error line. `--expect-b3 <64-hex>` turns the D3 row into a real comparison against the published release hash (a mismatch is TAMPERED, D3 named) | live |
 | --expect-b3 <64-hex> | off | sig only: the published release hash (`binary_b3` in the package manifest). The binary-self-hash row compares the running image against it; without it the row only reports the fingerprint. A non-digest value or another command is a usage error (exit 2) |
-| --check-update | release check: one plain-HTTP exchange with the release host (refuses as root, exit 1) | live, with one honest limit: GitHub answers plain HTTP with a redirect to https, and the build carries no TLS stack, so against today's release host the command exits 1 and names that reason instead of guessing. Pre-release versions compare by semver order: a `2.0.0-alpha.1` build reports `2.0.0` and `2.0.0-alpha.2` as updates and `2.0.0-alpha.1` or older as current |
+| --check-update | release check: the system's `curl` fetches the GitHub release record (refuses as root) | live: the Update Check report (current, latest, the verdict, the source). The binary carries no TLS stack, so the fetch rides `curl` on PATH - absent curl is named, exit 1. At most one completed exchange per hour per user: inside the window the report says `throttled` and the remaining time, exit 0. No release published, a rate-limited request, an unreadable answer - each is a named refusal, exit 1. Pre-release versions compare by semver order: a `2.0.0-alpha.1` build reports `2.0.0` and `2.0.0-alpha.2` as updates and `2.0.0-alpha.1` or older as current |
 | show-process PID | focused process view: the pid's subtree from /proc's parent map, runtime-annotated, tree-rendered (dead pid = loud refusal) | live |
 | show-cgroup ID | focused cgroup view: the cgroup's live tasks (every task whose /proc/<pid>/cgroup names the cgroup's v2 path), each annotated with the runtime map's CPU time; on a host with no cgroup v2 hierarchy it falls back to the page-alloc map's hot rows and labels them; an id live nowhere is a loud refusal naming the fix | live |
 | list-available-cgroups | the cgroup v2 tree from the cgroupfs walk: ID (the kernel's cgroup id, which is the cgroup directory's inode number), process count, path; needs no root and no oQs-ZADC; refuses by name on a host with no cgroup v2 hierarchy (a v1 or hybrid layout); -v traces on stderr only | live |
@@ -53,7 +53,7 @@ print the same block.
 | --depth N | 1..6, default 6 | live: the depth cap of the interactive tree view and of the focused views |
 | --no-color | off | live: forces both output lanes plain (the report paint, the error line) |
 | --reset-terminal | - | live: the emergency 5-layer recovery |
-| --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup, list-available-cgroups) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
+| --print-json | off | live: one sorted-key JSON object per one-shot command (status, doctor, sig, show-process, show-cgroup, list-available-cgroups, --check-update) and a one-shot snapshot for the default run; a refusal is a JSON error object with the error's own exit code |
 | --precision | off | live: the interactive viewport renders the tick's exact page counts and SI byte rates on the rates row - the unit names its window: pages/s at the 1 s cadence, pages/Ns at --realtime N (a three-second total is never labelled per-second) - and the one-decimal gauges (SI byte pairs on the mem/swap gauges, one-decimal CPU), in every framework's head: oQs's bar strata, spaceship's labels, focus's hairline gauges, cyberblade's compact line, oQs-cosmic's decks; a host with no swap dashes the swap gauge (the cosmic swap deck reads `Swap -`), never a 0B/0B; pty-proven live by the capture battery at both cadences and across the five heads |
 | --theme-colors NAME | 8 names, oQs default | parsed + validated |
 | --theme-framework NAME | 5 names, oQs-cosmic default | parsed + validated |
@@ -124,6 +124,14 @@ $ zyclanium --print-json                            # the default run: ONE snaps
              "loss":{"drop":0,"evict":0,"overflow":0},"page":{...},"ring_error":null,
              "rows":[{"comm":"bash","pid":1834,"runtime_ns":1500000,"wait_ns":250000},...],
              "runtime":{...},"wait":{...}}}
+
+$ zyclanium --check-update --print-json               # a completed exchange
+{"check_update":{"latest":"2.0.0","status":"up_to_date","this":"2.0.0-alpha.1",
+                 "url":"https://api.github.com/repos/oxyzenQ-systems/zyclanium/releases/latest"}}
+
+$ zyclanium --check-update --print-json               # inside the hourly window: no fetch
+{"check_update":{"retry_in_secs":3600,"status":"throttled","this":"2.0.0-alpha.1",
+                 "url":"https://github.com/oxyzenQ-systems/zyclanium/releases/latest"}}
 
 $ zyclanium show-process 1 --print-json
 {"show_process":{"depth":6,"pid":1,"root":{"children":[...],"comm":"systemd","pid":1,"runtime_ns":...}}}

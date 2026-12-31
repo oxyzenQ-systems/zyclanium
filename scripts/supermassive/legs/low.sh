@@ -539,10 +539,11 @@ else
 	row "--verbose writes its trace to stderr only" FAIL "non-table bytes on stdout"
 fi
 check_contains "a subcommand typo names the near miss" "did you mean 'show-process'?" 2 "$BIN" shw-process
-# --check-update runs a real plain-HTTP exchange, and refuses as
-# root BEFORE any socket opens (this battery runs as root: the
-# refusal is the row; the loopback 200 / redirect / TLS paths ride
-# the unit suite, the live-host TLS refusal rides test.py rootless).
+# --check-update runs a real fetch (the system's curl) and refuses
+# as root BEFORE any process spawns (this battery runs as root: the
+# refusal is the row; the loopback 200 / redirect / 404 / 403 paths
+# ride the unit suite, the live-host verdict or named refusal rides
+# test.py rootless).
 check_contains "--check-update refuses as root with the reason" "running as root" 1 "$BIN" --check-update
 check_jq "the root refusal under --print-json is a JSON error object" '.error | (.exit_code == 1) and (.message | contains("running as root"))' 1 \
 	"$BIN" --check-update --print-json

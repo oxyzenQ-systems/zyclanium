@@ -211,7 +211,7 @@ cat <<EOF
 
 Next steps (read-only monitor; attach needs root):
   sudo zyclanium attach        # pin the oQs-ZADC (doctor first is honest)
-  zyclanium doctor             # kernel floor, BTF, bpffs, lockdown - evidence-named
+  zyclanium doctor             # kernel floor, BTF, bpffs, privileges - evidence-named
   zyclanium status             # pin state, event counter, loss certificate
   sudo ./scripts/package/uninstall.sh   # leave cleanly (pins swept first)
 

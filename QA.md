@@ -14,10 +14,12 @@ zyclanium-honest — no borrowed feature claims.
 
 A professional-grade read-only native Linux resource monitor via
 pure eBPF: host readiness (`doctor` - kernel version, BTF presence,
-bpffs mount, lockdown posture, all evidence-named), the attach
-lifecycle (`run` streams exec events off a pinned, daemonless
-kernel tap; `status` reads the pin state, event counter, and the
-loss certificate back), binary identification (`sig`), and the
+bpffs mount, privileges, the schedstats knob and the map-sizing
+verdict, all evidence-named), the attach lifecycle (the default run
+streams the stat table off a pinned, daemonless kernel tap, and
+`-v` adds the exec/fork/exit events; `status` reads the pin state,
+event counter, and the loss certificate back), binary identification
+(`sig`), and the
 emergency terminal restoration (`--reset-terminal`). One static
 musl binary, no config files, no daemons, read-only by design —
 the kernel writes events, zyclanium prints them. The tagline is
@@ -95,7 +97,8 @@ built object.
 The proofs: two checkouts at different paths build the same 170728
 bytes; the tracked `ebpf-prebuilt/` object equals a source build
 from another path; and the package lane's two-route byte-identity
-(nested build.rs route vs direct `cd ebpf && cargo build`, `cmp`
+(nested build.rs route vs direct `cd ebpf && cargo build --release`,
+`cmp`
 clean, a mismatch refuses the package) still rides every package
 run. The reproducible lane goes further on every push: the release
 recipe runs twice, the second time in a copy of the tree at another

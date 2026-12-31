@@ -16,7 +16,7 @@
 //!   -v/--verbose, --realtime <1..30>, --depth <1..6>,
 //!   --no-color,
 //!   --reset-terminal, --print-json, --expect-b3 <64-hex> (sig only),
-//!   --theme-colors <name>, --theme-framework <name>
+//!   --precision, --theme-colors <name>, --theme-framework <name>
 //!
 //! One command per invocation; a second word is a usage error.
 //!

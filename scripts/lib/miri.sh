@@ -1,10 +1,10 @@
 # shellcheck shell=bash
 # SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
-# OS: Linux only - zyclanium is a Linux keyboard-sound tool.
+# OS: Linux only - zyclanium is a Linux eBPF tool.
 #
-# ZYCLANIUM BUILD MODULE: miri (night-dragon-maintenance-1, the sibling
-# zejtron's mature runner shape ported to this estate)
+# ZYCLANIUM BUILD MODULE: miri (the family's mature runner shape,
+# ported to this estate)
 #
 # Miri (the undefined-behavior detector) integration: the stamp file
 # contract, the status banner shown on every build.sh invocation, and
@@ -19,59 +19,46 @@
 # truth. The workflow (.github/workflows/miri.yml) only installs the
 # toolchain and calls the runner with --no-install.
 #
-# The incident this shape guards against (night-dinner-6, this
-# estate): a miri run hung past 30 minutes with 93% of its wall clock
-# inside FIVE tests - two full-text README/CHANGELOG doc-assertion
-# scans (~23 minutes interpreted) and three sample-loop render tests
-# (~6 minutes of pure float work). All five are pure safe code with
-# no pointer/borrow surface the other tests do not already cover, so
-# they carry #[cfg_attr(miri, ignore = "...")] (the reason spelled out
-# in each) and still run NATIVELY in every other lane.
-#
-# The admission law (what keeps the incident from recurring): the
+# The admission law (what keeps an interpreted run bounded): the
 # audited families below are the pointer/alloc/UB surface, not the
-# docs lane and not the kernel-object lane. A test that full-text
-# scans README/CHANGELOG, burns an unbounded numeric/render loop, or
-# calls into the foreign libc/kernel ABI must never enter these
-# families without
-#   #[cfg_attr(miri, ignore = "<the reason>")]
+# docs lane, not the kernel-object lane, and not anything that spawns
+# or reads a host filesystem. A test that walks /proc, /sys or the
+# cgroupfs, opens a pinned map, or spawns a process (the curl fetch,
+# the pty harness) must never enter these families without
+#   #[cfg_attr(miri, ignore = "<the reason>"]
 # - it keeps running natively in every other lane (ci.yml's cargo test
-# and the Supermassive VM battery own the docs assertions, the math
-# loops, and the kernel surface). The families carry those five
-# ignores today (verified 2026-10-26 against the tree); this law is
-# what keeps it true. A future burden test that slips in anyway dies
-# loudly inside the workflow's fail-fast cap instead of hanging the
-# runner.
+# and the supermassive battery own those surfaces). The families carry
+# two ignores today (ebpf::prebuilt's tree-pin helpers, which run git
+# and read the tracked tree from disk), and the cgroup-walk tests are
+# gated #[cfg(not(miri))] whole. A future burden test that slips in
+# anyway dies loudly inside the workflow's fail-fast cap instead of
+# hanging the runner.
 #
 # Scope (substring filters against the full test path; the test tree
-# is the zelynic Pattern C shape wired via #[path], so the filters
+# is the family's Pattern C shape wired via #[path], so the filters
 # mirror the src module paths):
-#   - cli::        the clap argument pins, the suggestion ladder,
-#                  the ux contract
-#   - commands::   the command-surface output contracts (the two
-#                  rlimit-ABI pins inside carry their own miri
-#                  ignores - foreign libc is not interpretable)
-#   - core::       the core math and string pins
-#   - engine::     the voice-pool lifecycle math (the two one-second
-#                  render loops and the pool loop carry their own
-#                  miri ignores; the freeze doc-assertions carry the
-#                  two README/CHANGELOG-scan ignores)
-#   - info::       the Hinnant civil-clock lanes + the build report
-#   - output::     the output-surface pins
-#   - profiles::   the preset tuning tables and registry pins
-#   - preset_tests the session preset parser/validator pins (the one
-#                  pure slice of the session tree - the orphan,
-#                  privilege, and kernel families read /proc, /sys,
-#                  and spawn processes, shapes miri cannot run, so
-#                  the session tree rides OUTSIDE the audited scope)
-#   The ebpf tree rides outside too: the loader/bpf-syscall/pin
-#   surface is the kernel-object estate, not the pure core (its
-#   interpreter-hostile pins already carry their own miri ignores).
+#   - cli::        the argument-grammar pins and the near-miss suggester
+#   - commands::   the command-surface output contracts (doctor's
+#                  facts, status's certificate, sig's depth rows); the
+#                  cgroup-walk tests are gated out whole
+#   - ebpf::       the sizing law, the event-record layout, the loss
+#                  arithmetic, the prebuilt manifest parser (the two
+#                  tree-pin helpers carry their own ignores)
+#   - json::       the writer and escaper laws
+#   - terminal::    the signal, exit-code and reset-layer laws
+#   - theme::      the oklab engine and the palette tables
+#   - info::       the Hinnant civil-clock lanes, the build facts and
+#                  the provenance layers
+#   - util::       the comm sanitizer and the SI formatter
+#   - error::      the exit-code contract
+#   Outside the audited scope: tui:: (the pty harness spawns the
+#   binary and reads a tty), update:: (the fetch spawns curl), and
+#   the loader's kernel surface (the bpf syscall is not interpretable).
 #
-# Miri flags: -Zmiri-disable-isolation is deliberately NOT set (the
-# zyclanium contract, unchanged) - the audited families must stay
-# deterministic; a test needing host isolation is a test bug, and
-# miri failing loudly is the contract.
+# Miri flags: -Zmiri-disable-isolation is deliberately NOT set - the
+# audited families must stay deterministic; a test needing host
+# isolation is a test bug, and miri failing loudly is the contract
+# (the runner honors an MIRIFLAGS the caller exports; CI exports none).
 #
 # Verification status is cached in target/miri-stamp (key=value
 # format) so a build does not re-run miri; the banner at the start of

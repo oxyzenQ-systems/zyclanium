@@ -17,7 +17,7 @@ zyclanium's papers. read in this order for the full picture:
 | [SAFETY_ANALYSIS.md](SAFETY_ANALYSIS.md) | the read-only proof: what the program never calls |
 | [CLAIMS_VERIFICATION.md](CLAIMS_VERIFICATION.md) | every claim and its proof command; the product status ledger |
 | [VERIFY_RELEASE.md](VERIFY_RELEASE.md) | how to verify a release: the package lane's own proof + the verifier's recipe |
-| [CROSS_DISTRO_RESULTS.md](CROSS_DISTRO_RESULTS.md) | recorded KVM witness results across three kernel generations |
+| [CROSS_DISTRO_RESULTS.md](CROSS_DISTRO_RESULTS.md) | the recorded runs: the KVM witnesses across three kernel generations and the hosted runner's kernels, each with its run id |
 | [FAQ.md](FAQ.md) | the questions a first-time user asks: root, kernels, read-only, no GPU, no serde, colors, verifying |
 | [LICENSING_FAQ.md](LICENSING_FAQ.md) | the licensing questions: the AGPL path, the tiers, the CLA terms, the payment |
 | [MAINTENANCE.md](MAINTENANCE.md) | the owner's playbook: the two build lanes, the gates and the two-minute cap, the manifest and prebuilt rituals, the wake-up checklist |

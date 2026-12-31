@@ -4,9 +4,10 @@
 # The oQs Guard - Dependency Maintenance (the zylaxion shape,
 # M0a edition - night-masterzen-1). The weekly lane that keeps the
 # estate's locks honest: every committed Cargo.lock refreshed, the
-# RustSec sentinel arbitrating pre/post, the quality gates re-proven,
-# and the whole result shipped as a reviewable PR - never pushed
-# straight to main. The old weekly-checks-only heartbeat retired:
+# prebuilt eBPF lane healed by its one writer when the ebpf/ lock
+# moved (the parity rider), the RustSec sentinel arbitrating pre/post,
+# the quality gates re-proven, and the whole result shipped as a
+# reviewable PR - never pushed straight to main. The old weekly-checks-only heartbeat retired:
 # the drift it watched for is now FIXED by the same lane, not just
 # reported.
 #
@@ -90,6 +91,25 @@ jobs:
       - name: oQs-BW1 post-pass (classify cleared vs surviving)
         run: python3 scripts/dev/security-sweep.py post
 
+      # The rider: the refresh can move the ebpf/ tree (its own
+      # Cargo.lock rides the sweep), and the prebuilt lane pins that
+      # tree's BLAKE3 - an unhealed pin would redden every quality gate
+      # for the whole week. The ONE WRITER heals here, where the full
+      # toolchain (the dated nightly + bpf-linker) is already installed:
+      # the read-only verdict first, the writer only when the pin lags,
+      # and a writer failure fails the job - a sweep never ships a lane
+      # it cannot prove (the reference lane's shape). The scan-only red
+      # button skips the rider whole: it ships nothing.
+      - name: Keep the prebuilt lane in parity (the one writer)
+        if: ${{ !inputs.scan_only }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if ! ./scripts/release/refresh-prebuilt.sh --check; then
+            echo "the ebpf/ tree moved — the one writer refreshes the prebuilt lane"
+            ./scripts/release/refresh-prebuilt.sh
+          fi
+
       - name: Quality gates (the same surface ci.yml holds)
         run: |
           set -euo pipefail
@@ -102,13 +122,17 @@ jobs:
         run: |
           set -euo pipefail
           paths="$(git diff --name-only; git ls-files --others --exclude-standard)"
-          bad=$(echo "$paths" | grep -vE '(^$)|(^|/)Cargo\.lock$' || true)
+          # The prebuilt lane is the one rider a lock refresh may move
+          # (ebpf/Cargo.lock stales its tree pin; the writer above
+          # heals it) - every other path stays outside the sweep.
+          bad=$(echo "$paths" | grep -vE '(^$)|(^|/)Cargo\.lock$|^ebpf-prebuilt/' || true)
           if [ -n "$bad" ]; then
-            echo "::error::Auto-update may only modify Cargo.lock files - these paths moved:"
+            echo "::error::Auto-update may move Cargo.lock files and the"
+            echo "::error::healed ebpf-prebuilt/ lane only - these paths moved:"
             echo "$bad"
             exit 1
           fi
-          echo "scope lock: the diff touches Cargo.lock files only"
+          echo "scope lock: the diff touches Cargo.lock files and the prebuilt lane only"
 
       - name: Ship the weekly update (the lane PR)
         if: ${{ !inputs.scan_only }}
@@ -120,6 +144,12 @@ jobs:
             echo "no lock drift this week - nothing to ship"
             exit 0
           fi
+          # The lane commit is the bot's own (github-actions[bot], the
+          # same identity the reference lane rides): a runner checkout
+          # carries no git identity, and a commit without one dies at
+          # "Author identity unknown".
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           BRANCH="chore/deps-weekly-$(date -u +%F)"
           # supersede a same-day lane that already exists
           git push origin --delete "${BRANCH}" 2>/dev/null || true
@@ -133,7 +163,8 @@ jobs:
           OG_NOTE="oQs Guard sweep: every committed Cargo.lock refreshed"
           OG_NOTE="${OG_NOTE} via scripts/dev/update-deps.sh; the oQs-BW1"
           OG_NOTE="${OG_NOTE} sentinel arbitrated pre/post and the scope"
-          OG_NOTE="${OG_NOTE} lock held the diff to lockfiles."
+          OG_NOTE="${OG_NOTE} lock held the diff to lockfiles and the"
+          OG_NOTE="${OG_NOTE} healed prebuilt lane."
           git commit -m "chore: weekly dependency update" -m "${OG_NOTE}"
           git fetch origin main && git rebase origin/main
           git push origin "${BRANCH}"

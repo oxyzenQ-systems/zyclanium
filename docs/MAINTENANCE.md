@@ -100,13 +100,15 @@ writer test is the only pen.
 - The ebpf lane rides the dated nightly
   (`ebpf/rust-toolchain.toml`) and bpf-linker 0.11.1 - three pins
   that move together (the build.rs comment names them).
-- `./scripts/dev/update-deps.sh` refreshes the tracked Cargo.lock
-  files the weekly lane may ship (the root, `fuzz/`, `proofs/`);
-  `ebpf/Cargo.lock` is excepted by design - the prebuilt pin hashes
-  the whole `ebpf/` tree, so that lock moves only by hand, in one
-  commit with its `refresh-prebuilt.sh`. The RustSec sentinel over
-  every lockfile (`./scripts/ci/supplychain-verdict.sh`) judges
-  ebpf's lock like any other.
+- `./scripts/dev/update-deps.sh` refreshes every tracked Cargo.lock
+  (the root, `fuzz/`, `ebpf/`, `proofs/`). An `ebpf/` lock bump
+  stales the prebuilt pin, so the weekly lane carries the parity
+  rider right after: `scripts/release/refresh-prebuilt.sh --check`
+  (the read-only verdict), then the one writer when the pin lags,
+  and the healed `ebpf-prebuilt/` stages with the locks (the
+  reference lane's shape). By hand the same law: an `ebpf/` lock
+  bump lands in one commit with its refresh. The RustSec sentinel
+  (`./scripts/ci/supplychain-verdict.sh`) judges every lockfile.
 - Dependency changes answer to
   [DEPENDENCY_AUDIT.md](DEPENDENCY_AUDIT.md): a new direct
   dependency needs a live call-site justification in the table, a

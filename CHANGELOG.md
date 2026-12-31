@@ -7,16 +7,75 @@ all notable changes to zyclanium are documented here. the format
 follows keep-a-changelog (https://keepachangelog.com); the versioning
 is owner-owned (no agent bumps versions or tags).
 
-## [Unreleased]
 ## [Released]
 
 v2.0.0-alpha.1
 
-## [v2.0.0-alpha.1] — 2026-12-26
+## [v2.0.0-alpha.1] — the registry rehearsal alpha — 2026-12-26
 
-(the next cycle lands here; `v1.0.0` is not released - the owner decides when it ships)
+the first registry landing: the owner published `zyclanium`
+2.0.0-alpha.1 to crates.io on 2026-12-26 (the tag `v2.0.0-alpha.1`
+exists; its GitHub release page is the owner's pending step, and
+`--check-update` has no release record to read until it ships). The
+cycle kept no running notes under this heading before the release,
+so this ledger does not retro-write them - the record of what
+shipped is the tag itself (`git log v2.0.0-alpha.1`).
 
-## [v2.0.0-alpha.1] — the registry rehearsal alpha — 2026-12-25
+`v1.0.0` is not released; the owner decides when a stable lands.
 
-## [v1.0.0] - the M0a landing - pending tag
+## [Unreleased]
 
+### Added
+
+- `--check-update`: the family's release check - the system's
+  `curl` fetches the latest release record, an hourly per-user
+  cooldown, the Update Check report and a named refusal per failure
+  (refuses as root); a `check_update` shape under `--print-json`.
+- four commit-time gates in the gate-keepers lane, each proven by
+  its own planted `--self-test`: the emoji sweep (the old grep -P
+  detector never compiled in the C locale), the language gate
+  (non-Latin scripts and Indonesian vocabulary), the tracked-names
+  gate (the second wall behind .gitignore) and the CI runtime-cap
+  gate (every job capped, no schedule on a test lane).
+- the commit trailer gate: a tool vendor's attribution line never
+  rides a commit - the commit-msg hook refuses the message, and the
+  CI lane scans the push range.
+- the netrunner root leg grew two block rows: one dd through the
+  block layer must move the stream's block_io line and the status
+  certificate's offers counter (first green record: the hosted
+  runner's kernel 6.8.0-1077-azure, run 52931334776 on 8a94501).
+- `-D warnings` in `.cargo/config.toml`: any Rust build warning fails
+  the build, the musl target block included.
+- the lifecycle ring reader bounds its frame: a frame shorter than
+  the 48-byte TaskEvent is skipped before the copy.
+
+### Changed
+
+- the architecture and its eBPF engine are one name: oQs-ZADC
+  (Zenlysium Adaptive Dynamic Curiosity); the CI lanes read
+  `oQs Guard`; the maintainer agent reads oQs-BW1 (oxyzenQ-systems
+  Bot Work 1).
+- the Rust minimum equals the default: 1.101.0 (rust-toolchain.toml,
+  the `rust-version` floor, every workflow and manifest row).
+- `.gitignore` gained the compiled-objects and AI-assistant-scratch
+  classes; `git ls-files -i -c --exclude-standard` prints nothing.
+- the docs follow the source: the release lane builds from source
+  (only a registry package stages `ebpf-prebuilt/`), the stat-record
+  era names 6.16 as the dynamic era's start, the ledger carries the
+  CI record (Miri 160 tests, the 52-row witness battery), the hosted
+  runner's kernel is printed per run and never promised, and doctor
+  says today's probes load without BTF while the support matrix
+  still requires it.
+
+### Fixed
+
+- the netrunner canary verdict: a FAIL counted inside a subshell rode
+  a green verdict (7 checks) while its row read FAIL - the row is
+  counted in the arbitration's own shell now, and the run that
+  proved it is on record.
+- the weekly dependency lane shipped an `ebpf/` lock bump without
+  the prebuilt pin it stales (and died at the commit for want of a
+  git identity): the lane now carries the reference's parity rider -
+  `refresh-prebuilt.sh --check` (the new read-only verdict), then the
+  one writer when the pin lags, `ebpf-prebuilt/` staged with the
+  locks - and the lane commit is the bot's own.

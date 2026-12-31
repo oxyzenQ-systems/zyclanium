@@ -230,6 +230,7 @@ scripts/
     package-release.sh — the ONE package recipe (build, two-route proof,
                          tarball, checksums, signature, self-verify)
     refresh-prebuilt.sh — the ONE writer of the ebpf-prebuilt/ lane
+                       (--check: the read-only parity verdict)
     wait-for-ci.sh     — the release lane's CI serialization
     generate-provenance-words.py — the masked provenance words
   package/

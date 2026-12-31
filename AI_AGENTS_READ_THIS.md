@@ -12,16 +12,20 @@ write a single line, read docs/RULES.md; the short form:
 1. read-only contract: zyclanium NEVER implements kill, renice,
    signal, write, sched_setscheduler, or ANY process-control
    feature. this is a never-be contract. an issue asking for one is
-   closed, not implemented.
+   closed, not implemented. the one sanctioned write is the owner's
+   order: kernel.sched_schedstats (bent on attach, restored on
+   detach, reported on every verdict line) - never add a second
+   without the owner's order.
 2. lowercase law: the name is `zyclanium` in code, docs, CLI, -V,
    TUI, commit subjects. `oQs-ZADC` is a proper identifier
    and keeps its spelling. `Zyclanium`/`ZYCLANIUM` fail the gate.
 3. source-root law: `src/` carries exactly one file at its root
    (`main.rs`). every other module lives in a directory with a
    `mod.rs`.
-4. dependency diet: serde, serde_json, tokio, clap, crossterm,
-   ratatui are BANNED. the CLI parser is hand-rolled, the JSON
-   writer is hand-rolled, the terminal layer is custom.
+4. dependency diet: serde, serde_json, serde_derive, tokio, clap,
+   crossterm, ratatui, anyhow, chrono are BANNED (deny.toml and
+   check-dep-bans.sh hold it). the CLI parser is hand-rolled, the
+   JSON writer is hand-rolled, the terminal layer is custom.
 5. commit law: one task = one commit, message starts with
    `Internal research:` (one space after the colon) + pure English,
    ends with the maintainer `Signed-off-by` trailer. a tool vendor's

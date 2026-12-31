@@ -30,12 +30,40 @@
 # ebpf-prebuilt/ with the change".
 #
 # Usage (from the repo root, with the eBPF toolchain bootstrapped):
-#   ./scripts/release/refresh-prebuilt.sh
+#   ./scripts/release/refresh-prebuilt.sh           # the one writer
+#   ./scripts/release/refresh-prebuilt.sh --check   # read-only verdict
 #
-# Exit codes: 0 the lane is regenerated and in parity; 1 a build or
-# parity step failed.
+# --check answers one question and writes nothing: is the tracked
+# lane in parity with the ebpf/ tree and the source build? It runs the
+# same parity tests the writer ends with; the weekly maintenance lane
+# rides it first and calls the writer only when the pin lags (the
+# reference shape: the one writer heals where the full toolchain is
+# already installed). By hand the writer is the habit - the verdict
+# costs a build too.
+#
+# Exit codes: 0 the lane is regenerated (or, under --check, verified)
+# and in parity; 1 a build or parity step failed, or the checked lane
+# is stale; 2 usage error.
 
 set -euo pipefail
+
+CHECK_ONLY=0
+case "${1:-}" in
+	"") ;;
+	--check) CHECK_ONLY=1 ;;
+	-h | --help)
+		sed -n '6,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
+		exit 0
+		;;
+	*)
+		echo "usage: $0 [--check] (unknown argument: $1)" >&2
+		exit 2
+		;;
+esac
+if [ "$#" -gt 1 ]; then
+	echo "usage: $0 [--check] (one argument at most)" >&2
+	exit 2
+fi
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
@@ -50,6 +78,16 @@ say() { echo "[refresh-prebuilt] $*"; }
 
 say "building the eBPF object from source (the validated pipeline)"
 cargo build --locked
+
+if [ "${CHECK_ONLY}" -eq 1 ]; then
+	say "checking the lane (the parity tests, read-only)"
+	if cargo test --locked --all-features ebpf::prebuilt; then
+		say "in parity: the tracked lane matches the ebpf/ tree and the source build"
+		exit 0
+	fi
+	say "STALE: the tracked lane does not match the ebpf/ tree or the source build - run the writer" >&2
+	exit 1
+fi
 
 say "writing ebpf-prebuilt/ (the ignored writer test)"
 cargo test --locked --all-features write_the_lane -- --ignored --nocapture >/dev/null

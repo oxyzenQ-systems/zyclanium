@@ -70,9 +70,11 @@ are the Hinnant civil-from-days algorithm in build.rs, std-only).
 4. The nested `ebpf/` crate keeps its own lockfile with the
    exact-pin discipline above, and `ebpf-prebuilt/` pins the built
    object's BLAKE3 against its manifest row (the parity tests ride
-   every `cargo test`). That lock moves by hand only - with its
-   `scripts/release/refresh-prebuilt.sh` in the same commit - never
-   by the weekly lock refresh.
+   every `cargo test`). That lock rides the weekly refresh like
+   any other, and the lane's parity rider heals the pin before its
+   quality gates (`scripts/release/refresh-prebuilt.sh --check`, then
+   the one writer); by hand, an `ebpf/` lock bump lands in one commit
+   with its refresh.
 5. `Cargo.lock` is committed; builds run `--locked` in CI.
 
 ## accepted risks (tracked, warn-level)

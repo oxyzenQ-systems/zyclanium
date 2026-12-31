@@ -6,9 +6,9 @@
 # line, full https base (no trailing slash); '#' comments occupy their
 # own line. The CI failover resolver walks this list top to bottom and
 # uses the first address that answers (scripts/dev/oqsbw1_resolve.py,
-# --probe-path dists/noble/InRelease); the Sunday 10:00 WIB maintenance
-# pass re-probes the whole list and writes back the survivors
-# (scripts/dev/oqsbw1_refresh.py), so the pool stays a tested pool.
+# --probe-path dists/noble/InRelease). The dated probe record below is
+# a hand re-probe with the same resolver (its stderr trace names every
+# address and its verdict), so the pool stays a tested pool.
 # Authored order = the owner's trust ranking, canonical first.
 #
 # probe record: 2026-12-24 - all nine live entries below answered

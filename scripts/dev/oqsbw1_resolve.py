@@ -20,9 +20,9 @@ milliseconds), and hands the winner to stdout for a $(...) capture.
 
 Verdict law: the failover pick is ALIVE (a real answer on the probe
 path) - freshness is reported but never blocks the pick, because a
-minutes-old index still serves the lane while a catalog curation is
-the refresher's job (scripts/dev/oqsbw1_refresh.py, the Sunday pass
-that enforces the age policy). A catalog with no live address at all
+minutes-old index still serves the lane while catalog curation is a
+hand pass (the dated probe record in the catalog names the last
+re-probe). A catalog with no live address at all
 is exit 1 - a lane must never silently fall back to a dead default.
 """
 

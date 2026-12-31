@@ -7,41 +7,55 @@ one name for two things, by the owner's law: the architecture and
 the eBPF engine are the same identifier. this document describes
 both.
 
-## the M0a chain (implemented, verified by the test tree)
+## the attach chain (implemented, verified by the test tree)
+
+The M0a core was one probe and a ring; the shipped chain plants the
+whole probe family (the table below) through the same steps.
 
 ```
             sudo zyclanium attach
                       |
    kernel floor >= 5.15, bpffs mounted, root?
                       |
+   resolve the sizing law (the maps' entries are replaced before the
+   kernel allocates them; a machine the budget cannot fund is refused)
+                      |
    load embedded object (aya 0.16, LIBBPF_PIN_BY_NAME)
                       |
-   attach tracepoint sched:sched_process_exec
+   attach seven tracepoints: sched_process_exec, sched_process_fork,
+   sched_process_exit, sched_stat_runtime, sched_stat_wait,
+   mm_page_alloc, block_bio_queue
                       |
-   pin: oqs_zadc_link (FIRST), oQs-ZADC, exec_events, loss_stats
+   for each probe: pin its link FIRST, then its program; the maps pin
+   by name under /sys/fs/bpf/zyclanium (7 programs, 7 links, 6 maps)
                       |
-   chown pins to $SUDO_USER -> exit (nothing resident)
+   chown pins to $SUDO_USER, ensure kernel.sched_schedstats=1
+   (the previous value recorded) -> exit (nothing resident)
                       |
                       v
-   [kernel] exec event -> ExecEvent{ts,cgroup,tgid,pid,comm}
-              |                        |
-   exec_events ring (1.05 MB)  loss_stats array
-              |                 offered/dropped/submitted
+   [kernel] lifecycle event -> TaskEvent{kind,ts,cgroup,tgid,pid,comm}
+              |                               |
+   exec_events ring (1 MiB)   loss_stats array (offers/overflow per lane,
+              |                ring reservations dropped)
+              |                runtime_ns / wait_ns / page_alloc /
+              |                block_bytes per-CPU maps
               v
-   zyclanium (default run): drain ring, print lines
+   zyclanium (default run): the stat table, or the viewport on a
+   terminal; -v appends the lifecycle stream after each tick
    zyclanium status: counters + loss certificate
                       |
             sudo zyclanium detach
                       |
-   unpin link FIRST -> sweep the rest -> gone
+   sweep the link pins FIRST -> sweep the rest -> gone
 ```
 
 - the object is built from ebpf/src/main.rs (pure Rust, aya-ebpf
   0.3, cross-compiled bpfel-unknown-none by the nested nightly in
   build.rs) - no C, ever
-- the record layout (40 bytes, repr(C)) is single-sourced in
-  src/ebpf/event.rs; the kernel crate compiles the same file via
-  #[path], so the ABI cannot drift
+- the record layout (48 bytes, repr(C): kind, ts_ns, cgroup_id,
+  tgid, pid, comm[16]) is single-sourced in src/ebpf/event.rs; the
+  kernel crate compiles the same file via #[path], so the ABI
+  cannot drift
 - the loss certificate is the honesty core: offered = submitted +
   dropped must hold; a drop is counted in the kernel, never
   hidden in userspace
@@ -64,14 +78,22 @@ end-to-end, verified, before the next.
 ## the ZX5 runtime lane (shipped)
 
 the `sched_stat_runtime` tracepoint fires on every CFS accounting
-update with `comm[16], pid i32 @16, runtime u64 @24` — the offsets
-verified byte-identical against the real kernel sources 5.15, 6.8,
-6.12 and 7.4 (5.15 carries a trailing vruntime field 6.1+ dropped;
-it is never read). the probe reads the RECORD's pid (not the
+update, and its record has TWO eras, verified against the real
+kernel sources: the fixed era (5.15 through 6.12) is
+`entry[8], comm[16]@8, pid@24, runtime u64@32` (5.15 carries a
+trailing vruntime field 6.1+ dropped; it is never read); the
+dynamic era (6.16 through 7.4, where `comm` became a `__string`)
+is `entry[8], __data_loc@8, pid@12, value u64@16`. the probe
+discriminates on the word at offset 8 (ASCII comm bytes read as a
+huge u32, a data_loc as a small one) and reads its era's offsets
+(src/ebpf/event.rs, `stat_offsets`); the kernel-witness battery
+caught the 7.4 wait lane reading string bytes as pid before the
+law existed. the probe reads the RECORD's pid (not the
 current-task helper: the event can fire against a remote task on
 another CPU's tick, where the helper would name the wrong process)
 and accumulates into `runtime_ns`, an LRU PERCPU hash
-(pid -> u64 ns, 16384 rows). per-CPU is the correctness core: each
+(pid -> u64 ns; 16384 rows is the compile-time capacity, replaced
+at attach by the sizing law's resolution). per-CPU is the correctness core: each
 CPU updates only its own slot, so there is no cross-CPU
 lost-update window; the userspace aggregator (src/ebpf/runtime.rs)
 sums the per-CPU rows and diffs against the previous tick.
@@ -98,7 +120,8 @@ follows and WIDENED from gfp_t/u32 to unsigned long/u64 in v7.4 -
 nothing after `order` is ever touched, which is why the ABI holds
 from 5.15 through 7.4). each hit adds 2^order PAGES into
 `page_alloc`, a pinned Lru per-CPU hash keyed by cgroup id (4096
-rows): a rate (pages/s per cgroup), not the /proc RSS snapshot.
+rows compiled in, resized at attach by the sizing law): a rate
+(pages/s per cgroup), not the /proc RSS snapshot.
 the honesty pair (PAGE_OFFERS / PAGE_OVERFLOW) rides the loss
 array; the default run prints the page_alloc line (top cgroups,
 pages/s); status + --print-json carry the pair and the per-cgroup
@@ -182,7 +205,7 @@ law lives in src/ebpf/sizing.rs:
 - the ladder: if the aim busts the budget, halves until it fits.
   the budget law WINS over the comfort floor: a 100k-CPU machine
   at the floor budget gets "proc-keyed 3 slots - tracking top 3
-  procs/CPU" (45.1 MB), and the report line says exactly that.
+  procs/CPU" (45.6 MB), and the report line says exactly that.
   the hard refusal fires only when even one slot per CPU per map
   busts the budget (u32::MAX CPUs: attach refuses with the
   numbers).
@@ -214,14 +237,16 @@ hardcoded core-count limit anywhere in the code. "100M cores /
 trillions of events" is the design target, not a tested claim:
 no machine of that size exists to test on. what is tested today,
 on real kernels (5.15 GA / 6.8 GA / mainline 7.4, KVM boots, the
-kernel-witnesses CI lane): the full probe battery - 31 exec
-events, 18 forks/18 exits reconstructed, non-zero runtime and
-wait under load (the wait totals physically exact on 5.15/6.8),
-page-alloc offers moving, the loss certificate rendering with
-its invariant holding - and the ZX12 scale stress: 10,000 live
-processes held concurrently against the oQs-ZADC, the certificate
-rendered, a reader tick inside the 5s budget, RSS under 537 MB,
-all 10k fork+execs offered. what is ALSO proven honestly: a
+kernel-witnesses CI lane): the full probe battery - the lifecycle
+stream delivers real exec events (the recorded rows are in
+[docs/CROSS_DISTRO_RESULTS.md](CROSS_DISTRO_RESULTS.md)), forks and
+exits reconstructed, non-zero runtime and wait under load (the wait
+totals physically exact on 5.15/6.8), page-alloc offers moving,
+the loss certificate rendering with its invariant holding - and
+the ZX12 scale stress: 10,000 live processes held concurrently
+against the oQs-ZADC, the certificate rendered, three bounded
+reader ticks inside the 120 s hang bound, RSS under 537 MB, all
+10k fork+execs offered. what is ALSO proven honestly: a
 100k-CPU machine (simulated through the ZYCLANIUM_PROC_FLOOR
 seam) sizes down to top-3 procs/CPU under the 67.1 MB floor
 budget - the engine bounds itself and says so; 100 million CPUs
@@ -372,10 +397,11 @@ with no `cgroup2` mount is refused by name.
   Hinnant's algorithm, SOURCE_DATE_EPOCH honored)
 - ebpf-prebuilt/: the maintainer-built object + manifest.toml
   (BLAKE3 pins for the object and the ebpf/ source tree). A
-  registry tarball (no ebpf/ tree) and the release lane
-  (ZYCLANIUM_USE_PREBUILT_EBPF=1) stage the tracked object after
-  build/prebuilt.rs verifies its pins; a checkout with the ebpf/
-  sources always builds from source. Writer:
+  registry tarball (no ebpf/ tree) stages the tracked object after
+  build/prebuilt.rs verifies its pins; the release lane and a
+  checkout with the ebpf/ sources build from source (the package
+  recipe proves the two routes byte-identical), and the opt-in
+  ZYCLANIUM_USE_PREBUILT_EBPF=1 stages the tracked object. Writer:
   scripts/release/refresh-prebuilt.sh; the parity tests in
   src/ebpf/prebuilt.rs ride every cargo test
 - the dormant lane (--no-default-features) compiles the honest

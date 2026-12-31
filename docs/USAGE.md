@@ -141,8 +141,8 @@ $ zyclanium show-cgroup 4521 --print-json
                 "members":[{"children":[],"comm":"alacritty","pid":1834,"runtime_ns":...},...]}}
 
 $ zyclanium list-available-cgroups --print-json
-{"cgroups":{"count":12,"cgroups":[{"cgroup_id":4521,"path":"/user.slice","procs":42},...],
-            "root":"/sys/fs/cgroup"}}
+{"cgroups":{"cgroups":[{"cgroup_id":4521,"path":"/user.slice","procs":42},...],
+            "count":12,"root":"/sys/fs/cgroup"}}
 ```
 
 `invariant_holds` is the loss certificate's cross-check: `offered == submitted + dropped`. The kernel counts an offer before it reserves and submits (or drops) the event, so a read landing inside that window sees the offer one ahead - a torn read across three separate counters, not an accounting bug. `status` settles it: up to eight re-reads two milliseconds apart, answering the first snapshot that balances; one that never balances is reported as it is (the settle never hides a real kernel-side accounting bug).
@@ -214,7 +214,7 @@ frames back):
   help door and the table's sorted column wears the accent),
   up/down scroll (the window floors at the data's tail - the
   last row is always reachable),
-  h opens the help overlay (c closes it), q quits (exit 0).
+  h toggles the help overlay (c closes it too), q quits (exit 0).
 - exit: q, Ctrl-C, SIGTERM, SIGHUP and SIGQUIT all leave through
   the same door - SGR reset, cursor visible, alternate screen
   left, the shell's termios back. The signal exits are 130

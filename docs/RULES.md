@@ -28,14 +28,22 @@ other module lives in a directory with a `mod.rs`. no loose
 `src/foo.rs` files, ever. the tree is the architecture:
 
 ```text
-src/cli        the hand-rolled parser, one file
-src/commands   the dispatch + the command bodies
-src/ebpf       the loader (parse, load, attach, pin, sweep)
+src/cli        the hand-rolled parser (mod.rs) + the near-miss suggester (suggest.rs)
+src/commands   the dispatch + the command bodies (run, status, doctor,
+               sig, the focused views, the cgroup listing)
+src/ebpf       the loader (parse, load, attach, pin, sweep), the stat-lane
+               readers, the sizing law, the prebuilt lane's reader
 src/error      the one error type
-src/info       -V, sig, the version report
-src/json       the hand-rolled writer
+src/info       -V, sig, the depth-matrix signature, the help authority
+src/json       the hand-rolled writer (+ the pure escaper core)
+src/output     the ink tiers + the terminal capability ladder
 src/terminal   the TUI terminal lifecycle (alt screen, raw mode, signals, one writer per tty), the 5-layer rescue
-src/theme      8 palettes, 5 frameworks
+src/test_alloc the test-build counting allocator behind the
+               allocation-free pins
+src/theme      8 palettes, 5 frameworks (the oklab engine)
+src/tui        the interactive viewport: the session loop, the table and
+               tree renderers, the overlays, the header deck, the pty
+               capture battery
 src/update     the --check-update lane (the system's curl, the swarm bound)
 src/util       the shared small knives
 ebpf/          the no_std datapath, its own Cargo.lock

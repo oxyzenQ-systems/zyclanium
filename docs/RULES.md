@@ -201,8 +201,26 @@ message (the commit gate checks both surfaces).
 
 ### enforcement
 
-`scripts/gates/check-emoji.sh` fails the tree; the commit-msg
-hook (`.githooks/commit-msg`) fails the message.
+two gates hold the tree and one holds the message.
+`scripts/gates/check-emoji.sh` (the zyntralium sweep's classes: the
+astral emoji blocks, misc symbols and dingbats, misc technical, misc
+symbols and arrows, both variation selectors, the zero-width joiner;
+the typographic house style - prose arrows, box drawing, the dashes,
+the ellipsis, the bullet, the math operators - never flags).
+`scripts/gates/check-language.sh` holds English itself: non-Latin
+scripts in any tracked text file, with one exemption - intentional
+Unicode coverage data declares itself with a marker comment, and the
+exemption lives with the file it exempts, never in an allowlist:
+
+```rust
+// NON_LATIN_FIXTURE: <one-line justification>
+```
+
+- and Indonesian vocabulary (the real-world leak: a directive quoted
+verbatim into a comment), with no exemption at all. The commit-msg
+hook (`.githooks/commit-msg`) holds the message to a stricter class
+than the files - emoji and arrows alike, the history is read in
+plain text.
 
 ## project name casing
 

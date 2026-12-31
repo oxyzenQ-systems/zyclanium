@@ -318,6 +318,10 @@ related lanes:
   (`.githooks/commit-msg`); `--self-test` runs the verdict matrix
   and the live hook rehearsals (both hook gates) in a throwaway
   repository
+- `bash scripts/gates/check-language.sh` - the English-only law over
+  the tracked tree (non-Latin scripts behind the
+  `NON_LATIN_FIXTURE:` marker only, Indonesian vocabulary never);
+  `--self-test` plants both leak classes
 - `bash scripts/gates/check-commit-trailers.sh --check [<range>]` -
   the attribution law (a tool vendor's `Co-Authored-By:` line never
   rides a commit), live as the second gate of the same hook;

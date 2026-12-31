@@ -34,7 +34,7 @@ jobs:
       - name: Harden DNS (the poisoned-resolver defense)
         uses: ./.github/actions/harden-dns
       # The commit range this run carries, handed to the wholesale
-      # run's trailer gate (gate-keepers.sh section 21) so it sees a
+      # run's trailer gate so the gate sees a
       # vendor attribution line buried under later commits: base..head
       # for a push, the tip alone for a manual run, a pull request (the
       # checkout holds the event commit only), a new branch (a

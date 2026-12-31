@@ -320,6 +320,7 @@ impl DiffGrid {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // NON_LATIN_FIXTURE: the half-glyph law is rehearsed on a CJK ideograph - a wide glyph covers two cells
 
     /// THE idle-skip law: a repeated frame emits zero bytes.
     #[test]

@@ -6,9 +6,9 @@
 # GATE-KEEPERS: the wholesale non-code gates. Run before every
 # commit (the commit-msg hook - .githooks/commit-msg, the
 # commit-message law - self-installs on first run via
-# core.hooksPath, and section 20 proves it live in a throwaway
-# repository). The named gates are pure stdlib; the linter seats
-# (27-31) run the estate's external linters and skip gracefully
+# core.hooksPath, and the commit-gate self-test proves it live in a
+# throwaway repository). The named gates are pure stdlib; the linter seats
+# (28-32) run the estate's external linters and skip gracefully
 # when a tool is absent locally - the CI wholesale seat installs
 # every pinned tool first (gate-keepers.yml), so a red CI means a
 # real finding, never a missing binary.
@@ -19,55 +19,59 @@
 #   2. File permissions 644/755 (check-permissions.sh)
 #   3. Emoji sweep (check-emoji.sh: the tracked tree, then its
 #      planted-emoji --self-test - the gate is proven, not assumed)
-#   4. Dependency bans (check-dep-bans.sh)
-#   5. Lowercase law (check-name-case.py)
-#   6. Source-root law (check-src-root.sh)
-#   7. File size caps (check-loc.sh)
-#   8. Toolchain pin sync (check-rust-version-sync.sh: the stable
+#   4. Language discipline (check-language.sh: non-Latin scripts and
+#      Indonesian vocabulary in any tracked text file, the
+#      NON_LATIN_FIXTURE marker the one exemption; its --self-test
+#      plants both leak classes)
+#   5. Dependency bans (check-dep-bans.sh)
+#   6. Lowercase law (check-name-case.py)
+#   7. Source-root law (check-src-root.sh)
+#   8. File size caps (check-loc.sh)
+#   9. Toolchain pin sync (check-rust-version-sync.sh: the stable
 #      pin, the Cargo.toml rust-version floor - the minimum equals
 #      the default - every workflow and manifest row; its
 #      --self-test walks the verdict matrix over a throwaway tree)
-#   9. Signature assets (check-signature-assets.sh)
-#  10. Scripts LOC cap (check-scripts-loc.sh)
-#  11. Release version parity (check-version-parity.sh)
-#  12. README price echo (check-readme-prices.sh)
-#  13. Actions pins (check-actions-pins.sh)
-#  14. Fuzz include law (check-fuzz-includes.sh)
-#  15. Prebuilt eBPF parity, the structural rows
+#  10. Signature assets (check-signature-assets.sh)
+#  11. Scripts LOC cap (check-scripts-loc.sh)
+#  12. Release version parity (check-version-parity.sh)
+#  13. README price echo (check-readme-prices.sh)
+#  14. Actions pins (check-actions-pins.sh)
+#  15. Fuzz include law (check-fuzz-includes.sh)
+#  16. Prebuilt eBPF parity, the structural rows
 #      (check-prebuilt-parity.sh; the BLAKE3 rows ride cargo test)
-#  16. Branding law (check-branding-law.sh: docs/BRANDING.md's
+#  17. Branding law (check-branding-law.sh: docs/BRANDING.md's
 #      palette rows pinned against the code constants)
-#  17. Doc links (check-doc-links.sh: every relative Markdown link
+#  18. Doc links (check-doc-links.sh: every relative Markdown link
 #      resolves to a tracked file or directory)
-#  18. Scale claims (check-scale-claims.sh: every README headline
+#  19. Scale claims (check-scale-claims.sh: every README headline
 #      number carries its design-target/tested qualifier - the
 #      anti-gimmick gate)
-#  19. Harness references (check-harness-refs.py: every item the
+#  20. Harness references (check-harness-refs.py: every item the
 #      proofs and fuzz harnesses reach through an included module is
 #      still a pub item of the included file)
-#  20. Commit-gate self-test (check-commit-gate.sh --self-test: the
+#  21. Commit-gate self-test (check-commit-gate.sh --self-test: the
 #      verdict matrix + the live commit-msg hook rehearsals in a fresh
 #      throwaway repository, both hook gates - the shape that exposed
 #      the pre-commit defect, so the hook is proven, not assumed)
-#  21. Commit trailer gate (check-commit-trailers.sh: a tool
+#  22. Commit trailer gate (check-commit-trailers.sh: a tool
 #      vendor's attribution line never rides a commit - the fixture
 #      matrix, then the commit scan: the tip, or every commit of the
 #      push when the CI lane hands over TRAILER_GATE_RANGE)
-#  22. Evidence manifest (check-evidence-manifest.sh: the manifest
+#  23. Evidence manifest (check-evidence-manifest.sh: the manifest
 #      covers the tree and the generator reproduces it)
-#  23. bash -n on every .sh (syntax check)
-#  24. TOML syntax (python3 tomllib)
-#  25. YAML parse (python3, best-effort; CI carries yamllint)
-#  26. Hook self-install (core.hooksPath=.githooks, the commit
+#  24. bash -n on every .sh (syntax check)
+#  25. TOML syntax (python3 tomllib)
+#  26. YAML parse (python3, best-effort; CI carries yamllint)
+#  27. Hook self-install (core.hooksPath=.githooks, the commit
 #      law and trailer gates go live on the committing machine;
 #      skipped in CI)
-#  27. Yamllint (.github/**, --strict, repo .yamllint)
-#  28. Actionlint (every workflow; defaults - no runner-label
+#  28. Yamllint (.github/**, --strict, repo .yamllint)
+#  29. Actionlint (every workflow; defaults - no runner-label
 #      allowlist file, this tree rides only hosted 22.04/24.04)
-#  29. Codespell (repo .codespellrc vocabulary)
-#  30. Markdown lint (markdownlint-cli2, repo .markdownlint.json;
+#  30. Codespell (repo .codespellrc vocabulary)
+#  31. Markdown lint (markdownlint-cli2, repo .markdownlint.json;
 #      CHANGELOG.md stays excluded - frozen keepachangelog history)
-#  31. Python lint + format (ruff, repo .ruff.toml; check + format)
+#  32. Python lint + format (ruff, repo .ruff.toml; check + format)
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -90,6 +94,8 @@ run_gate "headers" bash scripts/gates/check-headers.sh
 run_gate "permissions" bash scripts/gates/check-permissions.sh
 run_gate "emoji" bash scripts/gates/check-emoji.sh
 run_gate "emoji self-test" bash scripts/gates/check-emoji.sh --self-test
+run_gate "language" bash scripts/gates/check-language.sh
+run_gate "language self-test" bash scripts/gates/check-language.sh --self-test
 run_gate "dep-bans" bash scripts/gates/check-dep-bans.sh
 run_gate "name-case" python3 scripts/gates/check-name-case.py
 run_gate "src-root" bash scripts/gates/check-src-root.sh

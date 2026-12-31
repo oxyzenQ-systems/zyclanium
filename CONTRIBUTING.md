@@ -274,11 +274,14 @@ project prefix, `zyclanium - Fuzz` and `zyclanium - Proofs`.
 9. **English-only language**: comments, docs, script text, and string
    literals are pure English (chat may be mixed-language; committed
    artifacts never are). Non-Latin scripts appear only as
-   marker-declared Unicode fixtures (`// NON_LATIN_FIXTURE:`).
-   The tree-wide sweep that holds this today is the emoji/symbol
-   gate (`scripts/gates/check-emoji.sh`, run by gate-keepers; the CI
-   Gate-keepers workflow runs the whole script wholesale); this tree
-   carries no separate English-only script gate.
+   marker-declared Unicode fixtures (`// NON_LATIN_FIXTURE:`); no
+   Indonesian word appears at all. Two gates hold it, both run by
+   gate-keepers (the CI Gate-keepers workflow runs the whole script
+   wholesale): the emoji sweep (`scripts/gates/check-emoji.sh`, the
+   zyntralium classes, the house style never flagged) and the
+   language gate (`scripts/gates/check-language.sh`: non-Latin
+   scripts with the marker as the one exemption, Indonesian
+   vocabulary with none).
 
 ## Pre-commit
 

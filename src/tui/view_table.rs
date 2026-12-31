@@ -254,6 +254,7 @@ pub fn paint_table(grid: &mut DiffGrid, state: &TuiState, rows: &[TableRow], acc
 #[cfg(test)]
 mod tests {
     use super::*;
+    // NON_LATIN_FIXTURE: a CJK comm proves the metric columns follow display width, not char count
 
     fn row(pid: u32, cpu: f64) -> TableRow {
         TableRow {

@@ -263,6 +263,7 @@ pub fn fit(text: &str, width: usize) -> (String, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // NON_LATIN_FIXTURE: the width laws are measured on CJK ideographs - the wide-glyph class every terminal cell model must hold
 
     #[test]
     fn widths_follow_the_terminal_not_the_chars() {

@@ -81,6 +81,7 @@ pub fn parse_bounded(value: &str, flag: &str, min: u64, max: u64) -> Result<u64,
 #[cfg(test)]
 mod tests {
     use super::*;
+    // NON_LATIN_FIXTURE: the comm boundary must pass UTF-8 names through untouched - CJK and Cyrillic comm names ride its fixtures
 
     #[test]
     fn comm_nul_terminates() {

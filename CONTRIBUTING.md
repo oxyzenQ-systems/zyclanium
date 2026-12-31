@@ -349,6 +349,7 @@ Wire it right after a clone, before the first commit:
 ```bash
 git config --local core.hooksPath .githooks
 ```
+
 The Gate-keepers workflow (.github/workflows/gate-keepers.yml,
 unfiltered — every push, docs-only included) runs the entire script
 wholesale, so each section is enforced on every push.

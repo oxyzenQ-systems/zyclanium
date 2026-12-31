@@ -135,7 +135,7 @@ def is_non_latin(cp):
 
 
 def scan_file(path):
-    if path in SKIP_NAMES or path.endswith(SKIP_SUFFIXES):
+    if os.path.basename(path) in SKIP_NAMES or path.endswith(SKIP_SUFFIXES):
         return []
     try:
         with open(path, "rb") as fh:

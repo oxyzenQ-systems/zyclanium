@@ -8,7 +8,7 @@
 # commit-message law - self-installs on first run via
 # core.hooksPath, and section 20 proves it live in a throwaway
 # repository). The named gates are pure stdlib; the linter seats
-# (26-30) run the estate's external linters and skip gracefully
+# (27-31) run the estate's external linters and skip gracefully
 # when a tool is absent locally - the CI wholesale seat installs
 # every pinned tool first (gate-keepers.yml), so a red CI means a
 # real finding, never a missing binary.
@@ -45,23 +45,28 @@
 #      proofs and fuzz harnesses reach through an included module is
 #      still a pub item of the included file)
 #  20. Commit-gate self-test (check-commit-gate.sh --self-test: the
-#      verdict matrix + a live commit-msg hook rehearsal in a fresh
-#      throwaway repository - the shape that exposed the pre-commit
-#      defect, so the hook is proven, not assumed)
-#  21. Evidence manifest (check-evidence-manifest.sh: the manifest
+#      verdict matrix + the live commit-msg hook rehearsals in a fresh
+#      throwaway repository, both hook gates - the shape that exposed
+#      the pre-commit defect, so the hook is proven, not assumed)
+#  21. Commit trailer gate (check-commit-trailers.sh: a tool
+#      vendor's attribution line never rides a commit - the fixture
+#      matrix, then the commit scan: the tip, or every commit of the
+#      push when the CI lane hands over TRAILER_GATE_RANGE)
+#  22. Evidence manifest (check-evidence-manifest.sh: the manifest
 #      covers the tree and the generator reproduces it)
-#  22. bash -n on every .sh (syntax check)
-#  23. TOML syntax (python3 tomllib)
-#  24. YAML parse (python3, best-effort; CI carries yamllint)
-#  25. Hook self-install (core.hooksPath=.githooks, the commit
-#      law gate goes live on the committing machine; skipped in CI)
-#  26. Yamllint (.github/**, --strict, repo .yamllint)
-#  27. Actionlint (every workflow; defaults - no runner-label
+#  23. bash -n on every .sh (syntax check)
+#  24. TOML syntax (python3 tomllib)
+#  25. YAML parse (python3, best-effort; CI carries yamllint)
+#  26. Hook self-install (core.hooksPath=.githooks, the commit
+#      law and trailer gates go live on the committing machine;
+#      skipped in CI)
+#  27. Yamllint (.github/**, --strict, repo .yamllint)
+#  28. Actionlint (every workflow; defaults - no runner-label
 #      allowlist file, this tree rides only hosted 22.04/24.04)
-#  28. Codespell (repo .codespellrc vocabulary)
-#  29. Markdown lint (markdownlint-cli2, repo .markdownlint.json;
+#  29. Codespell (repo .codespellrc vocabulary)
+#  30. Markdown lint (markdownlint-cli2, repo .markdownlint.json;
 #      CHANGELOG.md stays excluded - frozen keepachangelog history)
-#  30. Python lint + format (ruff, repo .ruff.toml; check + format)
+#  31. Python lint + format (ruff, repo .ruff.toml; check + format)
 
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -101,6 +106,14 @@ run_gate "doc-links" bash scripts/gates/check-doc-links.sh
 run_gate "scale claims" bash scripts/gates/check-scale-claims.sh
 run_gate "harness-refs" python3 scripts/gates/check-harness-refs.py
 run_gate "commit-gate self-test" bash scripts/gates/check-commit-gate.sh --self-test
+# The trailer gate's wholesale arm behind the commit-msg hook: the
+# fixture matrix first, so a gate broken into pass-everything is
+# itself a finding, then the commit scan - the tip by default, every
+# commit of the push when the CI lane hands over TRAILER_GATE_RANGE.
+# Unset, the range argument is omitted rather than defaulted to the
+# word HEAD: a bare HEAD listed through rev-list walks the whole
+# history where the gate's own default reads the tip alone.
+run_gate "commit-trailers" bash -c 'bash scripts/gates/check-commit-trailers.sh --self-test >/dev/null 2>&1 && bash scripts/gates/check-commit-trailers.sh --check ${TRAILER_GATE_RANGE:+"${TRAILER_GATE_RANGE}"}'
 run_gate "evidence-manifest" bash scripts/gates/check-evidence-manifest.sh
 
 echo "--- gate: sh-syntax"
@@ -195,7 +208,7 @@ else
 fi
 
 echo "--- gate: hook self-install"
-# The commit-msg hook (the commit-message law) self-installs on
+# The commit-msg hook (the message law and the trailer law) self-installs on
 # first run: core.hooksPath=.githooks (the zyntralium template
 # shape). A CI checkout skips it - a read-only lane never commits.
 if [ -n "${GITHUB_ACTIONS:-}" ]; then
@@ -206,7 +219,7 @@ elif git rev-parse --git-dir >/dev/null 2>&1; then
 		echo "hook self-install: already live (core.hooksPath=.githooks)"
 	else
 		git config core.hooksPath .githooks
-		echo "hook self-install: core.hooksPath=.githooks set (the commit-law hook is live)"
+		echo "hook self-install: core.hooksPath=.githooks set (the message-law and trailer-law gates are live)"
 	fi
 else
 	echo "hook self-install: no git repository here - skipped"

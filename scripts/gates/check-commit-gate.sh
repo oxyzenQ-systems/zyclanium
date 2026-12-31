@@ -34,7 +34,9 @@
 # ride every cargo test (the object's BLAKE3 against its manifest
 # row, the ebpf/ tree pin against the live tree), and
 # scripts/gates/check-prebuilt-parity.sh carries the structural
-# rows. This gate therefore carries the commit-law arm alone.
+# rows. This gate therefore carries the message-law arm alone; the
+# hook runs the attribution law beside it
+# (scripts/gates/check-commit-trailers.sh, its own fixture matrix).
 #
 # Escape hatches, by design: git's own --no-verify (a local WIP
 # commit), and ZYCLANIUM_SKIP_COMMIT_GATE=1 (the same spirit as
@@ -46,9 +48,9 @@
 #   check-commit-gate.sh <message-file>   # the commit-msg hook shape:
 #                                         # judge the file git hands over
 #   check-commit-gate.sh                 # verify HEAD's message
-#   check-commit-gate.sh --self-test     # the verdict matrix + a live
-#                                         # hook rehearsal in a throwaway
-#                                         # repository
+#   check-commit-gate.sh --self-test     # the verdict matrix + the live
+#                                         # hook rehearsals in a throwaway
+#                                         # repository (both hook gates)
 
 set -euo pipefail
 
@@ -142,6 +144,7 @@ self_test() {
 	git -C "${repo}" config --local commit.gpgsign false
 	mkdir -p "${repo}/scripts/gates" "${repo}/.githooks"
 	cp "${GATE}" "${repo}/scripts/gates/check-commit-gate.sh"
+	cp "${REPO_ROOT}/scripts/gates/check-commit-trailers.sh" "${repo}/scripts/gates/check-commit-trailers.sh"
 	cp "${REPO_ROOT}/.githooks/commit-msg" "${repo}/.githooks/commit-msg"
 	chmod 755 "${repo}/.githooks/commit-msg"
 	git -C "${repo}" config core.hooksPath .githooks
@@ -168,6 +171,32 @@ self_test() {
 		echo "  [FAIL] the lawful first commit was refused"
 		fail=$((fail + 1))
 	fi
+	# the second gate of the hook: the lawful shape carrying a tool
+	# vendor's attribution line is refused, and nothing is created
+	# (the hook's own output names the trailer)
+	if git -C "${repo}" commit -q --allow-empty -m "Internal research: night-selftest. planted vendor trailer" -m "Signed-off-by: rezky_nightky (oxyzenQ) <130107241+oxyzenQ@users.noreply.github.com>" -m "Co-Authored-By: Z CLI <noreply@z.ai>" 2>/dev/null; then
+		echo "  [FAIL] a commit carrying a vendor attribution trailer was accepted"
+		fail=$((fail + 1))
+	else
+		echo "  [PASS] a commit carrying a vendor attribution trailer is refused"
+		pass=$((pass + 1))
+	fi
+	if git -C "${repo}" log --format=%B | grep -qF "Co-Authored-By: Z CLI"; then
+		echo "  [FAIL] a refused vendor trailer left a commit behind"
+		fail=$((fail + 1))
+	else
+		echo "  [PASS] the refused trailer left no commit behind"
+		pass=$((pass + 1))
+	fi
+	# the owner's own agent rides as co-author: accepted (the owner's
+	# oQs- agent is the one lawful co-author line)
+	if git -C "${repo}" commit -q --allow-empty -m "Internal research: night-selftest. the owner's own agent co-authors" -m "Signed-off-by: rezky_nightky (oxyzenQ) <130107241+oxyzenQ@users.noreply.github.com>" -m "Co-Authored-By: oQs-7.1-cosmic (796T-p custom neuralzen) <noreply@oxyzenQ-systems.private>" 2>/dev/null; then
+		echo "  [PASS] the owner's own agent co-author line is accepted"
+		pass=$((pass + 1))
+	else
+		echo "  [FAIL] the owner's own agent co-author line was refused"
+		fail=$((fail + 1))
+	fi
 	# the stale-message arm: an amend that drops the law must be
 	# refused by the NEW message, not waved through by the old one
 	if git -C "${repo}" commit -q --amend -m "amended without the law" 2>/dev/null; then
@@ -187,7 +216,7 @@ self_test() {
 		fail=$((fail + 1))
 	fi
 
-	echo "commit-gate self-test: ${pass} passed, ${fail} failed (8 verdict cases + 4 live hook rehearsals)"
+	echo "commit-gate self-test: ${pass} passed, ${fail} failed (8 verdict cases + 7 live hook rehearsals)"
 	[ "${fail}" -eq 0 ]
 }
 

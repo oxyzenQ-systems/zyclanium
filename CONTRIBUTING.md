@@ -276,7 +276,7 @@ project prefix, `zyclanium - Fuzz` and `zyclanium - Proofs`.
    artifacts never are). Non-Latin scripts appear only as
    marker-declared Unicode fixtures (`// NON_LATIN_FIXTURE:`).
    The tree-wide sweep that holds this today is the emoji/symbol
-   gate (`scripts/gates/check-emoji.sh`, gate-keepers section 3; the CI
+   gate (`scripts/gates/check-emoji.sh`, run by gate-keepers; the CI
    Gate-keepers workflow runs the whole script wholesale); this tree
    carries no separate English-only script gate.
 
@@ -323,16 +323,29 @@ every cargo test), the branding law (check-branding-law.sh), the
 doc-link law (check-doc-links.sh), the scale-claims law
 (check-scale-claims.sh), the harness-reference law
 (check-harness-refs.py), the commit-gate self-test
-(check-commit-gate.sh --self-test: the verdict matrix plus a live
-commit-msg hook rehearsal in a fresh throwaway repository), the
+(check-commit-gate.sh --self-test: the verdict matrix plus the live
+commit-msg hook rehearsals, both hook gates, in a fresh throwaway
+repository), the
+commit trailer gate (check-commit-trailers.sh --self-test: the
+vendor-attribution fixture matrix, then the commit scan - the tip,
+or every commit of the push when the CI lane hands over the range;
+the wholesale arm behind the hook), the
 evidence manifest (check-evidence-manifest.sh - the manifest covers
 the tree and the generator reproduces it), plus the syntax
 sub-checks (bash -n over shell scripts, TOML and YAML parse
 validation). The script's first run on a clone also self-installs
 the commit-msg hook (git config core.hooksPath=.githooks, repo-local)
 — from then on every commit executes scripts/gates/check-commit-gate.sh
-with the message file git hands the hook (the commit-law arm: the
-`Internal research:` prefix, the maintainer sign-off, the language law).
+with the message file git hands the hook (the message-law arm: the
+`Internal research:` prefix, the maintainer sign-off, the language
+law) and then scripts/gates/check-commit-trailers.sh (the
+attribution law: a tool vendor's `Co-Authored-By:` line never rides
+a commit; the owner's own `oQs-` agent and human co-authors pass).
+Wire it right after a clone, before the first commit:
+
+```bash
+git config --local core.hooksPath .githooks
+```
 The Gate-keepers workflow (.github/workflows/gate-keepers.yml,
 unfiltered — every push, docs-only included) runs the entire script
 wholesale, so each section is enforced on every push.

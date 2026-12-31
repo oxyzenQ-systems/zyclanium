@@ -316,4 +316,9 @@ related lanes:
 - `bash scripts/gates/check-commit-gate.sh` - the commit-message
   law (prefix + sign-off + language), live as the commit-msg hook
   (`.githooks/commit-msg`); `--self-test` runs the verdict matrix
-  and a live hook rehearsal in a throwaway repository
+  and the live hook rehearsals (both hook gates) in a throwaway
+  repository
+- `bash scripts/gates/check-commit-trailers.sh --check [<range>]` -
+  the attribution law (a tool vendor's `Co-Authored-By:` line never
+  rides a commit), live as the second gate of the same hook;
+  `--self-test` runs the fixture matrix and the range scan

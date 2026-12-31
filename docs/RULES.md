@@ -231,16 +231,32 @@ agent never bumps, never tags, never publishes. the message law
 is enforced at commit time (the commit-msg hook), not reviewed
 after the fact.
 
+### the attribution law
+
+a tool vendor's attribution line never rides a commit: an AI the
+owner built may co-author (the `oQs-` agent family is the owner's
+own), a third-party vendor's AI may not - by name at the head of
+the trailer value or by a vendor domain inside the address, under
+every attribution key, wherever the line sits in the message.
+`scripts/gates/check-commit-trailers.sh` holds it at two seats: the
+commit-msg hook (the message file git hands it, right after the
+message law) and the wholesale gate-keepers run (its fixture matrix
+first, then the commits - the tip, or every commit of a push when
+the CI lane hands over the range). history is never rewritten; a
+vendor line already on `main` is reported for the owner's
+decision, never amended away.
+
 ## manual workflow
 
 the owner loop, before every commit: `./scripts/build.sh
 check-all -q` (the 2-minute local cap) and
 `./scripts/gate-keepers.sh` - a skipped gate is a failed gate.
 the commit-msg hook self-installs on the first gate-keepers run
-(core.hooksPath=.githooks) and holds the message law - it judges
-the message file git hands it, where a pre-commit hook runs before
-the message exists (the gate's self-test, gate-keepers section 18,
-proves the hook live in a throwaway repository). the
+(core.hooksPath=.githooks) and holds the message law and the
+attribution law - it judges the message file git hands it, where a
+pre-commit hook runs before the message exists (the commit gate's
+self-test, run by gate-keepers, proves the hook live in a
+throwaway repository). the
 package lane is one command (`./scripts/build.sh package`) and
 carries its own proof.
 

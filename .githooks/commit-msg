@@ -4,12 +4,17 @@
 # OS: Linux only - zyclanium is a Linux eBPF tool; no other OS is supported.
 #
 # The commit-msg hook (self-installed by scripts/gate-keepers.sh via
-# core.hooksPath=.githooks): one gate at the moment a commit message
-# is finalized - the commit-message law. This is the commit-msg hook
-# on purpose: git hands it the real message file, where pre-commit
-# runs before a `-m`/`-F` message exists (the defect this hook
-# replaced, recorded in scripts/gates/check-commit-gate.sh). The
-# wholesale push gates and CI hold everything else; this hook holds
-# the one thing only the committing machine can see.
+# core.hooksPath=.githooks): two gates at the moment a commit message
+# is finalized, run in order - the message law (the "Internal
+# research:" prefix, the maintainer sign-off, the language law) and
+# the attribution law (a tool vendor's attribution line never rides a
+# commit). These ride the commit-msg hook on purpose: git hands it the
+# real message file, where pre-commit runs before a `-m`/`-F` message
+# exists (the defect the first hook replaced, recorded in
+# scripts/gates/check-commit-gate.sh). The wholesale push gates and CI
+# hold everything else; these two hold the thing only the committing
+# machine can see. A non-zero exit abandons the commit with the
+# message preserved in .git/COMMIT_EDITMSG for a fix.
 
-bash "$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts/gates" && pwd)/check-commit-gate.sh" "$1"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../scripts/gates" && pwd)"
+bash "${here}/check-commit-gate.sh" "$1" && exec bash "${here}/check-commit-trailers.sh" "$1"

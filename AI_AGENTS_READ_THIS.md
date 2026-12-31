@@ -24,8 +24,12 @@ write a single line, read docs/RULES.md; the short form:
    writer is hand-rolled, the terminal layer is custom.
 5. commit law: one task = one commit, message starts with
    `Internal research:` (one space after the colon) + pure English,
-   ends with the maintainer `Signed-off-by` trailer. versions and
-   tags are owner-owned: never bump, never tag, never publish.
+   ends with the maintainer `Signed-off-by` trailer. a tool vendor's
+   attribution line (`Co-Authored-By: <vendor AI>`) never rides a
+   commit: the owner's own `oQs-` agent is the only co-author line
+   (the commit-msg hook and scripts/gates/check-commit-trailers.sh
+   refuse the rest). versions and tags are owner-owned: never bump,
+   never tag, never publish.
 6. honesty law: never claim something works that was not verified
    by a real command. unimplemented surfaces exit non-zero with an
    honest refusal, never a silent no-op. no fabricated checksums,

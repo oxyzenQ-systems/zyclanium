@@ -33,6 +33,41 @@ jobs:
           git log --oneline -1
       - name: Harden DNS (the poisoned-resolver defense)
         uses: ./.github/actions/harden-dns
+      # The commit range this run carries, handed to the wholesale
+      # run's trailer gate (gate-keepers.sh section 21) so it sees a
+      # vendor attribution line buried under later commits: base..head
+      # for a push, the tip alone for a manual run, a pull request (the
+      # checkout holds the event commit only), a new branch (a
+      # zeros-only base), or a base the compare API cannot reach. The
+      # checkout is shallow, so the range is fetched at the depth the
+      # compare API names (total_commits plus the base); a base that
+      # stays out of reach degrades to the tip, never to a silent skip.
+      - name: Commit range of this run
+        id: commit-range
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          range="HEAD"
+          if [ "${EVENT_NAME}" = "push" ] && [ -n "${PUSH_BEFORE}" ] && [ -z "${PUSH_BEFORE//0/}" ]; then
+            :
+          elif [ "${EVENT_NAME}" = "push" ] && [ -n "${PUSH_BEFORE}" ] && [ -n "${PUSH_AFTER}" ]; then
+            total="$(curl -fsSL --retry 3 --connect-timeout 15 \
+              -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/compare/${PUSH_BEFORE}...${PUSH_AFTER}" \
+              | jq -r '.total_commits // empty')"
+            if [ -n "${total}" ] && [ "${total}" -gt 0 ] && [ "${total}" -le 250 ]; then
+              git fetch -q --depth="$((total + 1))" origin "${PUSH_AFTER}"
+              if git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+                range="${PUSH_BEFORE}..${PUSH_AFTER}"
+              fi
+            fi
+          fi
+          echo "range=${range}" >> "${GITHUB_OUTPUT}"
+          echo "commit range: ${range}"
       - name: Install shellcheck (pinned v0.10.0)
         # actionlint's embedded shellcheck lane runs when the binary
         # is on PATH: the workflow run-blocks get the same static
@@ -62,3 +97,5 @@ jobs:
           markdownlint-cli2 --version
       - name: Run
         run: bash scripts/gate-keepers.sh
+        env:
+          TRAILER_GATE_RANGE: ${{ steps.commit-range.outputs.range }}

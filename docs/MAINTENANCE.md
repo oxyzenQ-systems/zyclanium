@@ -56,8 +56,9 @@ the tree it describes. The ritual with a hard rule: after any tree
 change, run `scripts/dev/generate-evidence-manifests.sh`, verify
 `sha256sum -c IP-EVIDENCE/manifests/SHA256SUMS` answers N/N OK with
 zero FAILED, and commit the manifest together with the tree. The
-guard (`scripts/gates/check-evidence-manifest.sh`, gate-keepers
-section 17 and its CI lane) regenerates and diffs it on every push -
+guard (`scripts/gates/check-evidence-manifest.sh`, a gate-keepers
+section its CI lane runs wholesale) regenerates and diffs it on
+every push -
 a stale manifest or a drifted file fails the lane by name, with the
 heal spelled out in the failure itself.
 

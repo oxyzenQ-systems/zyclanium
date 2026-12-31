@@ -9,13 +9,20 @@ and the owner's hosts own the entries. a fabricated green table
 would violate the honesty law - the rows below are the recorded
 CI runs, each with its run id and commit.
 
-the netrunner canary note (recorded honestly): the root leg's
-arbitration passed 7/7 while its canary row missed - the sim's own
-2-second canary window did not catch the stream (the sim's reading
-pattern, under investigation as a sim-side issue), while the
-witness battery's stream check - a 6-second reader with eight
-generated execs - passed 3/3 kernels including the same 5.15 GA
-kernel. the stream proof rests on the witness rows.
+the netrunner canary note (recorded honestly, resolved): the root
+leg's arbitration read PASS (7 checks) run after run while its
+canary row FAILed - two sim defects, found and closed in
+night-cybermaster-17. the reader invoked `zyclanium run`, a command
+the grammar never had (exit 2, an empty capture), and the row's
+FAIL was counted inside a subshell the arbitration never saw, so a
+red row rode a green verdict. the reader is now the `-v` default
+run (the exec lines follow each 1s tick; an 8s bounded reader, a
+1s head start, a 3s tail) and the note lands in the arbitration's
+own shell. the root leg's rows are eight; the canary row's verdict
+is the next run's to record. the witness battery's stream check -
+an 8s reader with eight generated execs - passes on all three
+witness kernels including the same 5.15 GA kernel; the stream
+proof rests on those rows.
 
 | distro | kernel | arch | attach | stream | detach | notes |
 |---|---|---|---|---|---|---|

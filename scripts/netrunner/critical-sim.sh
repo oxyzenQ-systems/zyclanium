@@ -89,18 +89,28 @@ if [ "$(id -u)" -eq 0 ]; then
 		fi
 		if [ -d "${pin_dir}" ] && [ -n "$(ls "${pin_dir}" 2>/dev/null)" ]; then
 			note PASS "pins exist under /sys/fs/bpf/zyclanium"
-			# stream exec events while exec-ing the canary twice
-			("${SUDO}" "${BIN}" run >/tmp/nr-events.$$ 2>&1 &
+			# The lifecycle stream rides the -v default run (the exec
+			# lines follow each 1s tick of the piped table; there is
+			# no `run` command - the old reader here was one, so the
+			# stream was never read). A bounded 8s reader with a 1s
+			# head start and a 3s tail brackets the canary's two
+			# execs with drain points. The reader is backgrounded, not
+			# wrapped in a subshell: a note counted inside a subshell
+			# is a note the arbitration never sees (the row FAILed
+			# while the verdict read PASS - the defect this closes).
+			timeout 8 "${BIN}" -v >/tmp/nr-events.$$ 2>&1 &
 			RUN_PID=$!
 			sleep 1
 			"/tmp/${CANARY_COMM}" -V >/dev/null 2>&1
 			"/tmp/${CANARY_COMM}" -V >/dev/null 2>&1
-			sleep 1
+			sleep 3
 			kill "${RUN_PID}" 2>/dev/null
 			wait "${RUN_PID}" 2>/dev/null
-			grep -q "${CANARY_COMM}" /tmp/nr-events.$$ &&
-				note PASS "the canary's exec appears in the event stream" ||
-				note FAIL "the canary's exec missing from the event stream")
+			if grep -q "${CANARY_COMM}" /tmp/nr-events.$$; then
+				note PASS "the canary's exec appears in the event stream"
+			else
+				note FAIL "the canary's exec missing from the event stream: $(head -3 /tmp/nr-events.$$ 2>/dev/null | tr '\n' ';')"
+			fi
 			rm -f /tmp/nr-events.$$
 			"${SUDO}" "${BIN}" detach >/dev/null 2>&1
 			[ -d "${pin_dir}" ] && [ -n "$(ls "${pin_dir}" 2>/dev/null)" ] &&

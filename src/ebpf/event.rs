@@ -281,21 +281,16 @@ pub mod map_names {
 
 /// The tracepoint record offsets the probes read (the ABI contract
 /// with the kernel's tracepoint entries, verified against the real
-/// kernel sources 5.15, 6.8, 6.12 and 7.4 — see docs/ARCHITECTURE.md
-/// for the verification table). The records all begin with
-/// `char comm[16]` (TASK_COMM_LEN), so the first scalar field of
-/// every sched tracepoint sits at offset 16.
-///
-/// sched_stat_runtime (5.15, 6.8, 6.12, 7.4 — byte-identical at
-/// these offsets):
-///   offset 16  pid      pid_t (i32)
-///   offset 24  runtime  u64
-/// (5.15 carries a trailing `vruntime` u64 at 32 that 6.1+ dropped;
-/// it is never read, so the layout difference is a non-dependency.)
-///
-/// The kernel-side probe reads `pid` and `runtime` with
-/// `read_at::<u64>` at 16 and 24; these constants are the
-/// single source both sides pin.
+/// kernel sources 5.15, 6.8, 6.12 and 7.4 - see docs/ARCHITECTURE.md
+/// for the verification table). The stat family (sched_stat_runtime,
+/// sched_stat_wait) has TWO record eras: the fixed era through
+/// v6.12 leads with `char comm[16]` after the 8-byte common entry,
+/// the dynamic era from v6.16 leads with a `__string` (a u32
+/// `__data_loc` in the static part, the bytes at the record's end).
+/// The kernel-side probe discriminates on the word at offset 8 and
+/// reads the era's own constants; these are the single source both
+/// sides pin. (5.15's trailing `vruntime` u64 is never read, so the
+/// layout difference is a non-dependency.)
 #[allow(dead_code)]
 pub mod stat_offsets {
     /// The stat family has TWO record eras, both source-verified:

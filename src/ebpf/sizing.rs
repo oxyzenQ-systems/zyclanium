@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The ZX11 sizing law: "naga tahu batasnya" — the oQs-ZADC's maps are
-//! sized from the machine, under a total memory budget, and the
-//! resolution is reported, never implied.
+//! The ZX11 sizing law - the engine knows its limits: the oQs-ZADC's
+//! maps are sized from the machine, under a total memory budget, and
+//! the resolution is reported, never implied.
 //!
 //! The budget covers the four per-CPU LRU rate maps (runtime_ns,
 //! wait_ns, page_alloc, block_bytes). A per-CPU hash's kernel

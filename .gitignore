@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-# zyclanium - the adaptive dragon. This .gitignore extends the stock
+# zyclanium. This .gitignore extends the stock
 # Rust ignores with the project's own build artifacts. The eBPF crate
 # builds into its own detached target tree (ebpf/target) so the
 # nested nightly cross-compile never fights the root stable build for

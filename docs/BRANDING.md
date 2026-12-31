@@ -108,15 +108,15 @@ success exits 0 (USAGE.md holds the full table).
 - errors - the label in bold error red, the body in regular error
   red, usage errors exit 2
 
-## 5. theme axes (the dragon's skin and bones)
+## 5. theme axes (the skin and the bones)
 
 Two independent axes, both live (the CLI validates the names;
 the interactive viewport renders them - the ramp is the skin,
 the frame is the bones):
 
-- `--theme-colors <name>` - the palette (kulit naga / the skin)
-- `--theme-framework <name>` - the layout metaphor (tulang naga /
-  the bones): what goes where, NOT what hue it wears
+- `--theme-colors <name>` - the palette (the skin)
+- `--theme-framework <name>` - the layout metaphor (the bones):
+  what goes where, NOT what hue it wears
 
 The 8 locked palettes (source of truth `src/theme/mod.rs`,
 `PALETTES`; default `oQs` - the brand mark keeps its capital Q,

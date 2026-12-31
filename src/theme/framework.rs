@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! The framework layouts: the tulang naga (the bones) - WHAT goes
-//! where. Five locked layouts, each painting the SAME data through
-//! a different frame:
+//! The framework layouts: the bones - WHAT goes where. Five locked
+//! layouts, each painting the SAME data through a different frame:
 //!
 //!   oQs               - the hadal design: zero decoration, one-line
 //!                       header, a horizontal hairline stratum

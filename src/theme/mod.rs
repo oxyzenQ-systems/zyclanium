@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
-//! Theme definitions: the dragon's skin (colors) and bones
+//! Theme definitions: the skin (colors) and the bones
 //! (frameworks). The CLI validates both sets and the interactive
 //! viewport renders them.
 //!
 //! The two axes are independent by design (the owner's law):
-//!   --theme-colors    = the palette (kulit naga / the skin)
-//!   --theme-framework = the layout metaphor (tulang naga / the
-//!                       bones): what goes where, which shapes the
-//!                       data takes — NOT what hue it wears.
+//!   --theme-colors    = the palette (the skin)
+//!   --theme-framework = the layout metaphor (the bones): what
+//!                       goes where, which shapes the data takes
+//!                       - NOT what hue it wears.
 //!
 //! Colors: 8 locked palettes. Frameworks: 5 locked layouts.
 #![allow(dead_code)]

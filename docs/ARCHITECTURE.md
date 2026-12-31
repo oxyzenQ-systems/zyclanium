@@ -161,7 +161,7 @@ also a pass - the certificate is exact either way).
 
 ## the ZX11 sizing law (shipped): the oQs-ZADC knows its limits
 
-"naga tahu batasnya" - the maps are sized from the machine, under
+"the engine knows its limits" - the maps are sized from the machine, under
 a budget, and the resolution is reported on every surface. the
 law lives in src/ebpf/sizing.rs:
 

@@ -3,7 +3,7 @@
 
 # zyclanium docs - the master index
 
-the dragon's papers. read in this order for the full picture:
+zyclanium's papers. read in this order for the full picture:
 
 | document | what it holds |
 |---|---|

@@ -40,7 +40,7 @@ them. no PID file, no socket, no config watcher, no upgrade
 dance. detach unpins and the oQs-ZADC is gone. the attack surface of a
 tool that is not running is zero.
 
-## the dragon knows its limits
+## the engine knows its limits
 
 the adaptive engine (oQs-ZADC) sizes itself from the host
 instead of hardcoding a core count: map fan-out derives from
@@ -48,9 +48,9 @@ nproc, capped by a memory budget, resolution reported honestly by
 doctor and status. "100 million cores, trillions of events" is
 the design goal, stated as a goal: no such machine exists to test
 on, so the honest claim is exactly this - no hardcoded limit,
-bounded by memory, losses counted and reported. the dragon that
-claims to breathe fire it has never breathed is not a dragon; it
-is a marketing department.
+bounded by memory, losses counted and reported. an engine that
+claims capacity it has never measured is not an engine; it is a
+marketing department.
 
 ## boring wins
 

@@ -20,7 +20,7 @@
 
 <p align="center">
   A per-process resource monitor for Linux, computed entirely in the
-  kernel by a pure eBPF datapath: the adaptive dragon counts every
+  kernel by a pure eBPF datapath: the oQs-ZADC counts every
   process birth the kernel announces, on any machine size, with the
   map estate sized from the host itself - no hardcoded limits, no
   daemon, no guessing.
@@ -29,7 +29,7 @@
 <div align="center">
 
 > Run anything you like. Launch whatever you want.
-> The adaptive dragon watches every process the kernel admits - and the curiosity engine never sleeps.
+> oQs-ZADC watches every process the kernel admits - and the curiosity engine never sleeps.
 
 </div>
 
@@ -427,7 +427,12 @@ claims discipline:
 
 ## Philosophy
 
-Natural growth, No marketing, No hype
+**Natural growth, No marketing, No hype.**
+
+zyclanium is not a toy and not a campaign. It grows the way
+infrastructure does: by being useful enough to keep, found by people who
+were looking for exactly this, and passed on by the people who run it
+daily. There are no campaigns, no growth tricks, no inflated claims.
 
 ### What zyclanium IS
 
@@ -573,29 +578,28 @@ The full recipe, including the package lane's own in-band proof
 self-verification):
 [docs/VERIFY_RELEASE.md](docs/VERIFY_RELEASE.md).
 
-## The adaptive dragon arc - the engine of zyclanium
+## The oQs-ZADC arc - the engine of zyclanium
 
 The architecture names it: `oQs-ZADC` (Zenlysium Adaptive
 Dynamic Curiosity) - the identifier lives here in the design docs, while
 `-V` carries the estate's provenance lines (the Signature claim and
 the Depth-matrix status; the retired Architecture line moved its
-story into the Signature line, the sibling contract). The dragon
-does not chase processes around `/proc`; it
-sits where the kernel itself must announce every process it
-admits, and it listens. The curiosity is bounded - the map estate
-sizes itself from the host's own shape (nproc-driven fan-out,
-memory-capped), so the same dragon is a hatchling on a laptop and
-a leviathan on a 128-core box, by construction rather than by
-tuning. The design target is stated honestly: no hardcoded limit,
-bounded by memory, resolution reported by `doctor` and `status` -
-"100 million cores / trillions of events" is the design goal of
-the adaptive engine, not a tested claim; no such machine exists to
-test on, and the claims ledger never pretends otherwise. The
-The vision-tree renderer grows from this root: the seven-program oQs-ZADC,
-the stat estate, and one ledger. Every later milestone
-keeps the two invariants the arc was hatched on: read-only
-forever, and no silent loss - the loss certificate is the dragon's
-own honesty about what it could not hold.
+story into the Signature line, the sibling contract). The engine
+does not chase processes around `/proc`; it sits where the kernel
+itself must announce every process it admits, and it listens. The
+curiosity is bounded - the map estate sizes itself from the host's
+own shape (nproc-driven fan-out, memory-capped), so the same engine
+is small on a laptop and large on a 128-core box, by construction
+rather than by tuning. The design target is stated honestly: no
+hardcoded limit, bounded by memory, resolution reported by `doctor`
+and `status` - "100 million cores / trillions of events" is the
+design goal of the adaptive engine, not a tested claim; no such
+machine exists to test on, and the claims ledger never pretends
+otherwise. The vision-tree renderer grows from this root: the
+seven-program oQs-ZADC, the stat estate, and one ledger. Every
+later milestone keeps the two invariants the arc was built on:
+read-only forever, and no silent loss - the loss certificate is
+the engine's own honesty about what it could not hold.
 
 ## The byte-identity proof - the reproducibility claim
 
@@ -679,7 +683,7 @@ terms. **Unauthorized use is theft.**
 Copyright (c) 2025-2026 rezky_nightky (oxyzenQ). AGPL-3.0-only, or
 the zyclanium commercial license
 ([COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md)) - you choose the
-door; they are alternatives, not additions. The name, the dragon
+door; they are alternatives, not additions. The name, the brand
 identity, and the public provenance record
 ([GENESIS.md](GENESIS.md), [IP-EVIDENCE/](IP-EVIDENCE/README.md)) are
 protected per [TRADEMARK.md](TRADEMARK.md) and [NOTICE](NOTICE).

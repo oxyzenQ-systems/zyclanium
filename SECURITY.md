@@ -5,8 +5,9 @@
 
 # Security Policy
 
-zyclanium runs as root and programs the kernel's datapath — security is
-part of the product, not an afterthought. This file is the security
+zyclanium loads a read-only eBPF observer as root for `attach` and
+`detach` only, then runs unprivileged — security is part of the
+product, not an afterthought. This file is the security
 foundation: how to report, what we support, what counts as a
 vulnerability, and where the audit trail lives.
 
@@ -54,22 +55,20 @@ In scope:
 - The release pipeline and artifacts: workflows (`.github/workflows/`),
   tarballs, checksums, install scripts.
 - The security-relevant UX contract: privilege guards, error surfaces,
-  the operation lock.
+  the one-writer-per-tty lock.
 
 Out of scope (by design, not neglect):
 
 - **Anything requiring the attacker to already be root.** The operator
-  running zyclanium owns the machine; the dangerous-target blocklist is a
-  UX guard against foot-guns, not a containment boundary (renaming a
-  binary to dodge it is not a vulnerability).
-- **Rate-limit circumvention by design.** zyclanium enforces at cgroup
-  boundaries as documented (see the honest-limitations section of
-  [docs/USAGE.md](docs/USAGE.md)); traffic that never crosses a
-  limited cgroup is out of the enforcement model.
+  running zyclanium owns the machine; a guard against a deliberately
+  mistyped invocation is a UX rail, not a containment boundary.
+- **Traffic shaping.** zyclanium is a read-only monitor: it limits,
+  drops or redirects nothing (that is zyntralium's domain), so there
+  is no enforcement to circumvent.
 - **Denial of service by a user who can already run processes on the
   machine against their own session**, unless it degrades other users
-  or the host (e.g., the pre-2026-09 lock-squatting class WAS in scope
-  and is fixed).
+  or the host (a foreign lock file planted in the `/tmp` fallback
+  costs a session its second-writer guard; the viewport still runs).
 - Unmaintained versions, and social-engineering/phishing.
 
 ## What we treat as a vulnerability
@@ -79,26 +78,29 @@ Concrete classes we care about, with the current posture of each:
 | Class | Posture |
 |-------|---------|
 | Privilege confusion (root used where it is not needed, or the inverse) | Guarded — `--check-update` refuses root; eBPF surfaces require root and fail fast |
-| Local DoS by an unprivileged user against the root tool or other users | In scope — the `/tmp` lock-squatting/symlink class was found and fixed (2026-09 audit) |
-| Injection (command, path, format-string, CI script) | Audited — argv-array curl, kernel-generated paths only, env-isolated CI scripts; the night-netrunner-5 sweep re-pinned every `Command::new` site (three: fixed-argv curl with the constant API URL, the binary spawning itself for the hidden probe roles, the rescue utils with hardcoded names and a root PATH pin) as carrying no unvalidated user input |
+| Local DoS by an unprivileged user against the root tool or other users | In scope — the pins are chowned to the invoking user only (`$SUDO_USER`, src/ebpf/loader/mod.rs); the TUI's one-writer lock rides XDG_RUNTIME_DIR (per-user 0700) with an `O_NOFOLLOW`, 0600 `/tmp` fallback (src/terminal/owner.rs) |
+| Injection (command, path, format-string, CI script) | Audited — every process spawn is a fixed-argv array: the `--check-update` curl (the URL from `RELEASE_URL`, or the test-only `ZYCLANIUM_UPDATE_URL` override), the rescue utils `stty`/`reset`/`tput` (a PATH lookup, best-effort, interactive only), the prebuilt lane's `git`/`date` helpers; no user input reaches an argument, paths under the pin directory are constants, CI scripts are env-isolated |
 | Memory safety in the kernel datapath | BPF verifier bounds-checks; the pure-Rust eBPF crate reviewed per release |
 | Panic surfaces reachable from user input | Pinned by the non-root depth suite (exit 101 asserted absent) |
-| Supply chain (dependency compromise) | 6 direct deps, `cargo audit` + `cargo deny` in CI, chrono banned, every dep justified in [docs/DEPENDENCY_AUDIT.md](docs/DEPENDENCY_AUDIT.md) |
-| Release artifact tampering | SHA-512 + BLAKE3 + SHAKE256 checksums; verify per [docs/VERIFY_RELEASE.md](docs/VERIFY_RELEASE.md) |
-| AI-agent-swarm abuse (prompt-injected agent fleets looping zyclanium surfaces; the ~10k-agent present scaling to 1M+) | Audited and bounded (NIGHT-critical-infra-1) — mutations serialize behind the operation lock with map caps; terminal injection dies at the sanitizer boundaries; the one unbounded surface (the `--check-update` outbound fetch) now runs at most one completed exchange per hour per user (the disclosed cooldown). Full analysis: the AI-Agent-Swarm Threat Model in [docs/SAFETY_ANALYSIS.md](docs/SAFETY_ANALYSIS.md) |
+| Supply chain (dependency compromise) | 3 runtime dependencies + 1 dev dependency (`aya`, `libc`, `nix`; `aya-obj` dev-only), `cargo audit` + `cargo deny` in CI, the banned family denied in `deny.toml`, every dep justified in [docs/DEPENDENCY_AUDIT.md](docs/DEPENDENCY_AUDIT.md) |
+| Release artifact tampering | SHA-512 and SHAKE256 sidecars on every package (BLAKE3 when the host has `b3sum`, a detached GPG signature when the signing key is configured); verify per [docs/VERIFY_RELEASE.md](docs/VERIFY_RELEASE.md) |
+| AI-agent-swarm abuse (prompt-injected agent fleets looping zyclanium surfaces) | Bounded — the eBPF maps are sized under a memory budget at attach (the sizing law, src/ebpf/sizing.rs); terminal injection dies at the sanitizer boundaries; the one outbound surface (the `--check-update` fetch) runs at most one completed exchange per hour per user (the disclosed cooldown) |
 
-The full audit trail — findings, verdicts, and accepted risks — lives
-in [docs/SAFETY_ANALYSIS.md](docs/SAFETY_ANALYSIS.md) and is updated
-with every security pass. The enforcement boundary itself — what the
-eBPF layer can and cannot defend against, stated without marketing
-fluff — lives in [docs/SAFETY_ANALYSIS.md](docs/SAFETY_ANALYSIS.md).
+What is verified, where, and by what command lives once in the
+claims ledger, [docs/CLAIMS_VERIFICATION.md](docs/CLAIMS_VERIFICATION.md).
+The design-level analysis of the eBPF layer — what it can and cannot
+touch, stated without marketing fluff — lives in
+[docs/SAFETY_ANALYSIS.md](docs/SAFETY_ANALYSIS.md); the accepted
+dependency risks in [docs/DEPENDENCY_AUDIT.md](docs/DEPENDENCY_AUDIT.md).
 
 ## Hardening posture (already shipped)
 
-- Root is required only where the kernel demands it, refused where it
-  is a hazard (privilege matrix in SAFETY_ANALYSIS.md).
-- The operation lock lives in a root-only `/run/zyclanium/` (0700) —
-  never in world-writable directories.
+- Root is required only where the kernel demands it (`attach`,
+  `detach`) and refused where it is a hazard (`--check-update`).
+- The one state `attach` writes is the schedstats restore marker
+  under `/run/zyclanium/` — the knob's previous value, restored and
+  removed by `detach` (src/ebpf/schedstats.rs). It is the charter's
+  one sysctl write, reversible and reported on every surface.
 - Read-only by construction: no BPF program zyclanium loads ever holds
   a write-side helper; there is no datapath to fail safe because there
   is no datapath — only observation.
@@ -114,14 +116,16 @@ fluff — lives in [docs/SAFETY_ANALYSIS.md](docs/SAFETY_ANALYSIS.md).
   rewrites, output forging); a unit test plants raw ESC, BEL and a
   newline in the tag and reads back a clean refusal.
 - Every string that crosses a trust boundary into the terminal is
-  sanitized at the boundary: process names (the `pid_comm` boundary,
-  NIGHT-cybersecurity-1), the update-check release tag
-  (NIGHT-cybersecurity-2, judged as a version). Cgroup paths are resolved by inode and
-  never rendered. The eBPF map values are treated as untrusted input
-  on the kernel side (the burst/tokens/frac clamp triple, schema v6
-  — see SAFETY_ANALYSIS.md's overflow audit).
+  sanitized at the boundary: process names (the comm boundary,
+  `comm_to_display` in src/util/mod.rs) and the update-check release
+  tag (judged as a version). Cgroup paths never
+  ride the kernel ring: the records carry the numeric cgroup id, and
+  only `list-available-cgroups` prints paths, read from the
+  cgroupfs. The kernel-side reads are bounded `read_at` loads the
+  verifier checks, and the per-CPU counters wrap-add (the userspace
+  diff handles the wrap).
 - The one outbound surface answers an agent-swarm bound
-  (NIGHT-critical-infra-1): `--check-update` performs at most one
+  (src/update/cooldown.rs): `--check-update` performs at most one
   completed network exchange per hour per user — a per-user
   runtime stamp (XDG_RUNTIME_DIR tmpfs, `/tmp` fallback), disclosed
   in the throttled verdict, failing open on every read error, and
@@ -133,7 +137,8 @@ fluff — lives in [docs/SAFETY_ANALYSIS.md](docs/SAFETY_ANALYSIS.md).
 
 Security that costs usability gets switched off by users. zyclanium keeps
 the two aligned: no keys, no config, no new workflow steps — the
-hardening is invisible (lock relocation, CI isolation, guards) and the
+hardening is invisible (pin chown, the writer lock, CI isolation,
+guards) and the
 one behavioral rule that matters is a clear error message, not a
 foot-gun (`--check-update` tells you to drop sudo instead of failing
 cryptically).

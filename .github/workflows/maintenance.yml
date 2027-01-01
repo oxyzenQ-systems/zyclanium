@@ -48,11 +48,31 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+    # The lane's handoff to the post-ship witness (the zyntralium
+    # reference's shape): the shipped pull request's number and branch
+    # ride the job outputs, so the watchdog job (lane-watchdog.sh's
+    # contract: REPO/PR_NUMBER/PR_BRANCH) receives the lane it is to
+    # watch. A run that ships nothing (no drift, or the red scan-only
+    # button) leaves both empty and the witness skips - nothing to
+    # watch, never a missing-variable failure.
+    outputs:
+      pr_number: ${{ steps.ship.outputs.pr_number }}
+      pr_branch: ${{ steps.ship.outputs.pr_branch }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7, SHA pin
         with:
-          persist-credentials: false
+          # The estate's one DELIBERATE persist-credentials exception
+          # (night-dragon-maintenance-6, the zyntralium reference's
+          # law): this job commits the swept Cargo.lock and pushes the
+          # dated lane branch, so the checkout token must survive into
+          # the git client. Every other checkout in the estate pins
+          # persist-credentials: false - do not "normalize" this one
+          # without moving the push to an API call first. The
+          # 2027-01-01 run proved the miss live: the lane's push died
+          # at "could not read Username for 'https://github.com'"
+          # (exit 128) with the job token buried in the checkout.
+          persist-credentials: true
 
       - name: Harden DNS (the poisoned-resolver defense)
         uses: ./.github/actions/harden-dns
@@ -69,6 +89,18 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2, SHA pin
         with:
           save-if: "false"
+
+      # night-solid-defense-1 (the zyntralium reference's own seat):
+      # the sentinel's scanner, pinned exactly like the audit lane's
+      # (0.23.0, --locked) so red means a new advisory, never a new
+      # scanner release. Needed in BOTH modes - the scan-only red
+      # button is precisely the advisory verdict. The 2027-01-01 run
+      # proved the miss live: a lane that never installs its scanner
+      # reads every lockfile as a scan error (cargo audit exits 101
+      # with "find a package to install audit") and holds the verdict
+      # RED with nothing actually swept.
+      - name: Install the oQs-BW1 scanner (cargo-audit)
+        run: cargo install cargo-audit --version 0.23.0 --locked
 
       - name: Preflight the ship-lane capabilities (skipped on scan_only)
         if: ${{ !inputs.scan_only }}
@@ -131,6 +163,7 @@ jobs:
           echo "scope lock: the diff touches Cargo.lock files and the prebuilt lane only"
 
       - name: Ship the weekly update (the lane PR)
+        id: ship
         if: ${{ !inputs.scan_only }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -198,6 +231,11 @@ jobs:
           # arm server-side auto-merge (rebase); a refusal is a warning
           # - the post-ship witness owns the merge as the fallback
           pr_number=$(gh pr view --json number -q .number)
+          # The lane's handoff to the post-ship witness: the shipped
+          # pull request's number and its branch ride the job outputs
+          # (the watchdog's env contract is filled from these).
+          echo "pr_number=${pr_number}" >> "$GITHUB_OUTPUT"
+          echo "pr_branch=${BRANCH}" >> "$GITHUB_OUTPUT"
           gh api "repos/${{ github.repository }}/pulls/${pr_number}" >/dev/null
           gh pr merge --auto --rebase "${pr_number}" 2>/dev/null \
             || echo "::warning::auto-merge not armed (repo settings may block it) - the lane-watchdog owns the merge"
@@ -226,17 +264,28 @@ jobs:
       - name: Close expired lane PRs
         run: ./scripts/ci/lane-expiry.sh
         env:
-          GH_TOKEN: ${{ github.token }}
+          # lane-expiry.sh reads GITHUB_TOKEN (its own documented
+          # contract; GITHUB_REPOSITORY rides the runner's default
+          # environment). The 2027-01-01 run passed GH_TOKEN here and
+          # the pass died at "GITHUB_TOKEN must be set".
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Sweep unclaimed lane branches
         run: ./scripts/ci/lane-janitor.sh
         env:
-          GH_TOKEN: ${{ github.token }}
+          # lane-janitor.sh reads GITHUB_TOKEN too (the same contract
+          # the expiry pass holds).
+          GITHUB_TOKEN: ${{ github.token }}
 
   post-ship-witness:
     name: Post-ship witness (lane watchdog)
     needs: update-deps
-    if: ${{ !cancelled() && !inputs.scan_only }}
+    # A witness only watches a shipped lane: a run that opened no
+    # pull request (no drift, or the scan-only red button) leaves the
+    # outputs empty and this seat skips - the 2027-01-01 run proved
+    # the miss live (the watchdog died at "REPO must be set" watching
+    # a lane that never shipped). The zyntralium reference's shape.
+    if: ${{ !cancelled() && !inputs.scan_only && needs.update-deps.outputs.pr_number != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -257,3 +306,9 @@ jobs:
         run: ./scripts/ci/lane-watchdog.sh
         env:
           GH_TOKEN: ${{ github.token }}
+          # lane-watchdog.sh's own contract (the reference lane's
+          # wiring): the repository and the shipped lane's number and
+          # branch, from the update-deps job outputs.
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.update-deps.outputs.pr_number }}
+          PR_BRANCH: ${{ needs.update-deps.outputs.pr_branch }}

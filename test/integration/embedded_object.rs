@@ -154,6 +154,32 @@ fn stat_maps_are_lru_percpu_hash() {
     }
 }
 
+/// The block accumulator's shape (night-oQs-1): read and write ride
+/// their own 64-bit word, so the shipped map's value is two words
+/// wide - never the retired eight-byte pair of 32-bit halves whose
+/// read overflow carried into the write column. Read from the real
+/// shipped bytes, so a regression to the packed shape fails here
+/// before any host loads it.
+#[test]
+fn the_block_map_carries_two_64_bit_words() {
+    let bytes = embedded_object();
+    let parsed = Object::parse(bytes).expect("the embedded eBPF object must parse under aya-obj");
+    let block = parsed
+        .maps
+        .get("block_bytes")
+        .expect("the block map is present");
+    assert_eq!(
+        block.key_size(),
+        8,
+        "the block map is keyed by the 64-bit cgroup id"
+    );
+    assert_eq!(
+        block.value_size(),
+        16,
+        "read and write each ride their own 64-bit word"
+    );
+}
+
 /// night-focus-6: the object is path-independent. rustc embeds
 /// absolute host paths (the cargo registry, the rust-src of the
 /// build-std core, the checkout) in its debug info and BTF - on this

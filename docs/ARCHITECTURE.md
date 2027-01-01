@@ -145,10 +145,14 @@ nr_sector@16 and rwbs[0]@20 are read.
 the lane measures QUEUED I/O bytes per cgroup (stated in the
 docs and the footer, never implied as completed bytes): each hit
 adds nr_sector*512 bytes into block_bytes, a pinned Lru per-CPU
-hash keyed by cgroup id, the value one packed u64 (low 32 bits
-read bytes - rwbs[0] 'R'/'A' - high 32 write bytes). the halves
-are u32-bounded at the source, so the packed wrapping diff the
-userspace aggregator runs is exact. the default run prints the
+hash keyed by cgroup id, the value two 64-bit words (read at [0]
+- rwbs[0] 'R'/'A' - write at [1]). The totals are cumulative since
+each entry's birth and each direction wraps on its own 64-bit
+wheel, so the userspace aggregator's wrapping diff is exact and a
+read total can never leak into the write column (night-oQs-1
+retired a packed 32-bit-halves shape whose fourth-billionth read
+byte carried a phantom 4 GiB into the write column). the default
+run prints the
 block_io line (top 5 cgroups, r/w bytes per second in SI); status + --print-json
 carry the honesty pair and the per-cgroup rows.
 

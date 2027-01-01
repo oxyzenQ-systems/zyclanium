@@ -3,8 +3,8 @@
 
 //! The ZX8+ZX9 cgroup-rate lanes: the per-cgroup aggregation for
 //! page allocation (mm_page_alloc -> pages/s) and block I/O
-//! (block_bio_queue -> read/write bytes per cgroup, split from one
-//! packed u64: low 32 bits read bytes, high 32 write bytes), split
+//! (block_bio_queue -> read/write bytes per cgroup, each direction
+//! its own 64-bit word in the map's two-word value), split
 //! from the stat module to keep the file-size law. The laws are
 //! the stat lane's laws, keyed by cgroup id instead of pid.
 
@@ -66,32 +66,52 @@ pub(crate) fn read_page_map() -> Result<Vec<(u64, Vec<u64>)>> {
     unreachable!("dispatch refuses the dormant lane before the page reader")
 }
 
-/// One cgroup's block-I/O interval: read and write bytes, unpacked
-/// from the map's single u64 (low half read, high half write).
+/// One cgroup's block-I/O totals: read and write bytes, each its
+/// own 64-bit word (the map's value is `[read, write]`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct BlockBytes {
-    /// Read bytes queued this interval.
+    /// Read bytes queued.
     pub read: u64,
-    /// Write bytes queued this interval.
+    /// Write bytes queued.
     pub write: u64,
 }
 
-/// Unpack one map value (read<<0 | write<<32) into the pair. The
-/// halves are u32-bounded by the kernel-side packing; the sum can
-/// never overflow u64.
-pub(crate) fn unpack_block(packed: u64) -> BlockBytes {
-    BlockBytes {
-        read: packed & 0xFFFF_FFFF,
-        write: packed >> 32,
+impl BlockBytes {
+    /// Sum the per-CPU words: each direction wraps on its own
+    /// 64-bit wheel, so the modular sum is exact and no direction
+    /// can ever reach the other (night-oQs-1: the retired packed
+    /// shape summed two 32-bit halves inside one u64 and carried a
+    /// read overflow into the write column).
+    pub(crate) fn sum_across_cpus(per_cpu: &[[u64; 2]]) -> BlockBytes {
+        let mut total = [0u64; 2];
+        for words in per_cpu {
+            total[0] = total[0].wrapping_add(words[0]);
+            total[1] = total[1].wrapping_add(words[1]);
+        }
+        BlockBytes {
+            read: total[0],
+            write: total[1],
+        }
+    }
+
+    /// This interval's bytes against the previous tick's totals:
+    /// each direction diffs on its own wheel (the totals are
+    /// cumulative since the entry's birth; the interval is the
+    /// modular difference).
+    pub(crate) fn since(self, before: BlockBytes) -> BlockBytes {
+        BlockBytes {
+            read: self.read.wrapping_sub(before.read),
+            write: self.write.wrapping_sub(before.write),
+        }
     }
 }
 
-/// Read the pinned block map: per-cgroup PACKED totals (low 32
-/// bits read bytes, high 32 write bytes, summed across CPUs). The
-/// pin must exist (the honest error names the fix). The caller
-/// diffs against its previous totals and unpacks for rendering.
+/// Read the pinned block map: per-cgroup totals (read and write
+/// words, summed across the CPUs). The pin must exist (the honest
+/// error names the fix). The caller diffs against its previous
+/// totals for rendering.
 #[cfg(feature = "ebpf")]
-pub(crate) fn read_block_map() -> Result<Vec<(u64, u64)>> {
+pub(crate) fn read_block_map() -> Result<Vec<(u64, BlockBytes)>> {
     use crate::ebpf::PIN_DIR;
     use crate::error::Error;
     use aya::maps::Map;
@@ -102,21 +122,22 @@ pub(crate) fn read_block_map() -> Result<Vec<(u64, u64)>> {
                 "cannot open the pinned block_bytes map: {e}. is the oqs_zadc attached? (sudo zyclanium attach)"
             ))
         })?;
-    let map: PerCpuHashMap<_, u64, u64> = PerCpuHashMap::try_from(Map::PerCpuLruHashMap(map_data))
-        .map_err(|e| Error::runtime(format!("the block_bytes pin is not a per-cpu hash: {e}")))?;
-    let mut totals: Vec<(u64, u64)> = Vec::new();
+    let map: PerCpuHashMap<_, u64, [u64; 2]> =
+        PerCpuHashMap::try_from(Map::PerCpuLruHashMap(map_data)).map_err(|e| {
+            Error::runtime(format!("the block_bytes pin is not a per-cpu hash: {e}"))
+        })?;
+    let mut totals: Vec<(u64, BlockBytes)> = Vec::new();
     for item in map.iter() {
         let (key, values) =
             item.map_err(|e| Error::runtime(format!("the block_bytes read failed: {e}")))?;
-        let sum = values.iter().fold(0u64, |acc, v| acc.wrapping_add(*v));
-        totals.push((key, sum));
+        totals.push((key, BlockBytes::sum_across_cpus(&values)));
     }
     Ok(totals)
 }
 
 /// The dormant arm.
 #[cfg(not(feature = "ebpf"))]
-pub(crate) fn read_block_map() -> Result<Vec<(u64, u64)>> {
+pub(crate) fn read_block_map() -> Result<Vec<(u64, BlockBytes)>> {
     unreachable!("dispatch refuses the dormant lane before the block reader")
 }
 
@@ -185,18 +206,76 @@ mod tests {
         assert!(render_pages(&[], 1000).contains("none this interval"));
     }
 
-    /// The packing law: read rides the low 32 bits, write the high
-    /// 32; the unpack is lossless for every u32-bounded half.
+    /// The direction law: read and write are independent 64-bit
+    /// words. Totals far past the retired 32-bit half (4 GiB) sum
+    /// across the CPUs and diff against the previous tick with the
+    /// write column untouched - the cross-half carry the packed
+    /// shape produced is structurally impossible.
     #[test]
-    fn block_packing_is_lossless() {
-        let packed = (5u64 << 32) | 7u64;
-        let got = unpack_block(packed);
-        assert_eq!(got, BlockBytes { read: 7, write: 5 });
-        // The kernel-side saturation bound: each half <= u32::MAX.
-        let maxed = (u32::MAX as u64) | ((u32::MAX as u64) << 32);
-        let got = unpack_block(maxed);
-        assert_eq!(got.read, u32::MAX as u64);
-        assert_eq!(got.write, u32::MAX as u64);
+    fn the_block_directions_never_carry() {
+        let gib = 1u64 << 30;
+        let per_cpu = [[4 * gib + 512, 0], [7 * gib, 100], [gib, 1]];
+        let total = BlockBytes::sum_across_cpus(&per_cpu);
+        assert_eq!(
+            total,
+            BlockBytes {
+                read: 12 * gib + 512,
+                write: 101
+            }
+        );
+        let before = BlockBytes {
+            read: 4 * gib - 1,
+            write: 101,
+        };
+        assert_eq!(
+            total.since(before),
+            BlockBytes {
+                read: 8 * gib + 513,
+                write: 0
+            }
+        );
+    }
+
+    /// A reader ten times past the retired half's lifetime forges
+    /// no write: the phantom 4 GiB spike the packed shape emitted at
+    /// every wrap (the counters are cumulative since the entry's
+    /// birth) cannot recur.
+    #[test]
+    fn a_ten_gib_reader_forges_no_write() {
+        let gib = 1u64 << 30;
+        let now = BlockBytes {
+            read: 40 * gib,
+            write: 0,
+        };
+        let before = BlockBytes {
+            read: 36 * gib - 8,
+            write: 0,
+        };
+        assert_eq!(
+            now.since(before),
+            BlockBytes {
+                read: 4 * gib + 8,
+                write: 0
+            }
+        );
+    }
+
+    /// The wrap law per direction: a word that rolled over still
+    /// diffs to the true interval.
+    #[test]
+    fn each_direction_wraps_on_its_own_wheel() {
+        let now = BlockBytes { read: 10, write: 5 };
+        let before = BlockBytes {
+            read: u64::MAX - 90,
+            write: 2,
+        };
+        assert_eq!(
+            now.since(before),
+            BlockBytes {
+                read: 101,
+                write: 3
+            }
+        );
     }
 
     #[test]

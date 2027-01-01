@@ -148,8 +148,9 @@ pub struct StatAggregator {
     previous_wait: Totals,
     /// Last interval's per-cgroup page totals.
     previous_pages: Vec<(u64, u64)>,
-    /// Last interval's per-cgroup packed block totals.
-    previous_block: Vec<(u64, u64)>,
+    /// Last interval's per-cgroup block totals (read and write
+    /// words, summed across the CPUs).
+    previous_block: Vec<(u64, crate::ebpf::page::BlockBytes)>,
     /// The pids seen in the previous stat-map read (the evict
     /// detector's baseline). Shared by the runtime and wait maps
     /// (both are pid-keyed; the union is the honest denominator).
@@ -341,23 +342,20 @@ impl StatAggregator {
             .map(|(key, cpus)| (*key, cpus.iter().fold(0u64, |acc, v| acc.wrapping_add(*v))))
             .collect();
 
-        // The block lane: diff the packed per-CPU-summed totals
-        // against the previous tick, then unpack for rendering. The
-        // packing halves are u32-bounded at the source, so a
-        // per-interval half-wrap is impossible for any real device
-        // rate; the wrapping diff stays exact.
+        // The block lane: diff the per-CPU-summed totals against
+        // the previous tick. Read and write are independent 64-bit
+        // words (the map's value is [read, write]): the totals are
+        // cumulative since each entry's birth, each direction diffs
+        // on its own wheel, and no carry can cross between them.
         let block = {
             let totals = read_block_map()?;
-            let prev: std::collections::HashMap<u64, u64> =
+            let prev: std::collections::HashMap<u64, crate::ebpf::page::BlockBytes> =
                 self.previous_block.iter().copied().collect();
             let out: Vec<(u64, crate::ebpf::page::BlockBytes)> = totals
                 .iter()
-                .map(|(cg, packed)| {
-                    let before = prev.get(cg).copied().unwrap_or(0);
-                    (
-                        *cg,
-                        crate::ebpf::page::unpack_block(packed.wrapping_sub(before)),
-                    )
+                .map(|(cg, now)| {
+                    let before = prev.get(cg).copied().unwrap_or_default();
+                    (*cg, now.since(before))
                 })
                 .filter(|(_, b)| b.read > 0 || b.write > 0)
                 .collect();

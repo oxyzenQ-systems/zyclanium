@@ -103,16 +103,22 @@ static runtime_ns: LruPerCpuHashMap<u32, u64> = LruPerCpuHashMap::pinned(16_384,
 static page_alloc: LruPerCpuHashMap<u64, u64> = LruPerCpuHashMap::pinned(4096, 0);
 
 /// The block-I/O accumulator (ZX9): per-cgroup QUEUED bytes in an
-/// LRU PERCPU hash, split into read and write halves packed in one
-/// u64 key's value pair (read in the low half, write in the high
-/// half - both bounded by the map's u64 and reported separately).
+/// LRU PERCPU hash, read and write riding their own 64-bit word in
+/// one two-word value (read at [0], write at [1]). Each word wraps
+/// on its own 64-bit wheel: no carry can ever cross from one
+/// direction into the other, and the totals carry no lifetime bound
+/// (night-oQs-1: the earlier shape packed both directions into the
+/// halves of one u64 and wrap-added the pair, so a cgroup's
+/// four-billionth read byte carried a phantom 4 GiB into its write
+/// column - the counters are cumulative since the entry's birth,
+/// so any sustained reader reached the bound).
 /// block_bio_queue fires in the submitting task's own context, so
 /// bpf_get_current_cgroup_id() is the exact attribution. The lane
 /// measures QUEUED I/O (documented; rq_complete's IRQ context would
 /// fabricate the attribution - see event::block_offsets' doc).
 #[allow(non_upper_case_globals)]
 #[map]
-static block_bytes: LruPerCpuHashMap<u64, u64> = LruPerCpuHashMap::pinned(4096, 0);
+static block_bytes: LruPerCpuHashMap<u64, [u64; 2]> = LruPerCpuHashMap::pinned(4096, 0);
 
 /// The ZX9 oQs-ZADC: block:block_bio_queue. The record is
 /// `dev u32@0, sector u64@8, nr_sector u32@16, rwbs[8]@20,
@@ -125,10 +131,10 @@ static block_bytes: LruPerCpuHashMap<u64, u64> = LruPerCpuHashMap::pinned(4096, 
 pub fn block_bio_queue(ctx: TracePointContext) -> u32 {
     // SAFETY: two bounded record reads; the cgroup helper reads
     // the current task (the submitter); the map update is the
-    // per-CPU LRU shape. The read/write packing: the low 32 bits
-    // carry read bytes, the high 32 carry write bytes - both
-    // halves saturate at 4GiB per interval per cgroup, far above
-    // any real device rate, and wrap safely (wrapping_add).
+    // per-CPU LRU shape. The read/write split: the delta lands in
+    // its own 64-bit word (read at [0], write at [1]) and each word
+    // wrap-adds on its own wheel, so no carry can ever reach the
+    // other direction.
     unsafe {
         let Ok(nr_sector) = ctx.read_at::<u32>(block_offsets::NR_SECTOR) else {
             return 0;
@@ -143,14 +149,18 @@ pub fn block_bio_queue(ctx: TracePointContext) -> u32 {
         let bytes = (nr_sector as u64) * 512;
         // 'R' (and 'A' read-async in older kernels) is a read; the
         // rest count as write - the conservative default.
-        let delta: u64 = if rwbs == b'R' || rwbs == b'A' {
-            bytes & 0xFFFF_FFFF
+        let delta: [u64; 2] = if rwbs == b'R' || rwbs == b'A' {
+            [bytes, 0]
         } else {
-            bytes << 32
+            [0, bytes]
         };
         match block_bytes.get_ptr_mut(&cgroup_id) {
             Some(slot) => {
-                slot.write_volatile(slot.read_volatile().wrapping_add(delta));
+                let now = slot.read_volatile();
+                slot.write_volatile([
+                    now[0].wrapping_add(delta[0]),
+                    now[1].wrapping_add(delta[1]),
+                ]);
             }
             None => {
                 if block_bytes.insert(&cgroup_id, &delta, 0).is_err() {

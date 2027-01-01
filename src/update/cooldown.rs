@@ -21,12 +21,12 @@
 //! unreadable, absent, or garbage stamp means the check proceeds. The
 //! stamp is runtime throttle state, not configuration: XDG_RUNTIME_DIR
 //! (the per-user 0700 tmpfs systemd provides) is the primary lane;
-//! the /tmp fallback (uid-suffixed) is an accepted risk - a local
-//! user can pre-plant a future timestamp to suppress another user's
-//! update CHECKS, a disclosed, informational-surface denial in the
-//! trust class SECURITY.md already scopes out; the throttle verdict
-//! prints the remaining time so the suppression is visible, and
-//! removing the file restores the surface. The stamp is written only
+//! the /tmp fallback (uid-suffixed) is opened link-proof and
+//! ownership-checked (night-oQs-1): a planted symlink is refused by
+//! the kernel (O_NOFOLLOW) instead of being followed into another
+//! user's file, and a stamp another user owns is neither read nor
+//! written, so a pre-planted future timestamp no longer suppresses
+//! this user's checks. The stamp is written only
 //! after a real exchange completed - so transient infra failures
 //! (DNS, timeout) never suppress a retry.
 
@@ -71,19 +71,114 @@ pub(crate) fn cooldown_remaining(now_secs: u64, last_fetch_secs: u64) -> Option<
 }
 
 /// Read the last-fetch timestamp from the stamp file. Any failure -
-/// absent, unreadable, non-numeric, torn write - is `None`: the
-/// cooldown fails open, a broken stamp never blocks a check.
+/// absent, unreadable, non-numeric, torn write, a planted link, a
+/// file another user owns - is `None`: the cooldown fails open, a
+/// broken or foreign stamp never blocks a check.
 pub(crate) fn read_stamp(path: &std::path::Path) -> Option<u64> {
-    std::fs::read_to_string(path)
-        .ok()?
-        .trim()
-        .parse::<u64>()
-        .ok()
+    use std::io::Read;
+    let mut text = String::new();
+    open_own_stamp(path, false)?
+        .read_to_string(&mut text)
+        .ok()?;
+    text.trim().parse::<u64>().ok()
 }
 
 /// Record `now_secs` as the last completed exchange. Write errors
 /// are ignored (fail-open): an unwritable stamp costs a redundant
 /// fetch, never a suppressed check.
 pub(crate) fn write_stamp(path: &std::path::Path, now_secs: u64) {
-    let _ = std::fs::write(path, now_secs.to_string());
+    use std::io::Write;
+    let Some(mut file) = open_own_stamp(path, true) else {
+        return;
+    };
+    let _ = file.write_all(now_secs.to_string().as_bytes());
+}
+
+/// Open the stamp without following a planted link (O_NOFOLLOW) and
+/// only when it is the invoking user's own file. The /tmp fallback
+/// lives in a sticky world-writable directory: another user can
+/// plant a link there, which a plain write would follow and clobber
+/// the target of, or a file of their own, which they could later
+/// rewind to suppress this user's checks. The kernel refuses the
+/// link (ELOOP); this function refuses the foreign owner. `None`
+/// when the stamp cannot be opened as this user's own.
+fn open_own_stamp(path: &std::path::Path, write: bool) -> Option<std::fs::File> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true).custom_flags(libc::O_NOFOLLOW);
+    if write {
+        options.write(true).create(true).truncate(true).mode(0o600);
+    }
+    let file = options.open(path).ok()?;
+    let owned = file
+        .metadata()
+        .map(|meta| meta.uid() == nix::unistd::geteuid().as_raw())
+        .unwrap_or(false);
+    owned.then_some(file)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let path =
+            std::env::temp_dir().join(format!("zyclanium-stamp-{name}-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        path
+    }
+
+    /// The stamp lands as this user's own 0600 file and reads back.
+    #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "miri's isolation forbids create/open/unlink on the stamp file"
+    )]
+    fn a_stamp_lands_private_and_reads_back() {
+        use std::os::unix::fs::PermissionsExt;
+        let path = scratch("own");
+        write_stamp(&path, 1_735_689_600);
+        assert_eq!(read_stamp(&path), Some(1_735_689_600));
+        let mode = std::fs::metadata(&path)
+            .expect("the stamp exists")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600, "the stamp is private to its user");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// A planted symlink at the stamp's name is never followed: the
+    /// write is refused and the link's target keeps its bytes (the
+    /// /tmp fallback is a sticky world-writable directory).
+    #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "miri's isolation forbids create/open/unlink on the stamp file"
+    )]
+    fn a_planted_link_is_not_followed() {
+        let target = scratch("target");
+        let link = scratch("link");
+        std::fs::write(&target, b"do not clobber").expect("the target exists");
+        std::os::unix::fs::symlink(&target, &link).expect("the link points at the target");
+        write_stamp(&link, 1_735_689_600);
+        assert_eq!(
+            std::fs::read(&target).unwrap(),
+            b"do not clobber",
+            "the target is untouched"
+        );
+        assert_eq!(read_stamp(&link), None, "a link is no stamp");
+        let _ = std::fs::remove_file(&link);
+        let _ = std::fs::remove_file(&target);
+    }
+
+    /// An absent stamp fails open.
+    #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "miri's isolation forbids create/open/unlink on the stamp file"
+    )]
+    fn an_absent_stamp_fails_open() {
+        assert_eq!(read_stamp(&scratch("absent")), None);
+    }
 }

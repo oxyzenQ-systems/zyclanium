@@ -39,12 +39,14 @@ refused whole, never half-planted.
   attach-time BPF load, attach, pin and chown (the pins to the
   invoking user), the attach-time kernel.sched_schedstats sysctl
   write - only when the knob reads 0, the previous value recorded
-  under /run/zyclanium - the detach-time restore of that knob,
+  under /run/zyclanium (a directory created 0755 by explicit mode,
+  the marker written O_NOFOLLOW) - the detach-time restore of that knob,
   and the detach-time unpin
 - the chown targets only files the process itself just created
   under /sys/fs/bpf/zyclanium; the unpin removes only those files
 - everything else writes to files the user owns and nothing else
-  reads: the update-check stamp (XDG_RUNTIME_DIR or /tmp), the
+  reads: the update-check stamp (XDG_RUNTIME_DIR or /tmp, opened
+  O_NOFOLLOW and only when owned by the invoking user), the
   terminal holder's lock file, and the reset layer's tcsetattr on
   the caller's own stdin
 - the spawn sites are two: the system's `curl` (--check-update)

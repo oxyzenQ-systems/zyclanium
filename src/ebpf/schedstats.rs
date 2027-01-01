@@ -15,7 +15,7 @@
 //! verdict. A failed write is never fatal to attach: the verdict
 //! states the truth loudly and names the fix.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
 #[cfg(test)]
@@ -84,9 +84,7 @@ pub fn restore_line(marker: Option<&str>, write_error: Option<&str>) -> String {
 /// Detach's restore: read the marker, put the knob back the way
 /// attach found it, remove the marker. The line is the report.
 pub fn restore_previous() -> String {
-    let word = std::fs::read_to_string(marker_path())
-        .ok()
-        .map(|w| w.trim().to_string());
+    let word = read_marker(&marker_path());
     let write_error = if word.as_deref() == Some("0") {
         write_knob("0").err().map(|e| format!("{e}"))
     } else {
@@ -110,13 +108,55 @@ fn write_knob(value: &str) -> Result<()> {
 
 /// Record the knob's previous value for the restore.
 fn record_previous(word: &str) -> Result<PathBuf> {
+    use std::os::unix::fs::DirBuilderExt;
     let dir = PathBuf::from(MARKER_DIR);
-    std::fs::create_dir_all(&dir)
-        .map_err(|e| Error::runtime(format!("cannot create {MARKER_DIR}: {e}")))?;
+    // The marker directory is created root-owned 0755 by explicit
+    // mode, never by the caller's umask: no unprivileged hand can
+    // plant a link or a file under it. One level under /run, which
+    // every Linux host carries.
+    if !dir.is_dir() {
+        std::fs::DirBuilder::new()
+            .mode(0o755)
+            .create(&dir)
+            .map_err(|e| Error::runtime(format!("cannot create {MARKER_DIR}: {e}")))?;
+    }
     let path = marker_path();
-    std::fs::write(&path, word)
-        .map_err(|e| Error::runtime(format!("cannot write the schedstats marker: {e}")))?;
+    write_marker(&path, word)?;
     Ok(path)
+}
+
+/// Write the marker without following a planted link: O_NOFOLLOW
+/// refuses a symlink at the marker's name (the lock-file law of
+/// terminal/owner.rs), and the explicit 0600 mode never rides the
+/// caller's umask.
+fn write_marker(path: &Path, word: &str) -> Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(path)
+        .map_err(|e| Error::runtime(format!("cannot write the schedstats marker: {e}")))?;
+    file.write_all(word.as_bytes())
+        .map_err(|e| Error::runtime(format!("cannot write the schedstats marker: {e}")))
+}
+
+/// The marker's word: `None` when the marker is absent, a link, or
+/// unreadable (the restore then leaves the knob as found).
+fn read_marker(path: &Path) -> Option<String> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(path)
+        .ok()?;
+    let mut word = String::new();
+    file.read_to_string(&mut word).ok()?;
+    Some(word.trim().to_string())
 }
 
 /// The marker's path.
@@ -196,5 +236,42 @@ mod tests {
         assert_eq!(knob_of("1\n"), Knob::On);
         assert_eq!(knob_of("0\n"), Knob::Off);
         assert_eq!(crate::tui::stats::KNOB, "/proc/sys/kernel/sched_schedstats");
+    }
+
+    /// The marker write never follows a planted link (night-oQs-1),
+    /// and the marker reads back only as a plain file.
+    #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "miri's isolation forbids create/symlink/unlink on the marker file"
+    )]
+    fn the_marker_never_follows_a_planted_link() {
+        let dir = std::env::temp_dir();
+        let pid = std::process::id();
+        let target = dir.join(format!("zyclanium-marker-target-{pid}.txt"));
+        let link = dir.join(format!("zyclanium-marker-link-{pid}.txt"));
+        let plain = dir.join(format!("zyclanium-marker-plain-{pid}.txt"));
+        let _ = std::fs::remove_file(&link);
+        std::fs::write(&target, b"do not clobber").expect("the target exists");
+        std::os::unix::fs::symlink(&target, &link).expect("the link points at the target");
+        assert!(
+            write_marker(&link, "0").is_err(),
+            "O_NOFOLLOW refuses the link"
+        );
+        assert_eq!(
+            std::fs::read(&target).unwrap(),
+            b"do not clobber",
+            "the target is untouched"
+        );
+        assert_eq!(read_marker(&link), None, "a link is no marker");
+        write_marker(&plain, "0").expect("a plain marker writes");
+        assert_eq!(read_marker(&plain).as_deref(), Some("0"));
+        assert_eq!(
+            read_marker(&dir.join(format!("zyclanium-marker-absent-{pid}"))),
+            None
+        );
+        for path in [target, link, plain] {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }

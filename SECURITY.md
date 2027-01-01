@@ -100,7 +100,10 @@ dependency risks in [docs/DEPENDENCY_AUDIT.md](docs/DEPENDENCY_AUDIT.md).
 - The one state `attach` writes is the schedstats restore marker
   under `/run/zyclanium/` — the knob's previous value, restored and
   removed by `detach` (src/ebpf/schedstats.rs). It is the charter's
-  one sysctl write, reversible and reported on every surface.
+  one sysctl write, reversible and reported on every surface; the
+  directory is created 0755 by explicit mode (never the caller's
+  umask) and the marker is written link-proof (`O_NOFOLLOW`), so a
+  planted symlink or a loosened umask cannot redirect the write.
 - Read-only by construction: no BPF program zyclanium loads ever holds
   a write-side helper; there is no datapath to fail safe because there
   is no datapath — only observation.
@@ -127,7 +130,10 @@ dependency risks in [docs/DEPENDENCY_AUDIT.md](docs/DEPENDENCY_AUDIT.md).
 - The one outbound surface answers an agent-swarm bound
   (src/update/cooldown.rs): `--check-update` performs at most one
   completed network exchange per hour per user — a per-user
-  runtime stamp (XDG_RUNTIME_DIR tmpfs, `/tmp` fallback), disclosed
+  runtime stamp (XDG_RUNTIME_DIR tmpfs, `/tmp` fallback), opened
+  link-proof and ownership-checked (a planted symlink is refused by
+  the kernel, a stamp another user owns is neither read nor
+  written), disclosed
   in the throttled verdict, failing open on every read error, and
   armed only after a real exchange (so transient DNS/timeout
   failures never suppress a retry). A prompt-injected agent loop

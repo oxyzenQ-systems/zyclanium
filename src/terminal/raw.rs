@@ -42,14 +42,12 @@ pub fn enter() -> Result<()> {
     raw.c_iflag &= !libc::IXON;
     raw.c_cc[libc::VMIN] = 1;
     raw.c_cc[libc::VTIME] = 0;
-    // SAFETY: the pointer is to the fully initialized local above;
-    // tcsetattr only reads through it.
-    if unsafe { libc::tcsetattr(STDIN, libc::TCSANOW, &raw) } != 0 {
-        return Err(Error::runtime(format!(
-            "cannot set raw mode: {}",
-            std::io::Error::last_os_error()
-        )));
-    }
+    // Publish the saved attributes and arm the restore BEFORE the
+    // kernel flips the terminal (night-oQs-1): a signal landing
+    // between the flip and the arming used to find nothing to
+    // restore and leave the terminal raw. Arming first is safe -
+    // a restore that races in re-applies the attributes the
+    // terminal already holds.
     let boxed = Box::into_raw(Box::new(original));
     let previous = SAVED.swap(boxed, Ordering::SeqCst);
     if !previous.is_null() {
@@ -58,6 +56,21 @@ pub fn enter() -> Result<()> {
         // is the one and only free of it.
         unsafe { drop(Box::from_raw(previous)) };
     }
+    ACTIVE.store(true, Ordering::SeqCst);
+    // SAFETY: the pointer is to the fully initialized local above;
+    // tcsetattr only reads through it.
+    if unsafe { libc::tcsetattr(STDIN, libc::TCSANOW, &raw) } != 0 {
+        // The flip never happened: the terminal still holds its
+        // cooked attributes, so there is nothing to restore.
+        ACTIVE.store(false, Ordering::SeqCst);
+        return Err(Error::runtime(format!(
+            "cannot set raw mode: {}",
+            std::io::Error::last_os_error()
+        )));
+    }
+    // A restore that raced the flip found the terminal still cooked
+    // and disarmed itself; the terminal holds raw attributes now,
+    // so the restore is armed again.
     ACTIVE.store(true, Ordering::SeqCst);
     Ok(())
 }

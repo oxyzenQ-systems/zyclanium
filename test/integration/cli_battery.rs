@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+// SPDX-FileCopyrightText: 2025-2027 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
 //! The CLI battery: drives the BUILT binary rootless through the
@@ -55,7 +55,7 @@ fn version_reports_the_estate_contract() {
         "the depth-matrix status line must be present: {text}"
     );
     assert!(
-        text.contains("Copyright (c) 2025-2026 rezky_nightky (oxyzenQ)"),
+        text.contains("Copyright (c) 2025-2027 rezky_nightky (oxyzenQ)"),
         "the materialized Copyright line must be present: {text}"
     );
     // The pipe receives plain bytes: no escape sequences in -V output.

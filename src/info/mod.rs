@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+// SPDX-FileCopyrightText: 2025-2027 rezky_nightky (oxyzenQ)
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
 //! The -V version report and --help reference: the single authority
@@ -192,9 +192,9 @@ pub(crate) fn vcs_commit_sig() -> &'static str {
 fn version_body() -> String {
     let view = provenance::provenance_view();
     let copyright = if view.identity.is_empty() {
-        "Copyright (c) 2025-2026".to_owned()
+        "Copyright (c) 2025-2027".to_owned()
     } else {
-        format!("Copyright (c) 2025-2026 {}", view.identity)
+        format!("Copyright (c) 2025-2027 {}", view.identity)
     };
     [
         format!("Build: {} ({})", build_label(), build_hash()),
@@ -273,7 +273,7 @@ mod tests {
             "the depth-matrix status line: {report}"
         );
         assert!(
-            report.contains("Copyright (c) 2025-2026 rezky_nightky (oxyzenQ)"),
+            report.contains("Copyright (c) 2025-2027 rezky_nightky (oxyzenQ)"),
             "the holder materialized from the masked layers: {report}"
         );
         assert!(

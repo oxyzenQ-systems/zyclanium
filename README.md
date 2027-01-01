@@ -1,5 +1,5 @@
 <!--
-  SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+  SPDX-FileCopyrightText: 2025-2027 rezky_nightky (oxyzenQ)
   SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 -->
 
@@ -700,7 +700,7 @@ terms. **Unauthorized use is theft.**
 
 ## Intellectual Property & Trademark
 
-Copyright (c) 2025-2026 rezky_nightky (oxyzenQ). AGPL-3.0-only, or
+Copyright (c) 2025-2027 rezky_nightky (oxyzenQ). AGPL-3.0-only, or
 the zyclanium commercial license
 ([COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md)) - you choose the
 door; they are alternatives, not additions. The name, the brand

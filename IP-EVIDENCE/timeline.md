@@ -1,4 +1,4 @@
-<!-- SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ) -->
+<!-- SPDX-FileCopyrightText: 2025-2027 rezky_nightky (oxyzenQ) -->
 <!-- SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial -->
 
 # timeline
@@ -12,3 +12,4 @@
 | 2026-12-30 | the official logo upgraded to the LTS peak masterclass revision: owner-supplied master, the rounded-square treatment of `assets/tools.md` applied in the sandbox; the superseded 2026-12-27 bytes stay provable in `logo-lineage.md`; the owner's re-cut detached signature over the new bytes follows |
 | 2026-12-30 | the owner re-cut the detached signature over the 2026-12-30 logo bytes (commit `e4dd987`); the checksum records, the evidence manifest and the signature-status docs refreshed to the verified state |
 | 2026-12-30 | GENESIS.md re-stamped with opentimestamps under the owner's authorization (pending Bitcoin confirmation at commit time); the sidecar refreshed in the same commit; the 2026-12-24 receipt kept as `genesis-2026-12-24.md.ots`, the evidence of the superseded bytes |
+| 2027-01-01 | GENESIS.md re-stamped with opentimestamps (pending Bitcoin confirmation at commit time); the sidecar refreshed in the same commit after the copyright range moved tree-wide to 2025-2027 (night-cleaning); the 2026-12-30 receipt kept as `genesis-2026-12-30.md.ots`, the evidence of the superseded bytes |

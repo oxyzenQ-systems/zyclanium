@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
-# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-FileCopyrightText: 2025-2027 rezky_nightky (oxyzenQ)
 """Provenance word generator for the zyclanium depth-matrix signature
 (the zejtron night-signature-advanced-1 lineage, ported with
 zyclanium's own seeds and anchor domain).

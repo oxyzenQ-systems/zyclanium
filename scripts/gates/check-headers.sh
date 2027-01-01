@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-FileCopyrightText: 2025-2027 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # OS: Linux only - zyclanium is a Linux eBPF tool; no other OS is supported.
 #
@@ -10,7 +10,7 @@
 # the wrong license identifier.
 #
 # Required (within the first 10 lines):
-#   SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+#   SPDX-FileCopyrightText: 2025-2027 rezky_nightky (oxyzenQ)
 #   SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 # .md files carry the same pair in HTML comment form.
 #
@@ -35,7 +35,7 @@ while IFS= read -r -d '' file; do
 		echo "MISSING/BAD SPDX header: $file"
 		MISSING=$((MISSING + 1))
 	fi
-	if ! head -10 "$file" | grep -q "SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)"; then
+	if ! head -10 "$file" | grep -q "SPDX-FileCopyrightText: 2025-2027 rezky_nightky (oxyzenQ)"; then
 		echo "MISSING copyright line: $file"
 		MISSING=$((MISSING + 1))
 	fi

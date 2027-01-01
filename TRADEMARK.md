@@ -1,5 +1,5 @@
 <!--
-  SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+  SPDX-FileCopyrightText: 2025-2027 rezky_nightky (oxyzenQ)
   SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 -->
 
@@ -183,7 +183,7 @@ For trademark inquiries, permission requests, or clarifications, please open an 
 
 ---
 
-© 2025-2026 rezky_nightky (oxyzenQ). All rights reserved.
+© 2025-2027 rezky_nightky (oxyzenQ). All rights reserved.
 zyclanium and the zyclanium logo are trademarks of rezky_nightky (oxyzenQ).
 
 <!-- ZYCLANIUM-DISCLAIMER -->

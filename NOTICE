@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2025-2026 rezky_nightky (oxyzenQ)
+# SPDX-FileCopyrightText: 2025-2027 rezky_nightky (oxyzenQ)
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Commercial
 
 zyclanium
@@ -7,7 +7,7 @@ zyclanium
 Professional-grade read-only native Linux resource monitor via pure
 eBPF. Boring and serious.
 
-Copyright (C) 2025-2026 rezky_nightky (oxyzenQ)
+Copyright (C) 2025-2027 rezky_nightky (oxyzenQ)
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU Affero General Public License as

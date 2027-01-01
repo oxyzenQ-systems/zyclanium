@@ -111,11 +111,7 @@ jobs:
           fi
 
       - name: Quality gates (the same surface ci.yml holds)
-        run: |
-          set -euo pipefail
-          cargo fmt --all -- --check
-          cargo clippy --all-targets --all-features --locked -- -D warnings
-          cargo test --all-targets --all-features --locked
+        run: ./scripts/build.sh check-all -q
 
       - name: Enforce the validated diff (the scope lock)
         if: ${{ !inputs.scan_only }}
@@ -144,12 +140,14 @@ jobs:
             echo "no lock drift this week - nothing to ship"
             exit 0
           fi
-          # The lane commit is the bot's own (github-actions[bot], the
-          # same identity the reference lane rides): a runner checkout
+          # The lane's commit identity (the reference lane's shape):
+          # oQs-BW1, oxyzenQ-systems Bot Work 1 - the owner's bot
+          # persona riding the owner's noreply address, so the lane's
+          # commits display as the estate's own work. A runner checkout
           # carries no git identity, and a commit without one dies at
           # "Author identity unknown".
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "oQs-BW1"
+          git config user.email "130107241+oxyzenQ@users.noreply.github.com"
           BRANCH="chore/deps-weekly-$(date -u +%F)"
           # supersede a same-day lane that already exists
           git push origin --delete "${BRANCH}" 2>/dev/null || true
@@ -160,20 +158,37 @@ jobs:
           git add $(git diff --name-only --cached || true)
           # shellcheck disable=SC2046 # word splitting is the path list
           git diff --cached --name-only | grep -q . || git add $(git diff --name-only)
-          OG_NOTE="oQs Guard sweep: every committed Cargo.lock refreshed"
-          OG_NOTE="${OG_NOTE} via scripts/dev/update-deps.sh; the oQs-BW1"
-          OG_NOTE="${OG_NOTE} sentinel arbitrated pre/post and the scope"
-          OG_NOTE="${OG_NOTE} lock held the diff to lockfiles and the"
-          OG_NOTE="${OG_NOTE} healed prebuilt lane."
-          git commit -m "chore: weekly dependency update" -m "${OG_NOTE}"
+          # The lane's commit message (the reference lane's shape): the
+          # subject names the class, the body names what this job
+          # really executed on the refreshed tree before the branch
+          # pushed, and the sign-off carries the lane identity.
+          git commit -m "chore(deps): the weekly lock refresh
+
+          update-deps.sh refreshed every tracked Cargo.lock; the
+          parity rider proved the prebuilt lane against the swept
+          ebpf/ tree; build.sh check-all -q ran green on this tree
+          before this branch pushed. The pull_request triggers give
+          every oQs Guard lane the full verdict; the required check
+          green merges this lane automatically, red closes it with
+          one decision left to the owner.
+
+          Signed-off-by: oQs-BW1 <130107241+oxyzenQ@users.noreply.github.com>"
           git fetch origin main && git rebase origin/main
           git push origin "${BRANCH}"
-          OG_BODY="The oQs Guard weekly sweep (scheduled or dispatched)."
-          OG_BODY="${OG_BODY} Lockfiles only - the scope lock enforced it at"
-          OG_BODY="${OG_BODY} the diff. The oQs-BW1 verdict rides the run"
-          OG_BODY="${OG_BODY} summary."
+          # The lane PR body (the reference lane's shape): the verdict
+          # trail with the validation run, one bullet per fact.
+          OG_BODY="The weekly dependency refresh - the validated lane (auto-merge armed).
+
+          - validation run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          - update-deps.sh refreshed every tracked lock; the parity rider proved the prebuilt lane
+          - build.sh check-all -q green on this tree before the branch pushed
+          - green required check merges the lane automatically
+          - red required check closes and deletes the lane automatically (CALL OWNER)
+          - the merged branch is deleted by the ship itself or the daily lane janitor
+          - an open lane unresolved after one day expires: closed and swept by the
+            daily lane hygiene pass or the weekly queue reset"
           gh pr create --head "${BRANCH}" --base main \
-            --title "chore: weekly dependency update" \
+            --title "chore(deps): the weekly lock refresh ($(date -u +%F))" \
             --body "${OG_BODY}"
           # the job token fires no events on push: dispatch the CI lane
           # onto the branch so the required check reports on the PR head

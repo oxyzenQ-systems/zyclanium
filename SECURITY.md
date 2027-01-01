@@ -99,6 +99,11 @@ dependency risks in [docs/DEPENDENCY_AUDIT.md](docs/DEPENDENCY_AUDIT.md).
 
 - Root is required only where the kernel demands it (`attach`,
   `detach`) and refused where it is a hazard (`--check-update`).
+- The privileged mutations serialize (night-oQs-1): one attach or
+  one detach at a time through an flock seat under `/run/zyclanium`,
+  so two concurrent attaches can no longer sweep each other's pins
+  and leave the host detached after a reported success (the second
+  mutation refuses by name).
 - The one state `attach` writes is the schedstats restore marker
   under `/run/zyclanium/` — the knob's previous value, restored and
   removed by `detach` (src/ebpf/schedstats.rs). It is the charter's

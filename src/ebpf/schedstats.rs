@@ -24,7 +24,7 @@ use crate::tui::stats::{KNOB, Knob, read_knob};
 
 /// The marker directory (root's runtime space; detach runs as
 /// root too, so the marker is findable on the way out).
-const MARKER_DIR: &str = "/run/zyclanium";
+pub(crate) const MARKER_DIR: &str = "/run/zyclanium";
 /// The marker file: the knob's value before attach touched it -
 /// "0" or "absent".
 const MARKER: &str = "schedstats-previous";

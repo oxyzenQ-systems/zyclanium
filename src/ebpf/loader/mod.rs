@@ -25,7 +25,10 @@
 //!
 //! Idempotence and self-heal: a complete pin set is
 //! already-attached (a success shape); a partial pin set (a crashed
-//! attach, a manual rm) is swept and replanted. A failed attach
+//! attach, a manual rm) is swept and replanted. One mutation at a
+//! time: both entries take the flock seat of [`PrivilegeSeat`], so
+//! a concurrent attach or detach refuses by name instead of racing
+//! the sweep. A failed attach
 //! cleans every pin it planted — the fail protocol — so the
 //! filesystem never carries a half-attached oQs-ZADC.
 //!
@@ -64,6 +67,8 @@ pub fn attach(verbose: bool) -> Result<String> {
             "attach refused: not running as root. use: sudo zyclanium attach",
         ));
     }
+    // One privileged mutation at a time (see [`PrivilegeSeat`]).
+    let _seat = PrivilegeSeat::take()?;
 
     // Idempotence: a complete pin set IS attached. A partial set is
     // swept first (the pre-clean) so the replant starts from zero.
@@ -290,6 +295,8 @@ pub fn detach(verbose: bool) -> Result<String> {
             "detach refused: not running as root. use: sudo zyclanium detach",
         ));
     }
+    // One privileged mutation at a time (see [`PrivilegeSeat`]).
+    let _seat = PrivilegeSeat::take()?;
     let pin_dir = Path::new(PIN_DIR);
     if !pin_dir.exists() {
         let schedstats = crate::ebpf::schedstats::restore_previous();
@@ -438,9 +445,87 @@ fn pin_owner_uid() -> Option<u32> {
     pin_owner(sudo_uid(), tty_uid())
 }
 
+/// The privileged-mutation seat (night-oQs-1): one attach or one
+/// detach at a time, held for exactly the mutation. Two concurrent
+/// attaches both read an empty pin state, both plant, and the
+/// loser's load fails on the winner's pins - after which the loser's
+/// fail protocol swept every pin in the directory, the winner's
+/// included, and the host was left detached after two attaches that
+/// each reported progress. The seat turns that race into a refusal
+/// by name. The lock lives in the root-owned marker directory, is
+/// opened link-proof, and dies with the process that holds it (the
+/// kernel closes the descriptor, crashed or not), so no stale seat
+/// outlives a dead attach.
+struct PrivilegeSeat {
+    _file: std::fs::File,
+}
+
+impl PrivilegeSeat {
+    /// Take the seat, or refuse by name when another mutation
+    /// holds it.
+    fn take() -> Result<Self> {
+        use std::os::unix::fs::DirBuilderExt;
+        let dir = Path::new(crate::ebpf::schedstats::MARKER_DIR);
+        if !dir.is_dir() {
+            std::fs::DirBuilder::new()
+                .mode(0o755)
+                .create(dir)
+                .map_err(|e| Error::runtime(format!("cannot create {dir:?}: {e}")))?;
+        }
+        Self::take_at(&dir.join("attach.lock"))
+    }
+
+    /// The seat at an explicit path (the law, separated from the
+    /// location so a test can hold two seats on one file).
+    fn take_at(path: &Path) -> Result<Self> {
+        use std::os::fd::AsRawFd;
+        use std::os::unix::fs::OpenOptionsExt;
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(path)
+            .map_err(|e| Error::runtime(format!("cannot open the attach seat: {e}")))?;
+        // SAFETY: flock reads the descriptor's open file description
+        // only; a plain fd on a file this process just opened.
+        let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+        if rc != 0 {
+            return Err(Error::runtime(
+                "refused: another attach or detach is in progress - wait for it to finish",
+            ));
+        }
+        Ok(Self { _file: file })
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::pin_owner;
+    use super::{PrivilegeSeat, pin_owner};
+
+    /// The seat is exclusive and dies with its holder: a second
+    /// taker is refused while the first lives, and takes the seat
+    /// once the first is dropped.
+    #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "miri's isolation forbids create/flock on the seat file"
+    )]
+    fn the_privileged_seat_is_exclusive() {
+        let path = std::env::temp_dir().join(format!("zyclanium-seat-{}.lock", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let first = PrivilegeSeat::take_at(&path).expect("the first taker holds the seat");
+        let err = PrivilegeSeat::take_at(&path)
+            .err()
+            .expect("the second taker is refused");
+        assert!(err.message().contains("in progress"), "{err}");
+        drop(first);
+        let second =
+            PrivilegeSeat::take_at(&path).expect("the seat is free once the holder drops it");
+        drop(second);
+        let _ = std::fs::remove_file(&path);
+    }
 
     /// The owner law: sudo's user wins, the tty's owner stands in,
     /// nobody is ever guessed, and root receives nothing.

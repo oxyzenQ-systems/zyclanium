@@ -142,6 +142,19 @@ jobs:
             ./scripts/release/refresh-prebuilt.sh
           fi
 
+      # The evidence law rides the sweep: the manifest must travel
+      # with the tree it describes, and the sweep's footprint (the
+      # refreshed locks, the healed prebuilt lane) moves its rows.
+      # Regenerated here - before the quality gates and the scope
+      # lock - so the lane's commit carries the manifest together
+      # with the tree it describes, and the ci.yml lanes the ship
+      # dispatches onto the lane head read a manifest that matches
+      # it (the 2027-01-01 dispatch caught the miss live: five
+      # drifted rows - the three locks and the two prebuilt files -
+      # failed the lane's own gate-keepers seat).
+      - name: Regenerate the evidence manifest (the ship's rows)
+        run: bash scripts/dev/generate-evidence-manifests.sh
+
       - name: Quality gates (the same surface ci.yml holds)
         run: ./scripts/build.sh check-all -q
 
@@ -152,15 +165,20 @@ jobs:
           paths="$(git diff --name-only; git ls-files --others --exclude-standard)"
           # The prebuilt lane is the one rider a lock refresh may move
           # (ebpf/Cargo.lock stales its tree pin; the writer above
-          # heals it) - every other path stays outside the sweep.
-          bad=$(echo "$paths" | grep -vE '(^$)|(^|/)Cargo\.lock$|^ebpf-prebuilt/' || true)
+          # heals it), and the evidence manifest's rows ride the same
+          # footprint (the regen step above) - every other path stays
+          # outside the sweep.
+          scope_pattern='(^$)|(^|/)Cargo\.lock$|^ebpf-prebuilt/'
+          scope_pattern="${scope_pattern}|^IP-EVIDENCE/manifests/SHA256SUMS$"
+          bad=$(echo "$paths" | grep -vE "${scope_pattern}" || true)
           if [ -n "$bad" ]; then
-            echo "::error::Auto-update may move Cargo.lock files and the"
-            echo "::error::healed ebpf-prebuilt/ lane only - these paths moved:"
+            echo "::error::Auto-update may move Cargo.lock files, the"
+            echo "::error::healed ebpf-prebuilt/ lane and its evidence"
+            echo "::error::manifest only - these paths moved:"
             echo "$bad"
             exit 1
           fi
-          echo "scope lock: the diff touches Cargo.lock files and the prebuilt lane only"
+          echo "scope lock: the diff touches Cargo.lock files, the prebuilt lane and its evidence manifest only"
 
       - name: Ship the weekly update (the lane PR)
         id: ship
@@ -199,7 +217,9 @@ jobs:
 
           update-deps.sh refreshed every tracked Cargo.lock; the
           parity rider proved the prebuilt lane against the swept
-          ebpf/ tree; build.sh check-all -q ran green on this tree
+          ebpf/ tree; the evidence manifest's rows ride the
+          refreshed tree (the manifest travels with the tree it
+          describes); build.sh check-all -q ran green on this tree
           before this branch pushed. The pull_request triggers give
           every oQs Guard lane the full verdict; the required check
           green merges this lane automatically, red closes it with

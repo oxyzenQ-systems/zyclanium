@@ -14,7 +14,9 @@ Participation in every project space (issues, pull requests, discussions)
 rides on the [Code of Conduct](CODE_OF_CONDUCT.md) — the estate runs on
 precision and honest discussion, and the short version of its standards is
 "boring and serious": report anything abusive to
-[oxyzenQ@proton.me](mailto:oxyzenQ@proton.me).
+[oxyzenQ@proton.me](mailto:oxyzenQ@proton.me). The channel map — which
+inbox owns what, and the solicitations the estate declines by design —
+lives once in [PUBLICATION_POLICY.md](PUBLICATION_POLICY.md).
 
 ## Contributor License Agreement
 

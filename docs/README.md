@@ -26,6 +26,11 @@ zyclanium's papers. read in this order for the full picture:
 the audits/ directory carries real audit records only - empty is
 honest, fabricated is not.
 
+the root's policy papers - [TRADEMARK.md](../TRADEMARK.md) for the
+Marks, [COMMERCIAL_LICENSE.md](../COMMERCIAL_LICENSE.md) for the
+tiers, [PUBLICATION_POLICY.md](../PUBLICATION_POLICY.md) for the
+channels and the declined-by-design list - complete the map.
+
 ## the standing disclaimer rule - capture assets
 
 A screenshot of the rendered TUI is capture-dependent: terminal

@@ -173,7 +173,15 @@ pub fn list(cli: &Cli) -> Result<i32> {
     } else {
         crate::outln!("ID                 PROCS  PATH");
         for c in &rows {
-            crate::outln!("{:<19} {:<6} {}", c.id, c.procs, c.path);
+            // The path is read from the cgroupfs, where a delegated
+            // user names their own cgroups: it passes the terminal
+            // gate here, at the one human-lane sink (night-oQs-1).
+            crate::outln!(
+                "{:<19} {:<6} {}",
+                c.id,
+                c.procs,
+                crate::util::terminal_safe(&c.path)
+            );
         }
     }
     // The verbose trace rides stderr only: stdout stays the table

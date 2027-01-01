@@ -66,6 +66,26 @@ pub fn comm_to_display(bytes: &[u8]) -> String {
         .collect()
 }
 
+/// Render arbitrary text for the terminal (night-oQs-1): every
+/// control character (C0, DEL and the C1 block through
+/// `char::is_control`) and every invisible format character becomes
+/// U+FFFD; everything else rides as itself. The terminal gate for
+/// the strings that are not kernel comm - a usage error quoting
+/// argv, a cgroup path read from the cgroupfs - so an escape
+/// sequence riding untrusted input reaches the terminal as
+/// replacement marks, never as a terminal command.
+pub fn terminal_safe(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_control() || is_invisible(c) {
+                '\u{fffd}'
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
 /// Parse a bounded integer CLI value (`1..=max`, inclusive). The
 /// error names the flag, the value, and the legal range.
 pub fn parse_bounded(value: &str, flag: &str, min: u64, max: u64) -> Result<u64, String> {
@@ -129,6 +149,23 @@ mod tests {
             "a\u{4e2d}\u{fffd}[2J",
             "a valid CJK glyph rides, the ESC does not"
         );
+    }
+
+    /// The terminal gate for non-comm text: an OSC-52 clipboard
+    /// rewrite, a clear-screen sequence, a DEL and a C1 CSI riding
+    /// a usage error all become replacement marks, while the
+    /// printable text around them survives untouched.
+    #[test]
+    fn terminal_safe_strips_every_control() {
+        let hostile = "\u{1b}]52;p;SGVsbG8=\u{7}";
+        assert_eq!(
+            terminal_safe(&format!("--realtime: '{hostile}' is not a number")),
+            "--realtime: '\u{fffd}]52;p;SGVsbG8=\u{fffd}' is not a number"
+        );
+        assert_eq!(terminal_safe("\u{1b}[2Jx"), "\u{fffd}[2Jx");
+        assert_eq!(terminal_safe("a\u{7f}b\u{9b}c"), "a\u{fffd}b\u{fffd}c");
+        assert_eq!(terminal_safe("plain text 123"), "plain text 123");
+        assert_eq!(terminal_safe("cgroup \u{202e}x/y"), "cgroup \u{fffd}x/y");
     }
 
     #[test]

@@ -122,8 +122,11 @@ dependency risks in [docs/DEPENDENCY_AUDIT.md](docs/DEPENDENCY_AUDIT.md).
   newline in the tag and reads back a clean refusal.
 - Every string that crosses a trust boundary into the terminal is
   sanitized at the boundary: process names (the comm boundary,
-  `comm_to_display` in src/util/mod.rs) and the update-check release
-  tag (judged as a version). Cgroup paths never
+  `comm_to_display` in src/util/mod.rs), the update-check release
+  tag (judged as a version), the one error sink (every usage and
+  runtime message, argv quoted included, through `terminal_safe` in
+  src/main.rs) and the cgroup path column of list-available-cgroups
+  (a delegated user names their own cgroups). Cgroup paths never
   ride the kernel ring: the records carry the numeric cgroup id, and
   only `list-available-cgroups` prints paths, read from the
   cgroupfs. The kernel-side reads are bounded `read_at` loads the

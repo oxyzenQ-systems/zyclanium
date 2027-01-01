@@ -35,8 +35,16 @@ fn main() {
             // one branded line - the error's own exit code decides
             // which, never a second render implementation. The
             // message rides the stderr lane's error red on a
-            // terminal; a pipe receives the plain bytes.
-            eprintln!("zyclanium: {}", output::error(e.message()));
+            // terminal; a pipe receives the plain bytes. A usage
+            // error quotes argv, and argv is untrusted input: the
+            // message passes the terminal gate here, at the one
+            // sink, so an escape sequence riding a flag value
+            // reaches the terminal as replacement marks, never as
+            // a terminal command (night-oQs-1).
+            eprintln!(
+                "zyclanium: {}",
+                output::error(&util::terminal_safe(e.message()))
+            );
             std::process::exit(e.exit_code());
         }
     }

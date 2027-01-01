@@ -13,6 +13,17 @@ name: oQs Guard - CI
 "on":
   push:
   pull_request:
+  # night-independent-4's law (the zyntralium reference's own
+  # seat, found live by the 2027-01-01 dispatched proof): the
+  # maintenance lane's ship dispatches this lane onto the dated
+  # deps branch - a GITHUB_TOKEN push fires no push event, and
+  # the workflow_dispatch exception is the one door that runs the
+  # bot's own battery (the `check` job carries the required
+  # "build.sh check-all -q" status check the ruleset reads at
+  # merge time). Without it the dispatch dies at HTTP 422 and the
+  # lane's required check never reports on its head - the ship
+  # lands, the lane never merges.
+  workflow_dispatch: {}
 
 permissions:
   contents: read

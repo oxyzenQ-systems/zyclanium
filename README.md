@@ -564,7 +564,7 @@ byte-identity between the two build routes, the reproducible
 lane's two-path proof (object, binary and release tarball `cmp`
 clean), the wholesale gate family, and the rootless
 supermassive harness (6 checks). The deeper proof lanes ride the
-same estate: Miri UB verification of the pure families (162 tests
+same estate: Miri UB verification of the pure families (164 tests
 under the interpreter, 9 families), the fuzz regression net over the three
 pure cores (the comm renderer, the JSON escaper, the CLI parser -
 it found and fixed two real terminal-safety gaps in its first

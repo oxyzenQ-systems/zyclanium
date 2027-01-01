@@ -145,8 +145,8 @@ nr_sector@16 and rwbs[0]@20 are read.
 the lane measures QUEUED I/O bytes per cgroup (stated in the
 docs and the footer, never implied as completed bytes): each hit
 adds nr_sector*512 bytes into block_bytes, a pinned Lru per-CPU
-hash keyed by cgroup id, the value two 64-bit words (read at [0]
-- rwbs[0] 'R'/'A' - write at [1]). The totals are cumulative since
+hash keyed by cgroup id whose value is two 64-bit words: read bytes
+at [0] (rwbs[0] 'R'/'A'), write bytes at [1]. The totals are cumulative since
 each entry's birth and each direction wraps on its own 64-bit
 wheel, so the userspace aggregator's wrapping diff is exact and a
 read total can never leak into the write column (night-oQs-1

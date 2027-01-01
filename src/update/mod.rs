@@ -17,6 +17,10 @@
 //!     the reason and exit 1 rather than open a socket as root.
 //!   - TIME-BOXED: curl's own 15s ceiling bounds the whole exchange.
 //!     Nothing here can hang a shell.
+//!   - SIZE-BOXED (night-oQs-1): curl refuses an answer past 1 MiB
+//!     before it is buffered, so the untrusted body can never grow
+//!     the process, and the URL rides behind curl's option
+//!     terminator, so no value can become one of its flags.
 //!   - NOTHING INVENTED: the latest version is read from the
 //!     release record's `tag_name` and must BE a version (dotted
 //!     digits with an optional pre-release label) - any other answer

@@ -15,8 +15,19 @@ use super::version::is_version;
 /// The one fetch's ceiling, on curl's own clock.
 const MAX_TIME_SECS: u64 = 15;
 
+/// The one answer's ceiling (night-oQs-1): the release record is a
+/// few KiB of JSON, so a server that sends more is not answering
+/// the question. curl refuses the body past this bound (exit 63)
+/// before it is buffered - by the Content-Length up front, mid-stream
+/// when the size is unknown - so the untrusted network input can
+/// never grow the process.
+const MAX_BODY_BYTES: u64 = 1 << 20;
+
 /// The one curl exchange: curl's exit code mapped to its refusal
-/// (no exchange completed), else the body and the HTTP status.
+/// (no exchange completed), else the body and the HTTP status. The
+/// URL rides behind the option terminator (`--`): a value that
+/// starts with a dash is a malformed URL to curl, never one of its
+/// own options.
 pub(super) fn exchange(url: &str) -> Result<(String, u16)> {
     let output = Command::new("curl")
         .args([
@@ -27,12 +38,15 @@ pub(super) fn exchange(url: &str) -> Result<(String, u16)> {
             "--location",
             "--max-time",
             &MAX_TIME_SECS.to_string(),
+            "--max-filesize",
+            &MAX_BODY_BYTES.to_string(),
             "--header",
             "Accept: application/vnd.github+json",
             "--header",
             "User-Agent: zyclanium",
             "--write-out",
             "\n%{http_code}",
+            "--",
             url,
         ])
         .output()
@@ -83,6 +97,7 @@ fn curl_failure(code: i32) -> &'static str {
         7 => "connection refused",
         28 => "network request timed out",
         35 => "SSL/TLS handshake failed",
+        63 => "the answer exceeded the size cap",
         _ => "network request failed",
     }
 }
@@ -210,6 +225,40 @@ mod tests {
         assert!(msg.contains("connection refused"), "{msg}");
     }
 
+    /// A body past the size cap is refused by name before it is
+    /// buffered: the untrusted answer can never grow the process
+    /// (night-oQs-1).
+    #[cfg(not(miri))]
+    #[test]
+    fn an_oversized_answer_is_refused_by_name() {
+        let body = "a".repeat(2 * 1024 * 1024);
+        let port = serve(format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        ));
+        let url = format!("http://127.0.0.1:{port}/");
+        let msg = format!("{}", exchange(&url).unwrap_err());
+        assert!(msg.contains("exceeded the size cap"), "{msg}");
+    }
+
+    /// The URL rides behind the option terminator: a value that
+    /// starts with a dash is never one of curl's own options, so
+    /// the override env var cannot steer the exchange
+    /// (night-oQs-1).
+    #[cfg(not(miri))]
+    #[test]
+    fn a_leading_dash_url_is_never_an_option() {
+        let probe =
+            std::env::temp_dir().join(format!("zyclanium-curl-probe-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&probe);
+        let msg = format!(
+            "{}",
+            exchange(&format!("-o{}", probe.display())).unwrap_err()
+        );
+        assert!(msg.starts_with("--check-update:"), "{msg}");
+        assert!(!probe.exists(), "the dash value never became an -o option");
+    }
+
     /// The tag is judged, never trusted: a tag that is not a version
     /// is refused, control bytes and forged lines included.
     #[cfg(not(miri))]
@@ -237,6 +286,7 @@ mod tests {
         assert_eq!(curl_failure(7), "connection refused");
         assert_eq!(curl_failure(28), "network request timed out");
         assert_eq!(curl_failure(35), "SSL/TLS handshake failed");
+        assert_eq!(curl_failure(63), "the answer exceeded the size cap");
         assert_eq!(curl_failure(1), "network request failed");
         assert_eq!(
             http_failure(403),

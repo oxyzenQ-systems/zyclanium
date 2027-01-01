@@ -110,7 +110,9 @@ dependency risks in [docs/DEPENDENCY_AUDIT.md](docs/DEPENDENCY_AUDIT.md).
 - CodeQL + dependency audit + policy gates run in CI on every change.
 - No config files, no daemons, no background network surface: the
   binary makes exactly one outbound connection, in `--check-update`,
-  time-boxed and root-refused. That one response is untrusted input
+  time-boxed, size-capped (1 MiB, refused before it is buffered) and
+  root-refused, its URL riding behind curl's option terminator. That
+  one response is untrusted input
   too: the release tag it prints must BE a version (dotted digits
   with an optional pre-release label) or the answer is refused, and
   the refusal's quoted head carries `?` where the answer carried a

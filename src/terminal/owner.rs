@@ -8,7 +8,15 @@
 //! other's restore bytes. `acquire` takes an exclusive `flock` on
 //! a lock file named by the terminal's device number:
 //!
-//!   `{XDG_RUNTIME_DIR | /tmp}/zyclanium-tui-{rdev}.lock`
+//!   `{XDG_RUNTIME_DIR | /tmp}/zyclanium-tui-{uid}-{rdev}.lock`
+//!
+//! The uid rides in the name and the lock is taken only on a file
+//! the invoking user owns (night-oQs-1): the `/tmp` fallback is a
+//! sticky world-writable directory where another user can pre-create
+//! any predictable name, so a file another user owns at this
+//! session's lock name is never locked or written - the holder's pid
+//! never lands in a foreign file - and the session degrades to the
+//! unguarded shape the next paragraph describes.
 //!
 //! A refused second session is told who holds the terminal and
 //! leaves the terminal untouched (no byte, no termios change: the
@@ -64,11 +72,18 @@ pub fn acquire() -> Result<Option<TtyOwner>> {
     let Some(rdev) = stdout_rdev() else {
         return Ok(None);
     };
-    let path = lock_dir().join(format!("zyclanium-tui-{rdev}.lock"));
+    let uid = nix::unistd::geteuid().as_raw();
+    let path = lock_dir().join(format!("zyclanium-tui-{uid}-{rdev}.lock"));
     // An unmakeable lock is an unguarded session, never a dead one.
     let Ok(mut file) = open_lock(&path) else {
         return Ok(None);
     };
+    // A file another user owns at this name is no seat of ours: a
+    // planted file in the sticky fallback is neither locked nor
+    // written (the pid stays out of a foreign file).
+    if !owned_by_us(&file) {
+        return Ok(None);
+    }
     match lock(&file) {
         Ok(()) => {}
         Err(Holder::Busy(holder)) => {
@@ -128,6 +143,14 @@ fn open_lock(path: &Path) -> std::io::Result<File> {
         .mode(0o600)
         .custom_flags(libc::O_NOFOLLOW)
         .open(path)
+}
+
+/// True when the open file belongs to the effective user.
+fn owned_by_us(file: &File) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    file.metadata()
+        .map(|meta| meta.uid() == nix::unistd::geteuid().as_raw())
+        .unwrap_or(false)
 }
 
 /// flock(2): exclusive, never waiting. The holder's pid comes back
@@ -200,6 +223,20 @@ mod tests {
         drop(first);
         lock(&second).expect("the lock died with the first owner");
         drop(second);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// The seat is taken only on a file the invoking user owns.
+    #[test]
+    #[cfg_attr(miri, ignore = "miri's isolation forbids create/open on the lock file")]
+    fn an_owned_lock_file_is_ours() {
+        let path = scratch("owned");
+        let file = open_lock(&path).expect("the open creates the lock file");
+        assert!(
+            owned_by_us(&file),
+            "a file this user created is this user's"
+        );
+        drop(file);
         let _ = std::fs::remove_file(&path);
     }
 

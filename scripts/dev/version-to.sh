@@ -22,10 +22,9 @@
 #                                  (night-improve-9: the zelynic ebpf lane,
 #                                  generalized — sibling_scan() honors every
 #                                  such manifest the find turns up; today
-#                                  that is ebpf/, fuzz/, proofs/, and
-#                                  scripts/audit/harness/, all carrying
-#                                  their own version = line, all mirrored
-#                                  on every bump. night-cafe-mclaren-1:
+#                                  that is ebpf/, fuzz/, and proofs/, all
+#                                  carrying their own version = line, all
+#                                  mirrored on every bump. night-cafe-mclaren-1:
 #                                  the find turns up LANE manifests only —
 #                                  any /target/, /vendor/ or /.git/ path
 #                                  segment is excluded wherever it sits,

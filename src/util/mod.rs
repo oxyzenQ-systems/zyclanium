@@ -6,7 +6,7 @@
 //! integer parsing for CLI values.
 
 /// TASK_COMM_LEN: the kernel's own comm buffer size (documented
-/// contract; the record type in ebpf/event.rs carries the sized
+/// contract; the record type in src/ebpf/event.rs carries the sized
 /// field, tests assert the pair).
 #[allow(dead_code)]
 pub const TASK_COMM_LEN: usize = 16;

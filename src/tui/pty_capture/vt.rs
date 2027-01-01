@@ -134,6 +134,17 @@ impl Screen {
         self.shown().text()
     }
 
+    /// One row exactly as the terminal shows it, full width and
+    /// untrimmed - the alignment assertions read this (text()
+    /// trims and joins, losing the columns). Test-facing; the
+    /// runtime never reads it.
+    pub(super) fn row(&self, row: usize) -> String {
+        let buffer = self.shown();
+        buffer.cells[row * buffer.cols..(row + 1) * buffer.cols]
+            .iter()
+            .collect()
+    }
+
     fn goto(&mut self, row: usize, col: usize) {
         self.wrap = false;
         if row >= self.rows || col >= self.cols {

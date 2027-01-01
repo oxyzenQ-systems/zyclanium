@@ -311,8 +311,8 @@ the render stack, all in-tree, no crossterm/ratatui:
   edge, the gauges grown by the slack, the grid folded on a short
   terminal - then the SI memory and swap decks with the swap
   kinds from /proc/swaps, the rates row; the floor notice
-  `ups the screen, too small` floats over the frame under
-  45x8 cells), the
+  `ups the screen, too small` floats centered over the frame
+  under 87x25 cells), the
   footer (the loss certificate, the schedstats verdict with the
   loud WAIT-unavailable truth, the theme, the keys), and the
   palette ramp registered as styles (mono registers none;

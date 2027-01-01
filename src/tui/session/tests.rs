@@ -563,12 +563,14 @@ fn the_cosmic_deck_rides_the_loop_in_the_owners_order() {
 }
 
 /// The floating notice rides through the whole loop render while
-/// the terminal is under the floor (45 columns by 8 rows), and
-/// never at or above it.
+/// the terminal is under the floor (87 columns by 25 rows - the
+/// owner's 700x400 px window at the 8x16 px cell, night-
+/// cybermaster-2's numbers), and never at or above it. The
+/// classic 80x24 terminal (640x384 px) rides it.
 #[test]
 fn the_too_small_notice_rides_under_the_floor() {
     let tree = TreeNode::leaf(1, "p", 1.0);
-    for (rows, cols) in [(7usize, 80usize), (8, 44), (4, 30)] {
+    for (rows, cols) in [(7usize, 80usize), (8, 44), (4, 30), (24, 80)] {
         let mut grid = DiffGrid::new(rows, cols);
         let s = TuiState::new(rows, cols);
         let _ = render_tick(&mut grid, &frame(&s, &tree, "oQs"));
@@ -581,7 +583,7 @@ fn the_too_small_notice_rides_under_the_floor() {
             "{rows}x{cols}: the notice rides: {joined:?}"
         );
     }
-    for (rows, cols) in [(8usize, 45usize), (24, 80), (36, 98)] {
+    for (rows, cols) in [(25usize, 87usize), (36, 98), (37, 112)] {
         let mut grid = DiffGrid::new(rows, cols);
         let s = TuiState::new(rows, cols);
         let _ = render_tick(&mut grid, &frame(&s, &tree, "oQs"));

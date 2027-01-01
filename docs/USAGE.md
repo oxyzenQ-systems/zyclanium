@@ -236,8 +236,8 @@ every handler); `zyclanium --reset-terminal` is the recovery.
 
 ### the viewport's sizes (the owner's law)
 
-the standard reference is the medium window: 790x590 pixels, which
-is 98 columns by 36 rows at the standard 8x16 px terminal cell.
+the standard reference is the medium window: 900x600 pixels, which
+is 112 columns by 37 rows at the standard 8x16 px terminal cell.
 Everything inside the monitor adapts to the terminal it runs in,
 in both directions:
 
@@ -264,11 +264,14 @@ tick without a new rise, the value wears the theme's colors again
 bursting). The aggregate cpu share follows the same law. Nothing
 else on the screen changes color - the theme stays the theme.
 
-the floor is the owner's 365x128 px window: 45 columns by 8 rows
+the floor is the owner's 700x400 px window: 87 columns by 25 rows
 at the same cell. Under either side the frame still paints what
-fits and a small floating window rides over it - `ups the screen,
-too small` - until the terminal grows back. Nothing else changes:
-the keys keep working, nothing is written, nothing is signaled.
+fits and a small floating window rides over it, centered both
+ways - `ups the screen, too small` - until the terminal grows
+back. The classic 80x24 terminal (640x384 px at the cell) rides
+the notice; the medium reference and up never does. Nothing else
+changes: the keys keep working, nothing is written, nothing is
+signaled.
 
 ## the package lane (build a release package, end to end)
 

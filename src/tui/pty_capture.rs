@@ -223,6 +223,63 @@ fn a_resize_clears_and_repaints_whole() {
     let _ = std::fs::remove_dir_all(runtime);
 }
 
+/// The too-small notice floats CENTERED on the live screen (the
+/// owner's revision, night-cybermaster-2: the text sits center,
+/// never left). The whole real loop rides on the classic 80x24
+/// terminal - the size the 700x400 px floor now reads as too
+/// small (640x384 px at the 8x16 cell) - and the notice's
+/// floating window lands with the same margin on both sides of
+/// it, horizontally and vertically: the walls around the text
+/// name the window's exact place, whatever the frame painted
+/// around it.
+#[test]
+fn the_too_small_notice_floats_centered_live() {
+    if cfg!(miri) {
+        return;
+    }
+    let (mut pty, runtime) = opened("notice");
+    let mut child = pty.spawn("tui", &runtime);
+    let landed = pty.wait_until(&|p: &Pty| {
+        p.screen.in_alt && p.screen.text().contains("ups the screen, too small")
+    });
+    pty.checked(landed, "the notice rides the live 80x24 screen");
+    let text = "ups the screen, too small";
+    let row = (0..24)
+        .position(|r| pty.screen.row(r).contains(text))
+        .expect("the notice's row");
+    let line = pty.screen.row(row);
+    let at = line.find(text).expect("the text's own column");
+    let at_cells = line[..at].chars().count();
+    let text_cells = text.chars().count();
+    let chars: Vec<char> = line.chars().collect();
+    pty.checked(
+        chars[at_cells - 2] == '\u{2502}'
+            && chars[at_cells - 1] == ' '
+            && chars[at_cells + text_cells] == ' '
+            && chars[at_cells + text_cells + 1] == '\u{2502}',
+        "the window's walls hug the text",
+    );
+    let left_margin = at_cells - 2;
+    let right_margin = 80 - 1 - (at_cells + text_cells + 1);
+    pty.checked(
+        left_margin.abs_diff(right_margin) <= 1,
+        "the window floats centered horizontally",
+    );
+    // The vertical anchor: the text is the middle row of the
+    // three-row window, whose top is (rows - 3) / 2.
+    pty.checked(
+        row == (24 - 3) / 2 + 1,
+        "the window floats centered vertically",
+    );
+    dump_capture("too-small-notice", &pty);
+    quit(&mut pty, &mut child);
+    pty.checked(
+        !pty.screen.out_of_bounds,
+        "nothing was painted past the screen",
+    );
+    let _ = std::fs::remove_dir_all(runtime);
+}
+
 /// One writer per tty: a second session on a held terminal is
 /// refused by pid before it touches a byte; the seat frees with
 /// the holder.

@@ -12,13 +12,16 @@
 //!     surface drops first). Closing is `c` (only when open) or
 //!     `h` again - both documented on the window itself;
 //!   - the too-small notice (night-cybermaster-1, the owner's
-//!     sizes): under the terminal floor the frame still paints
-//!     what fits, and a one-line window - "ups the screen, too
-//!     small" - floats over it. The owner's pixel sizes translate
-//!     at the standard 8x16 px cell: the medium reference, a
-//!     790x590 px window, is 98 columns by 36 rows; the floor, a
-//!     365x128 px window, is 45 columns by 8 rows. The notice
-//!     rides while either side is under the floor.
+//!     sizes; night-cybermaster-2, the owner's retune): under the
+//!     terminal floor the frame still paints what fits, and a
+//!     one-line window - "ups the screen, too small" - floats
+//!     over it, centered both ways. The owner's pixel sizes
+//!     translate at the standard 8x16 px cell: the medium
+//!     reference, a 900x600 px window, is 112 columns by 37 rows;
+//!     the floor, a 700x400 px window, is 87 columns by 25 rows.
+//!     The notice rides while either side is under the floor -
+//!     the classic 80x24 terminal (640x384 px at the cell) rides
+//!     it, and the pty battery proves the centering live.
 
 use super::line::{Line, text_width};
 use super::render::DiffGrid;
@@ -40,14 +43,14 @@ const ROWS: [(&str, &str); 7] = [
 /// contract, named where a lost user looks).
 const NOTE: &str = "read-only: zyclanium never signals a process";
 
-/// The terminal floor (the owner's 365x128 px window at the 8x16
+/// The terminal floor (the owner's 700x400 px window at the 8x16
 /// px cell): under either side the floating notice rides.
-pub const FLOOR_COLS: usize = 45;
-pub const FLOOR_ROWS: usize = 8;
-/// The medium reference (the owner's 790x590 px window at the
+pub const FLOOR_COLS: usize = 87;
+pub const FLOOR_ROWS: usize = 25;
+/// The medium reference (the owner's 900x600 px window at the
 /// same cell): the deck fills from here up.
-pub const MEDIUM_COLS: usize = 98;
-pub const MEDIUM_ROWS: usize = 36;
+pub const MEDIUM_COLS: usize = 112;
+pub const MEDIUM_ROWS: usize = 37;
 /// The notice's one line.
 pub const TOO_SMALL: &str = "ups the screen, too small";
 
@@ -59,9 +62,10 @@ pub fn too_small(rows: usize, cols: usize) -> bool {
 /// Paint the too-small notice: a one-line window centered over
 /// the frame when the terminal carries the box whole (three rows
 /// by the line plus the walls and gutters; a two-row terminal
-/// keeps the line and its bottom border), else the bare line,
-/// clipped to whatever the terminal still shows. Pure: paints
-/// cells.
+/// keeps the line and its bottom border; a one-row terminal keeps
+/// the line alone - a border would overwrite it), else the bare
+/// line, centered, clipped to whatever the terminal still shows.
+/// Pure: paints cells.
 pub fn paint_too_small(grid: &mut DiffGrid, rows: usize, cols: usize, st: &Styles) {
     if rows == 0 || cols == 0 {
         return;
@@ -69,9 +73,11 @@ pub fn paint_too_small(grid: &mut DiffGrid, rows: usize, cols: usize, st: &Style
     let box_width = text_width(TOO_SMALL) + 4;
     if cols < box_width {
         // No room for the walls: the bare line, centered, clipped.
+        // The vertical anchor centers a one-row window the same way
+        // the box path centers a three-row one ((rows - height) / 2).
         let mut bare = Line::new();
         bare.push_str(TOO_SMALL, st.accent);
-        let top = rows / 2;
+        let top = (rows - 1) / 2;
         grid.put_line(top, cols.saturating_sub(text_width(TOO_SMALL)) / 2, &bare);
         return;
     }
@@ -88,11 +94,16 @@ pub fn paint_too_small(grid: &mut DiffGrid, rows: usize, cols: usize, st: &Style
         row += 1;
     }
     grid.put_line(row, left, &notice_line(st.accent));
-    grid.put_line(
-        top + height - 1,
-        left,
-        &notice_border('\u{2514}', '\u{2518}', box_width, st),
-    );
+    // The bottom border shares the box with the line from height 2
+    // up; at height 1 the line rides alone - a border on the same
+    // row would overwrite the words the notice exists to say.
+    if height >= 2 {
+        grid.put_line(
+            top + height - 1,
+            left,
+            &notice_border('\u{2514}', '\u{2518}', box_width, st),
+        );
+    }
 }
 
 /// The notice's one content row: the wall, the gutter, the words,
@@ -265,23 +276,29 @@ mod tests {
         }
     }
 
-    /// The floor: the owner's sizes at the 8x16 px cell. Under
-    /// either side the notice rides; at or above it never does.
+    /// The floor: the owner's sizes at the 8x16 px cell
+    /// (night-cybermaster-2's numbers: the 700x400 px floor, the
+    /// 900x600 px medium). Under either side the notice rides; at
+    /// or above it never does.
     #[test]
     fn the_floor_is_the_owners_window_sizes() {
         assert!(
             !too_small(MEDIUM_ROWS, MEDIUM_COLS),
-            "the medium reference stands"
+            "the medium reference stands (900x600 px at the cell)"
         );
         assert!(
             too_small(FLOOR_ROWS - 1, MEDIUM_COLS),
             "a row under the floor rides, however wide"
         );
-        assert!(!too_small(8, 45), "the floor itself stands");
-        assert!(too_small(7, 45), "one row under");
-        assert!(too_small(8, 44), "one column under");
-        assert!(too_small(36, 44), "a wide-enough but short-enough mix");
-        assert!(too_small(7, 300), "width never rescues height");
+        assert!(!too_small(25, 87), "the floor itself stands");
+        assert!(too_small(24, 87), "one row under");
+        assert!(too_small(25, 86), "one column under");
+        assert!(too_small(37, 86), "a wide-enough but short-enough mix");
+        assert!(too_small(24, 300), "width never rescues height");
+        assert!(
+            too_small(24, 80),
+            "the classic 80x24 terminal rides the notice (640x384 px, under the 700x400 px floor)"
+        );
     }
 
     /// The notice paints its one line in a floating window,
@@ -314,10 +331,13 @@ mod tests {
     }
 
     /// A terminal smaller than the window still gets the line,
-    /// clipped, never a panic and never an overflow.
+    /// clipped, never a panic and never an overflow. The one-row
+    /// wide terminal (1x30) pins the height==1 law: the line
+    /// rides alone - a border on its own row would overwrite the
+    /// words.
     #[test]
     fn the_notice_clips_to_a_tiny_terminal() {
-        for (rows, cols) in [(1usize, 10usize), (2, 20), (3, 28), (4, 6)] {
+        for (rows, cols) in [(1usize, 10usize), (1, 30), (2, 20), (3, 28), (4, 6)] {
             let mut grid = DiffGrid::new(rows, cols);
             paint_too_small(&mut grid, rows, cols, &st());
             let _ = grid.flush();

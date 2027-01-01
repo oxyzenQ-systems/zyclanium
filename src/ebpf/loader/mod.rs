@@ -9,8 +9,10 @@
 //! exits — the daemonless contract), then the program, with the
 //! maps pinned by aya's LIBBPF_PIN_BY_NAME at load. Every pin
 //! lands under [`PIN_DIR`], chowned to the invoking user (the
-//! `$SUDO_USER` contract: run attach once with sudo, then read
-//! everything unprivileged), and the process exits. After `attach`
+//! `$SUDO_USER` contract, or the owner of the tty attach runs on
+//! when sudo named nobody - never a guessed account: run attach
+//! once with sudo, then read everything unprivileged), and the
+//! process exits. After `attach`
 //! returns, nothing of zyclanium is resident in userspace.
 //!
 //! The aya 0.16 pin chain (the lineage-proven shape): `take_link`
@@ -160,9 +162,17 @@ pub fn attach(verbose: bool) -> Result<String> {
     }
 
     // The unprivileged-read contract: chown every pin to the
-    // invoking user ($SUDO_USER, uid 1000 fallback), so `status`
-    // and the default run never need sudo.
-    chown_pins_to_invoking_user(pin_dir);
+    // invoking user, so `status` and the default run never need
+    // sudo. The owner is never guessed (night-oQs-1): sudo's own
+    // record of the invoking user, else the owner of the terminal
+    // attach runs on, else nobody.
+    match pin_owner_uid() {
+        Some(uid) => chown_pins_to(pin_dir, uid),
+        None if verbose => eprintln!(
+            "zyclanium: no invoking user known (no SUDO_USER, no owning tty) - the pins stay root-owned; read them with sudo"
+        ),
+        None => {}
+    }
 
     let schedstats = crate::ebpf::schedstats::ensure_enabled();
     Ok(format!(
@@ -363,17 +373,7 @@ pub(crate) fn embedded_object() -> &'static [u8] {
 }
 /// chown the pins to the invoking user (the sudo contract: run
 /// attach once as root, read everything unprivileged after).
-fn chown_pins_to_invoking_user(pin_dir: &Path) {
-    use nix::unistd::User;
-    let target: Option<u32> = std::env::var("SUDO_USER")
-        .ok()
-        .and_then(|name| User::from_name(&name).ok().flatten())
-        .map(|u| u.uid.as_raw())
-        .or(Some(1000));
-    let Some(uid) = target else { return };
-    if uid == 0 {
-        return; // a root session chowns to root: nothing to do
-    }
+fn chown_pins_to(pin_dir: &Path, uid: u32) {
     if let Ok(entries) = std::fs::read_dir(pin_dir) {
         for entry in entries.flatten() {
             let path = entry.path();
@@ -392,5 +392,68 @@ fn chown_pins_to_invoking_user(pin_dir: &Path) {
                 );
             }
         }
+    }
+}
+
+/// The uid the pins are chowned to (night-oQs-1): the user sudo
+/// names in `SUDO_USER`, else the owner of the terminal attach runs
+/// on (a root shell reached through `su -` still sits on the tty of
+/// the human who logged in), else nobody - the pins stay
+/// root-owned rather than being handed to a guessed account. Root
+/// owns nothing to receive. Pure, so the law is unit-pinned.
+fn pin_owner(sudo_uid: Option<u32>, tty_uid: Option<u32>) -> Option<u32> {
+    sudo_uid.or(tty_uid).filter(|&uid| uid != 0)
+}
+
+/// `SUDO_USER` resolved to a uid, when sudo named a user.
+fn sudo_uid() -> Option<u32> {
+    use nix::unistd::User;
+    std::env::var("SUDO_USER")
+        .ok()
+        .and_then(|name| User::from_name(&name).ok().flatten())
+        .map(|u| u.uid.as_raw())
+}
+
+/// The owner of the terminal on stdin, when stdin is a terminal.
+fn tty_uid() -> Option<u32> {
+    // SAFETY: isatty only inspects this process's own stdin
+    // descriptor.
+    if unsafe { libc::isatty(0) } != 1 {
+        return None;
+    }
+    // SAFETY: stat is plain integers; the zero bit pattern is a
+    // valid value, replaced by the kernel's answer before any read.
+    let mut stat: libc::stat = unsafe { std::mem::zeroed() };
+    // SAFETY: fstat writes into the fully sized `stat` local for
+    // this process's own stdin descriptor; nothing else is read.
+    if unsafe { libc::fstat(0, &mut stat) } != 0 {
+        return None;
+    }
+    Some(stat.st_uid)
+}
+
+/// The owner the pins are chowned to, resolved from the process's
+/// own environment and terminal.
+fn pin_owner_uid() -> Option<u32> {
+    pin_owner(sudo_uid(), tty_uid())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pin_owner;
+
+    /// The owner law: sudo's user wins, the tty's owner stands in,
+    /// nobody is ever guessed, and root receives nothing.
+    #[test]
+    fn the_pin_owner_is_never_guessed() {
+        assert_eq!(pin_owner(Some(1000), Some(1001)), Some(1000));
+        assert_eq!(pin_owner(None, Some(1001)), Some(1001));
+        assert_eq!(pin_owner(None, None), None, "no owner is invented");
+        assert_eq!(
+            pin_owner(Some(0), Some(1001)),
+            None,
+            "a root session via sudo owns nothing to receive"
+        );
+        assert_eq!(pin_owner(None, Some(0)), None);
     }
 }

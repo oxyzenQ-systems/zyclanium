@@ -78,7 +78,7 @@ Concrete classes we care about, with the current posture of each:
 | Class | Posture |
 |-------|---------|
 | Privilege confusion (root used where it is not needed, or the inverse) | Guarded — `--check-update` refuses root; eBPF surfaces require root and fail fast |
-| Local DoS by an unprivileged user against the root tool or other users | In scope — the pins are chowned to the invoking user only (`$SUDO_USER`, src/ebpf/loader/mod.rs); the TUI's one-writer lock rides XDG_RUNTIME_DIR (per-user 0700) with an `O_NOFOLLOW`, 0600 `/tmp` fallback (src/terminal/owner.rs) |
+| Local DoS by an unprivileged user against the root tool or other users | In scope — the pins are chowned to the invoking user only (`$SUDO_USER`, or the owner of the tty attach runs on - never a guessed account; src/ebpf/loader/mod.rs); the TUI's one-writer lock rides XDG_RUNTIME_DIR (per-user 0700) with an `O_NOFOLLOW`, 0600 `/tmp` fallback (src/terminal/owner.rs) |
 | Injection (command, path, format-string, CI script) | Audited — every process spawn is a fixed-argv array: the `--check-update` curl (the URL from `RELEASE_URL`, or the test-only `ZYCLANIUM_UPDATE_URL` override), the rescue utils `stty`/`reset`/`tput` (a PATH lookup, best-effort, interactive only), the prebuilt lane's `git`/`date` helpers; no user input reaches an argument, paths under the pin directory are constants, CI scripts are env-isolated |
 | Memory safety in the kernel datapath | BPF verifier bounds-checks; the pure-Rust eBPF crate reviewed per release |
 | Panic surfaces reachable from user input | Pinned by the non-root depth suite (exit 101 asserted absent) |

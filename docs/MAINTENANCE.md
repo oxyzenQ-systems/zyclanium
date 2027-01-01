@@ -99,7 +99,10 @@ writer test is the only pen.
   version) - the minimum is what every CI lane builds with.
 - The ebpf lane rides the dated nightly
   (`ebpf/rust-toolchain.toml`) and bpf-linker 0.11.1 - three pins
-  that move together (the build.rs comment names them).
+  that move together (the build.rs comment names them). The
+  installer verifies the tarball against a pinned SHA-256 before it
+  extracts anything (`scripts/dev/install-bpf-linker.sh`), so a
+  moved upstream pin is a deliberate edit of that file.
 - `./scripts/dev/update-deps.sh` refreshes every tracked Cargo.lock
   (the root, `fuzz/`, `ebpf/`, `proofs/`). An `ebpf/` lock bump
   stales the prebuilt pin, so the weekly lane carries the parity

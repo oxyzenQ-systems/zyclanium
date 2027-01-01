@@ -19,9 +19,11 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 case "$(uname -m)" in
 x86_64)
 	ASSET="bpf-linker-x86_64-unknown-linux-musl.tar.zst"
+	SHA256="e058a6aecc9e65fa4c977b298a8e4b738424d7629769fd352eed409fb57e16e8"
 	;;
 aarch64)
 	ASSET="bpf-linker-aarch64-unknown-linux-musl.tar.zst"
+	SHA256="341ec1c595496877cae2b073544c2226d78a922739632b5732dbaa48507f1380"
 	;;
 *)
 	echo "install-bpf-linker: unsupported arch $(uname -m)" >&2
@@ -32,7 +34,18 @@ esac
 mkdir -p "$LOCAL_BIN"
 URL="${BASE}/v${VERSION}/${ASSET}"
 echo "install-bpf-linker: fetching ${URL}"
-curl -sSL -o "${TMP_DIR}/${ASSET}" "$URL"
+curl -fsSL -o "${TMP_DIR}/${ASSET}" "$URL"
+
+# The integrity gate (night-oQs-1): each digest above was read off the
+# release's own asset record AND reproduced from the downloaded bytes,
+# so an installer never extracts a tarball that is not the pinned
+# release. A swapped or truncated download fails here, by name, before
+# anything lands in ~/.local/bin; a moved upstream pin is a deliberate
+# edit of this file, never a silent change of what runs on the host.
+echo "${SHA256}  ${TMP_DIR}/${ASSET}" | sha256sum --check --quiet - || {
+	echo "install-bpf-linker: ${ASSET} does not match the pinned SHA-256 ${SHA256} - refusing to install" >&2
+	exit 1
+}
 
 # zstd may not exist on the host; python3 with zstandard is the
 # fallback extractor (the release ships .tar.zst)

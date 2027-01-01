@@ -24,7 +24,7 @@ Channel ownership lives in the documents that own it:
 - **Security reports:** [SECURITY.md](SECURITY.md).
 - **Code of conduct reports:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - **Trademark inquiries:** [TRADEMARK.md](TRADEMARK.md) §6.
-- **Everything else business-related:** oxyzenQ@proton.me only.
+- **Everything else business-related:** [oxyzenQ@proton.me](mailto:oxyzenQ@proton.me) only.
 
 ## Declined by design
 

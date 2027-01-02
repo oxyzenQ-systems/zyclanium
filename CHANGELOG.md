@@ -48,6 +48,29 @@ shipped is the tag itself (`git log v2.0.0-alpha.1`).
   the build, the musl target block included.
 - the lifecycle ring reader bounds its frame: a frame shorter than
   the 48-byte TaskEvent is skipped before the copy.
+- the theme axes: five frameworks (`oQs`, `spaceship`, `focus`,
+  `cyberblade` and the `oQs-cosmic` luxury deck, the default) and
+  eight palettes (`oQs` the default) on two independent axes -
+  `--theme-framework`, `--theme-colors`, the `f` and `t` keys in
+  session; the five paint pairwise-distinct frames and every one of
+  them is terminal cells and ANSI only.
+- `--precision`: the exact counters on every framework's head, the
+  exact rates naming their tick window (pages/3s at a 3 s tick).
+- the sort metric: `s` cycles cpu, mem, time and wait on every
+  framework - the tree's sibling lists and the table's rows take the
+  metric at once.
+- the help overlay: `h` opens it, `c` closes it - a presentation-state
+  change only (no reattach, no rebuild, the previous viewport back).
+- the screen-size floor: under 87x25 cells the notice rides instead
+  of a clipped frame (the classic 80x24 terminal rides it).
+- the schedstats lane: attach ensures kernel.sched_schedstats=1 (the
+  one owner-ordered write; the old value is recorded and detach
+  restores it), a failed write says so and attach still succeeds,
+  and doctor, status and the footer carry the verdict.
+- the ZX11 sizing law: the map estate sizes itself from the host
+  (cpus x 64, a halving ladder under the machine's memory budget, the
+  hard refusal only when one slot per CPU busts it).
+- PUBLICATION_POLICY.md, the estate's boundary paper.
 
 ### Changed
 
@@ -66,6 +89,15 @@ shipped is the tag itself (`git log v2.0.0-alpha.1`).
   runner's kernel is printed per run and never promised, and doctor
   says today's probes load without BTF while the support matrix
   still requires it.
+- one color pipeline: every color is 24-bit oklab SGR on every
+  terminal depth (the retired `--force-color` word is an unknown
+  command), and every size is SI (base 1000) - the RSS columns and
+  the rates included.
+- the dynamic ambient: a value bursting within one tick changes its
+  color alone and the palette never moves; the style table registers
+  once, so the colors stop blinking.
+- the release binary carries no host path (`trim-paths`), and the
+  copyright range advances tree-wide to 2025-2027.
 
 ### Fixed
 
@@ -79,3 +111,9 @@ shipped is the tag itself (`git log v2.0.0-alpha.1`).
   `refresh-prebuilt.sh --check` (the new read-only verdict), then the
   one writer when the pin lags, `ebpf-prebuilt/` staged with the
   locks - and the lane commit is the bot's own.
+- the scroll window rides the body's real viewport (the tail rows
+  stay reachable on every head); frame 0 opens on the host's real
+  gauges and the first sample dashes the interval gauges out instead
+  of printing a fabricated 0; no separator lands without its value.
+- the block lane stops lying at four billion: read and write bytes
+  ride two 64-bit words.

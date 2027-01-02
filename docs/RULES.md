@@ -39,7 +39,9 @@ src/json       the hand-rolled writer (+ the pure escaper core)
 src/output     the ink tiers + the terminal capability ladder
 src/terminal   the TUI terminal lifecycle (alt screen, raw mode, signals, one writer per tty), the 5-layer rescue
 src/test_alloc the test-build counting allocator behind the
-               allocation-free pins
+               steady-state churn pins (the renderer's per-frame
+               allocation count stays constant over identical data -
+               a measured constant, never claimed as zero)
 src/theme      8 palettes, 5 frameworks (the oklab engine)
 src/tui        the interactive viewport: the session loop, the table and
                tree renderers, the overlays, the header deck, the pty

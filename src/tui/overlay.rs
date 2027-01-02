@@ -337,7 +337,15 @@ mod tests {
     /// words.
     #[test]
     fn the_notice_clips_to_a_tiny_terminal() {
-        for (rows, cols) in [(1usize, 10usize), (1, 30), (2, 20), (3, 28), (4, 6)] {
+        for (rows, cols) in [
+            (1usize, 1usize),
+            (2, 1),
+            (1, 10),
+            (1, 30),
+            (2, 20),
+            (3, 28),
+            (4, 6),
+        ] {
             let mut grid = DiffGrid::new(rows, cols);
             paint_too_small(&mut grid, rows, cols, &st());
             let _ = grid.flush();

@@ -10,7 +10,7 @@ fn state(rows: usize) -> TuiState {
     TuiState::new(rows, 80)
 }
 
-static HOST: HostStats = HostStats {
+pub(super) static HOST: HostStats = HostStats {
     cpu_pct: None,
     mem_pct: None,
     swap_pct: None,
@@ -28,7 +28,7 @@ static HOST: HostStats = HostStats {
     swap_kinds: Vec::new(),
     knob: crate::tui::stats::Knob::Absent,
 };
-static TICKS: TickStats = TickStats {
+pub(super) static TICKS: TickStats = TickStats {
     page_pages: 0,
     block_bytes: 0,
     drop: 0,

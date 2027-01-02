@@ -30,15 +30,14 @@ magick /path/to/zyclanium-new-2027.png \
 mv assets/zyclanium-logo-rounded-2027.png assets/zyclanium-original-logo-2027.png
 ```
 
-Refresh all checksum records after changing an asset. The detached
-logo `.asc` is owner-signed separately and is not tracked until that
-signature is available. Historical logo revisions stay documented in
+Refresh all checksum records after changing an asset, including its
+detached `.asc` signature. Historical logo revisions stay documented in
 [IP-EVIDENCE/logo-lineage.md](../IP-EVIDENCE/logo-lineage.md).
 
 ## checksum refresh after any asset change
 
 ```sh
-FILES="assets/zyclanium-original-logo-2027.png assets/gpg/maintainer-*.asc assets/gpg/pinned-maintainer-fpr.txt assets/zyclanium-theme-oQs.png"
+FILES="assets/zyclanium-original-logo-2027.png assets/zyclanium-original-logo-2027.png.asc assets/gpg/maintainer-*.asc assets/gpg/pinned-maintainer-fpr.txt assets/zyclanium-theme-oQs.png"
 sha512sum $FILES > assets/signature.sha512sum
 for f in $FILES; do
   echo "$(openssl dgst -shake256 -xoflen 64 "$f" | awk '{print $NF}')  $f"

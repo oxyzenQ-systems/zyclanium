@@ -60,7 +60,15 @@ rounded-square treatment from `assets/tools.md` applied. The tracked
 file is 1254x1254 RGBA, 1176113 bytes, sha256
 `249e98e9ceb9278b1f945a2bf83130f6e41ea5dd7a03a2ffa22e8237c38847d6`.
 The four corner pixels are transparent and the source RGB channels
-are kept. The owner requested the old logo signature be removed and
-will sign the new logo locally; there is no `.asc` for this revision
-in the tree. The live SHA-512, SHAKE256, BLAKE3 and evidence-manifest
-records are refreshed for this revision.
+are kept. The old logo signature was removed. The owner cut the new
+detached signature locally on 2027-01-02 with signing subkey
+`825D1B98FC8233A21FDF33266CB3A1E31A796990`; it verified Good
+against the pinned armored key. The 265-byte signature has sha256
+`f4a89cd2cc5b4e48399f839cd1a8b36ff96a3a5a6f7ab4ed0c8868241d4f7a4f`,
+sha512
+`cce3e3c451484ef75be72a22fadddde4c6062fc8fc60f2574dd8567378e9a0c6e859419214df4e5dead3b7ba39668f6a2c3b28405404238553eec9bcd2ee8ca4`,
+shake256
+`dcad01ce3fa7c22d707a45ff1e0348fce42fc35441100c00a04d329b4b45b00f85205db690fcaa32fa561460911aaab8608ecc0c37cb09dcd09e1165cf240e4e`,
+and blake3 `78696e82f1ff60b28f1806d893f6a01b970b698892d0f00200340caca4fdabf6`.
+The live SHA-512, SHAKE256, BLAKE3 and evidence-manifest records
+cover the logo and its signature.

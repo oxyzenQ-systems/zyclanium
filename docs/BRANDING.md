@@ -169,8 +169,9 @@ The official logo is
 owner-supplied 2027 artwork and rounded with the ImageMagick recipe
 in [tools.md](../assets/tools.md)). The previous logo lock was
 reopened for this owner-supplied upgrade. Its detached `.asc`
-signature is intentionally absent until the owner signs the new
-bytes locally. The asset is covered by the checksum records in
+signature was cut by the owner locally with the pinned signing
+subkey and verified Good against the armored key. The asset and its
+signature are covered by the checksum records in
 [signature-assets.md](../assets/signature-assets.md) (SHA-512,
 SHAKE256, BLAKE3).
 

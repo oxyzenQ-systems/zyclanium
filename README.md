@@ -197,6 +197,12 @@ default.
 - **a loss certificate, not a shrug** - when the kernel had to drop
   (ringbuf reserve failure), `status` says so with the counter. a
   monitor that silently undercounts is worse than none.
+- **five theme frameworks, eight palettes, two independent axes** -
+  `--theme-framework` picks the bones (`oQs-cosmic` is the default;
+  `oQs`, `spaceship`, `focus` and `cyberblade` complete the set) and
+  `--theme-colors` the skin (`oQs` is the default); `f` and `t` cycle
+  them in-session and one axis never resets the other. every layout
+  is terminal cells and ANSI - no GPU, no images, no config file.
 - **the skinny diet** - aya, libc, nix. no serde, no clap, no tokio,
   no async runtime, no JSON crate: the dependency surface is the
   attack surface, and it stays auditable by one person in one
@@ -461,8 +467,11 @@ without a command behind it.
 Permanent refusals, not TODOs:
 
 - never kill, renice, signal, or otherwise control processes
-- never write to anything the kernel owns; no sched_setscheduler,
-  no setrlimit, no ptrace writes
+- never write to anything the kernel owns, save the one
+  owner-ordered exception the attach entry names
+  (kernel.sched_schedstats=1 ensured on attach, the recorded value
+  restored on detach, both reported on the verdict line); no
+  sched_setscheduler, no setrlimit, no ptrace writes
 - never monitor or police the network (that belongs to zyntralium)
 - never touch the GPU (no GPU counters, no GPU awareness)
 - never run as a daemon, background service, or systemd unit

@@ -9,7 +9,7 @@
 > license - nothing between.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/oxyzenQ-systems/zyclanium/main/assets/zyclanium-original-logo-2026.png" alt="zyclanium logo" width="260">
+  <img src="https://raw.githubusercontent.com/oxyzenQ-systems/zyclanium/main/assets/zyclanium-original-logo-2027.png" alt="zyclanium logo" width="260">
 </p>
 
 <h1 align="center">zyclanium</h1>

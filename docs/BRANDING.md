@@ -164,21 +164,17 @@ const). Verdict VALUES keep their case (`FULL-LIFE`, `SUPPORTED`,
 ## 7. logo
 
 The official logo is
-[`assets/zyclanium-original-logo-2026.png`](../assets/zyclanium-original-logo-2026.png)
-(1254x1254 RGBA, the rounded-square treatment baked in, LTS-locked
-by the 2026-12-30 logo pass: the owner-supplied LTS peak
-masterclass master, rounded with the sandbox recipe in
-[tools.md](../assets/tools.md)). The previous logo lock was
-reopened for the owner's upgrade and re-established on this
-revision. It carries a detached GPG signature by the owner's
-signing subkey (`assets/zyclanium-original-logo-2026.png.asc`),
-cut over the 2026-12-30 bytes and verified Good against the pinned
-armored key, and the whole
-`assets/` tree answers to the checksum records described in
+[`assets/zyclanium-original-logo-2027.png`](../assets/zyclanium-original-logo-2027.png)
+(1254x1254 RGBA, rounded-square treatment baked in, based on the
+owner-supplied 2027 artwork and rounded with the ImageMagick recipe
+in [tools.md](../assets/tools.md)). The previous logo lock was
+reopened for this owner-supplied upgrade. Its detached `.asc`
+signature is intentionally absent until the owner signs the new
+bytes locally. The asset is covered by the checksum records in
 [signature-assets.md](../assets/signature-assets.md) (SHA-512,
 SHAKE256, BLAKE3).
 
 The README renders it from the repository URL:
-`https://raw.githubusercontent.com/oxyzenQ-systems/zyclanium/main/assets/zyclanium-original-logo-2026.png`.
+`https://raw.githubusercontent.com/oxyzenQ-systems/zyclanium/main/assets/zyclanium-original-logo-2027.png`.
 The raw un-rounded master is deliberately not tracked - one file,
 one truth.

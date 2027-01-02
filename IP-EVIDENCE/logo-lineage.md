@@ -4,7 +4,7 @@
 # logo lineage
 
 the official logo is one tracked file
-(`assets/zyclanium-original-logo-2026.png`); every revision
+(`assets/zyclanium-original-logo-2027.png`); every revision
 overrides it in place, and the live checksum records live in
 `assets/signature.sha512sum`, `assets/signature.shake256` and
 `assets/signature.b3sum`. an override rewrites those records, so
@@ -35,7 +35,7 @@ detached signature over it. anchor: commit
   - shake256 (64-byte output): `14da0e545de403f083cec9c94bad030445fb2c52e47e9f39ab52069f9c3f255e8e348b928963e01953d99817d327c8602072456955080ab9cabde636fa28e0fe`
   - blake3: `8b4dd29e739d5fe6f1014ff263cd13d021206f6994118ea0d32f35db0b9a0e16`
 
-## 2026-12-30 revision (current)
+## 2026-12-30 revision (superseded 2027-01-02)
 
 the LTS peak masterclass logo: the owner-supplied master
 (1362814 bytes, 1254x1254 RGB, sha256
@@ -44,12 +44,23 @@ not tracked) with the rounded-square treatment of
 `assets/tools.md` applied in the sandbox. the tracked bytes exist
 in the tree (1411015 bytes, 1254x1254 RGBA, sha256
 `59930870c186c6eb8c248ed0f35f6e062e5137b3f037f71355211747fb81ec71`),
-so the live checksum records describe them; running the documented
-recipe over the master reproduces the tracked file byte for byte
-(verified at the pass). the owner re-cut the detached signature
-over these bytes on 2026-12-30 (commit `e4dd987`); it verifies Good
-against the pinned armored key, signing subkey
-`825D1B98FC8233A21FDF33266CB3A1E31A796990`, and the logo and its
-signature are both described by the live checksum records - the
-2026-12-27 signature file recorded above is superseded with the
-logo it was cut over.
+so the live checksum records at that revision described them;
+running the documented recipe over the master reproduced the
+tracked file byte for byte (verified at that pass). the owner
+re-cut the detached signature over those bytes on 2026-12-30
+(commit `e4dd987`); it verified Good against the pinned armored key,
+signing subkey `825D1B98FC8233A21FDF33266CB3A1E31A796990`. That
+signature was removed from the current tree with the old logo; the
+historical logo and signature remain retrievable from git.
+
+## 2027-01-02 revision (current)
+
+The owner-supplied 2027 artwork (1254x1254 RGB) with the 68 px
+rounded-square treatment from `assets/tools.md` applied. The tracked
+file is 1254x1254 RGBA, 1176113 bytes, sha256
+`249e98e9ceb9278b1f945a2bf83130f6e41ea5dd7a03a2ffa22e8237c38847d6`.
+The four corner pixels are transparent and the source RGB channels
+are kept. The owner requested the old logo signature be removed and
+will sign the new logo locally; there is no `.asc` for this revision
+in the tree. The live SHA-512, SHAKE256, BLAKE3 and evidence-manifest
+records are refreshed for this revision.
